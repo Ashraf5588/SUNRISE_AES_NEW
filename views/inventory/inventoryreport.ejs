@@ -6,7 +6,7 @@
 	<title>Inventory report</title>
 	<link rel="stylesheet" href="/inventory.css">
 	<style>
-		.report-actions { display:flex; justify-content:flex-end; }
+		.report-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 		.report-table { min-width:780px; }
 		.report-table th:last-child,.report-table td:last-child { text-align:right; }
 		.report-table tfoot th { border-top:2px solid var(--line); color:var(--ink); }
@@ -49,7 +49,11 @@
 	<main class="inventory-main">
 		<header class="page-header">
 			<div><p class="eyebrow">Stock control / Reporting</p><h1>Inventory report</h1><p class="page-subtitle">Compare item purchase and sales quantities by Bikram Sambat month.</p></div>
-			<div class="report-actions"><button class="button" id="openMonthlyReport" type="button"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>&ensp;Monthly report</button></div>
+			<div class="report-actions">
+				<a class="button secondary" href="/inventory/roomwise-assets"><i class="fa-solid fa-building" aria-hidden="true"></i>&ensp;Add room-wise asset</a>
+				<a class="button secondary" href="/inventory/roomwise-assets/report"><i class="fa-solid fa-file-lines" aria-hidden="true"></i>&ensp;Generate room-wise report</a>
+				<button class="button" id="openMonthlyReport" type="button"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>&ensp;Monthly report</button>
+			</div>
 		</header>
 		<section class="panel">
 			<div class="panel-heading">

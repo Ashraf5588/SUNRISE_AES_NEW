@@ -143,6 +143,41 @@ inventoryProductRequestSchema.index({ requesterId: 1, createdAt: -1 });
 inventoryProductRequestSchema.index({ requestedById: 1, createdAt: -1 });
 inventoryProductRequestSchema.index({ status: 1, createdAt: -1 });
 
+const roomAssetSchema = new mongoose.Schema({
+  blockName: { type: String, required: true, trim: true, maxlength: 120, index: true },
+  roomName: { type: String, required: true, trim: true, maxlength: 120, index: true },
+  academicYear: { type: String, required: true, match: /^\d{4}$/ },
+  submissionKey: { type: String, required: true, unique: true, index: true },
+  status: { type: String, enum: ['draft', 'submitted'], default: 'draft', index: true },
+  assets: [{
+    sn: { type: Number, required: true, min: 1 },
+    inventoryItem: { type: mongoose.Schema.Types.ObjectId, ref: 'inventoryProduct', default: null },
+    assetCode: { type: String, trim: true, default: '' },
+    description: { type: String, required: true, trim: true, maxlength: 120 },
+    brandModel: { type: String, trim: true, maxlength: 120, default: '' },
+    unit: { type: String, trim: true, maxlength: 40, default: '' },
+    quantity: { type: Number, required: true, min: Number.EPSILON },
+    condition: { type: String, enum: ['Excellent', 'Good', 'Fair', 'Poor', 'Requires Repair'], default: 'Good' },
+    purchaseYear: { type: String, trim: true, maxlength: 20, default: '' },
+    assetTagNo: { type: String, trim: true, maxlength: 120, default: '' },
+    remarks: { type: String, trim: true, maxlength: 500, default: '' },
+    assetStatus: { type: String, enum: ['Available', 'Beyond Repair', 'Missing'], default: 'Available' },
+    hasPurchaseEntry: { type: Boolean, required: true, default: false },
+    unrecordedPurchase: { type: Boolean, required: true, default: true }
+  }],
+  summary: {
+    totalAssets: { type: Number, min: 0, default: 0 },
+    excellent: { type: Number, min: 0, default: 0 },
+    good: { type: Number, min: 0, default: 0 },
+    requiringRepair: { type: Number, min: 0, default: 0 },
+    beyondRepair: { type: Number, min: 0, default: 0 },
+    missing: { type: Number, min: 0, default: 0 }
+  },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'inventoryUser', default: null },
+  createdByName: { type: String, trim: true, default: '' }
+}, { timestamps: true });
+roomAssetSchema.index({ blockName: 1, roomName: 1, academicYear: 1 }, { unique: true });
+
 module.exports = {
   inventoryCategorySchema,
   inventoryQuantityTypeSchema,
@@ -150,5 +185,6 @@ module.exports = {
   inventoryTransactionSchema,
   inventoryReturnSchema,
   inventoryPurchaseSchema,
-  inventoryProductRequestSchema
+  inventoryProductRequestSchema,
+  roomAssetSchema
 };

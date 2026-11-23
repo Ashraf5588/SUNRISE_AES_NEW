@@ -40,6 +40,11 @@ inventory.post('/productrequests/:id/review', verifytoken, inventoryController.r
 inventory.get('/search/products', verifytoken, inventoryController.searchRequestProducts);
 inventory.get('/search/teachers', verifytoken, inventoryController.searchRequestTeachers);
 inventory.get('/analytics',verifytoken,isFrontdesk, inventoryController.analyticsPage);
+inventory.get('/roomwise-assets', verifytoken, isFrontdesk, inventoryController.roomWiseAssetsPage);
+inventory.get('/roomwise-assets/search-products', verifytoken, isFrontdesk, inventoryController.searchRoomAssetProducts);
+inventory.get('/roomwise-assets/report', verifytoken, isFrontdesk, inventoryController.roomWiseAssetsReport);
+inventory.post('/roomwise-assets', verifytoken, isFrontdesk, inventoryController.saveRoomWiseAssets);
+inventory.post('/roomwise-assets/:id/delete', verifytoken, isFrontdesk, inventoryController.deleteRoomWiseAssets);
 inventory.get('/search/assignees', verifytoken,isFrontdesk, inventoryController.searchAssignees);
 inventory.get('/transactions/:id/print', verifytoken,isFrontdesk, inventoryController.printTransaction);
 

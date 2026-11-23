@@ -10,7 +10,8 @@ const {
   inventoryTransactionSchema,
   inventoryReturnSchema,
   inventoryPurchaseSchema,
-  inventoryProductRequestSchema
+  inventoryProductRequestSchema,
+  roomAssetSchema
 } = require('../../model/inventoryschema/inventorySchema');
 const {
   roundQuantity,
@@ -31,6 +32,7 @@ const InventoryTransaction = mongoose.models.inventoryTransaction || mongoose.mo
 const InventoryReturn = mongoose.models.inventoryReturn || mongoose.model('inventoryReturn', inventoryReturnSchema, 'inventoryReturns');
 const InventoryPurchase = mongoose.models.inventoryPurchase || mongoose.model('inventoryPurchase', inventoryPurchaseSchema, 'inventoryPurchases');
 const InventoryProductRequest = mongoose.models.inventoryProductRequest || mongoose.model('inventoryProductRequest', inventoryProductRequestSchema, 'inventoryProductRequests');
+const RoomAsset = mongoose.models.roomAsset || mongoose.model('roomAsset', roomAssetSchema, 'roomAssets');
 const InventorySupplier = mongoose.models.inventorySupplier || mongoose.model('inventorySupplier', inventorySupplierSchema, 'inventorySuppliers');
 const User = mongoose.models.inventoryUser || mongoose.model('inventoryUser', teacherSchema, 'users');
 const StudentRecord = mongoose.models.inventoryStudentRecord || mongoose.model('inventoryStudentRecord', studentrecordschema, 'studentrecord');
@@ -1893,6 +1895,210 @@ exports.generateInventoryMonthlyReport = async (req, res) => {
   } catch (error) {
     console.error('Unable to generate inventory monthly report:', error);
     return res.status(500).json({ message: 'Unable to generate the inventory monthly report.' });
+  }
+};
+
+exports.roomWiseAssetsPage = async (req, res) => {
+  try {
+    const blockName = String(req.query.block || '').trim();
+    const roomName = String(req.query.room || '').trim();
+    const currentAcademicYear = String(bs.ADToBS(new Date()) || '').trim().slice(0, 4);
+    const requestedAcademicYear = String(req.query.academicYear || '').trim();
+    const academicYear = /^\d{4}$/.test(requestedAcademicYear) ? requestedAcademicYear : currentAcademicYear;
+    const allRecords = await RoomAsset.find({}).sort({ blockName: 1, roomName: 1, updatedAt: -1 }).lean();
+    const blocks = [...new Set(allRecords.map(record => record.blockName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const rooms = [...new Set(allRecords.filter(record => !blockName || record.blockName === blockName).map(record => record.roomName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const academicYears = [...new Set([
+      ...allRecords.map(record => String(record.academicYear || '')),
+      ...Array.from({ length: 6 }, (_, index) => String(Number(currentAcademicYear) - index))
+    ])].filter(year => /^\d{4}$/.test(year)).sort((a, b) => Number(b) - Number(a));
+    const requestedListAcademicYear = String(req.query.listAcademicYear || '').trim();
+    const listAcademicYear = requestedListAcademicYear === 'all' || /^\d{4}$/.test(requestedListAcademicYear)
+      ? requestedListAcademicYear
+      : currentAcademicYear;
+    const records = listAcademicYear === 'all'
+      ? allRecords
+      : allRecords.filter(record => String(record.academicYear || '') === listAcademicYear);
+    let record = null;
+    if (blockName && roomName) {
+      record = await RoomAsset.findOne({ blockName, roomName, academicYear }).lean();
+    }
+    renderPage(res, 'roomwiseasset', {
+      blocks,
+      rooms,
+      blockName,
+      roomName,
+      academicYear,
+      academicYears,
+      listAcademicYear,
+      records,
+      record,
+      submissionKey: new mongoose.Types.ObjectId().toString(),
+      message: req.query.saved === 'draft' ? 'Room inventory draft saved.'
+        : req.query.saved === 'submitted' ? 'Room inventory submitted.'
+          : req.query.deleted ? 'Room inventory deleted.'
+          : req.query.duplicate ? 'This room inventory was already submitted; no duplicate record was created.' : ''
+    });
+  } catch (error) {
+    console.error('Unable to load room-wise assets:', error);
+    res.status(500).send('Unable to load room-wise assets.');
+  }
+};
+
+exports.searchRoomAssetProducts = async (req, res) => {
+  const query = String(req.query.q || '').trim();
+  if (query.length < 2) return res.json([]);
+  try {
+    const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const matchedProducts = await InventoryProduct.find({
+      active: true,
+      $or: [{ name: { $regex: safeQuery, $options: 'i' } }, { sku: { $regex: safeQuery, $options: 'i' } }, { barcode: { $regex: safeQuery, $options: 'i' } }]
+    }).sort({ name: 1 }).limit(200).lean();
+    const groups = groupInventoryProducts(matchedProducts);
+    const productsWithPurchaseStatus = groups.map(group => ({
+      id: String(group._id),
+      name: group.name,
+      sku: group.sku || '',
+      unit: getProductUnits(group).baseUnit,
+      brandModel: [group.color, group.size].filter(Boolean).join(' / '),
+      hasPurchaseEntry: true
+    })).slice(0, 12);
+    return res.json(productsWithPurchaseStatus);
+  } catch (error) {
+    console.error('Unable to search room asset products:', error);
+    return res.status(500).json({ message: 'Unable to search inventory items.' });
+  }
+};
+
+exports.saveRoomWiseAssets = async (req, res) => {
+  const blockName = String(req.body.blockName || '').trim().replace(/\s+/g, ' ');
+  const roomName = String(req.body.roomName || '').trim().replace(/\s+/g, ' ');
+  const academicYear = String(req.body.academicYear || '').trim();
+  const submissionKey = String(req.body.submissionKey || '').trim();
+  const status = req.body.saveStatus === 'submitted' ? 'submitted' : 'draft';
+  const submittedAssets = Array.isArray(req.body.assets) ? req.body.assets : [];
+  if (!blockName || blockName.length > 120 || !roomName || roomName.length > 120 ||
+      !/^\d{4}$/.test(academicYear) || !mongoose.isValidObjectId(submissionKey)) {
+    return res.status(400).send('Select a valid academic year, block, and room, then refresh and try again.');
+  }
+  if (status === 'submitted' && !submittedAssets.length) {
+    return res.status(400).send('Add at least one asset before submitting.');
+  }
+  try {
+    const existingSubmission = await RoomAsset.findOne({ submissionKey }).lean();
+    if (existingSubmission) {
+      return res.redirect(`/inventory/roomwise-assets?academicYear=${encodeURIComponent(academicYear)}&listAcademicYear=${encodeURIComponent(academicYear)}&duplicate=1`);
+    }
+    const productIds = [...new Set(submittedAssets.map(asset => String(asset.inventoryItem || '')).filter(id => mongoose.isValidObjectId(id)))];
+    const products = await InventoryProduct.find({ _id: { $in: productIds }, active: true }).lean();
+    const productMap = new Map(products.map(product => [String(product._id), product]));
+    const assets = [];
+    for (let index = 0; index < submittedAssets.length; index += 1) {
+      const asset = submittedAssets[index];
+      const description = String(asset.description || '').trim();
+      const quantity = Number(asset.quantity);
+      if (!description || description.length > 120 || !Number.isFinite(quantity) || quantity <= 0) {
+        return res.status(400).send(`Asset row ${index + 1} needs a description and a positive quantity.`);
+      }
+      const condition = ['Excellent', 'Good', 'Fair', 'Poor', 'Requires Repair'].includes(asset.condition) ? asset.condition : 'Good';
+      const assetStatus = ['Available', 'Beyond Repair', 'Missing'].includes(asset.assetStatus) ? asset.assetStatus : 'Available';
+      const inventoryItemId = String(asset.inventoryItem || '');
+      const inventoryItem = mongoose.isValidObjectId(inventoryItemId) && productMap.has(inventoryItemId) ? productMap.get(inventoryItemId) : null;
+      const hasPurchaseEntry = Boolean(inventoryItem);
+      assets.push({
+        sn: index + 1,
+        inventoryItem: inventoryItem ? inventoryItem._id : null,
+        assetCode: inventoryItem?.sku ? String(inventoryItem.sku).trim() : String(asset.assetCode || '').trim(),
+        description: inventoryItem ? inventoryItem.name : description,
+        brandModel: String(asset.brandModel || '').trim(),
+        unit: String(asset.unit || (inventoryItem ? getProductUnits(inventoryItem).baseUnit : '')).trim(),
+        quantity,
+        condition,
+        purchaseYear: String(asset.purchaseYear || '').trim(),
+        assetTagNo: String(asset.assetTagNo || '').trim(),
+        remarks: String(asset.remarks || '').trim(),
+        assetStatus,
+        hasPurchaseEntry,
+        unrecordedPurchase: !hasPurchaseEntry
+      });
+    }
+    const summary = { totalAssets: 0, excellent: 0, good: 0, requiringRepair: 0, beyondRepair: 0, missing: 0 };
+    for (const asset of assets) {
+      if (asset.assetStatus === 'Beyond Repair') {
+        summary.beyondRepair += asset.quantity;
+        continue;
+      }
+      if (asset.assetStatus === 'Missing') {
+        summary.missing += asset.quantity;
+        continue;
+      }
+      summary.totalAssets += asset.quantity;
+      if (asset.condition === 'Excellent') summary.excellent += asset.quantity;
+      if (asset.condition === 'Good') summary.good += asset.quantity;
+      if (['Fair', 'Poor', 'Requires Repair'].includes(asset.condition)) summary.requiringRepair += asset.quantity;
+    }
+    await RoomAsset.findOneAndUpdate(
+      { blockName, roomName, academicYear },
+      {
+        $set: {
+          blockName,
+          roomName,
+          academicYear,
+          submissionKey,
+          status,
+          assets,
+          summary,
+          createdBy: req.user?._id || null,
+          createdByName: String(req.user?.teacherName || req.user?.username || '').trim()
+        }
+      },
+      { upsert: true, new: true }
+    );
+    return res.redirect(`/inventory/roomwise-assets?academicYear=${encodeURIComponent(academicYear)}&listAcademicYear=${encodeURIComponent(academicYear)}&saved=${status}`);
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.redirect(`/inventory/roomwise-assets?academicYear=${encodeURIComponent(academicYear)}&listAcademicYear=${encodeURIComponent(academicYear)}&duplicate=1`);
+    }
+    console.error('Unable to save room-wise assets:', error);
+    return res.status(500).send('Unable to save room-wise asset inventory.');
+  }
+};
+
+exports.deleteRoomWiseAssets = async (req, res) => {
+  const recordId = String(req.params.id || '').trim();
+  if (!mongoose.isValidObjectId(recordId)) return res.status(404).send('Room inventory record not found.');
+  try {
+    const record = await RoomAsset.findByIdAndDelete(recordId).select('academicYear').lean();
+    if (!record) return res.status(404).send('Room inventory record not found.');
+    const academicYear = encodeURIComponent(record.academicYear || '');
+    return res.redirect(`/inventory/roomwise-assets?academicYear=${academicYear}&listAcademicYear=${academicYear}&deleted=1`);
+  } catch (error) {
+    console.error('Unable to delete room-wise assets:', error);
+    return res.status(500).send('Unable to delete room-wise asset inventory.');
+  }
+};
+
+exports.roomWiseAssetsReport = async (req, res) => {
+  try {
+    const blockName = String(req.query.block || '').trim();
+    const roomName = String(req.query.room || '').trim();
+    const requestedAcademicYear = String(req.query.academicYear || '').trim();
+    const academicYear = /^\d{4}$/.test(requestedAcademicYear) ? requestedAcademicYear : '';
+    const filter = {};
+    if (blockName) filter.blockName = blockName;
+    if (roomName) filter.roomName = roomName;
+    if (academicYear) filter.academicYear = academicYear;
+    const [records, storedAcademicYears] = await Promise.all([
+      RoomAsset.find(filter).sort({ academicYear: -1, blockName: 1, roomName: 1, updatedAt: -1 }).lean(),
+      RoomAsset.distinct('academicYear', { academicYear: /^\d{4}$/ })
+    ]);
+    const currentAcademicYear = String(bs.ADToBS(new Date()) || '').trim().slice(0, 4);
+    const academicYears = [...new Set([currentAcademicYear, ...storedAcademicYears])]
+      .filter(year => /^\d{4}$/.test(String(year))).sort((a, b) => Number(b) - Number(a));
+    renderPage(res, 'roomwiseassetreport', { records, blockName, roomName, academicYear, academicYears });
+  } catch (error) {
+    console.error('Unable to load room-wise asset report:', error);
+    res.status(500).send('Unable to load room-wise asset report.');
   }
 };
 

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Room-wise asset inventory</title>
+	<link rel="stylesheet" href="/inventory.css">
+</head>
+<body>
+<div class="inventory-shell">
+	<%- include('inventorynav', { currentPath }) %>
+	<main class="inventory-main">
+		<header class="page-header">
+			<div><p class="eyebrow">Physical inventory / Rooms</p><h1>Room-wise asset inventory</h1><p class="page-subtitle">Record and verify assets for each school block and room.</p></div>
+			<a class="button secondary" href="/inventory/roomwise-assets/report">View reports</a>
+		</header>
+		<% if (message) { %><div class="notice"><%= message %></div><% } %>
+		<div class="notice room-asset-warning" id="purchaseWarning" hidden>🔴 PURCHASE ENTRY NOT DONE – Some assets in this room are not recorded in the regular inventory purchase system. Please verify and complete their purchase entries if applicable.</div>
+		<section class="panel room-assets-panel">
+			<form id="roomAssetForm" method="post" action="/inventory/roomwise-assets">
+				<input type="hidden" name="submissionKey" value="<%= submissionKey %>">
+				<input type="hidden" name="saveStatus" id="saveStatus" value="draft">
+				<div class="room-selection-grid">
+					<div class="field"><label for="academicYear">Academic Year</label><select id="academicYear" name="academicYear" required><% academicYears.forEach(year => { %><option value="<%= year %>" <%= String(year) === academicYear ? 'selected' : '' %>><%= year %></option><% }) %></select></div>
+					<div class="field"><label for="blockName">Block Name/Number</label><input id="blockName" name="blockName" list="blockOptions" value="<%= blockName %>" maxlength="120" required placeholder="Select or enter block"><datalist id="blockOptions"><% blocks.forEach(block => { %><option value="<%= block %>"></option><% }) %></datalist></div>
+					<div class="field"><label for="roomName">Room Name/Number</label><input id="roomName" name="roomName" list="roomOptions" value="<%= roomName %>" maxlength="120" required placeholder="Select or enter room"><datalist id="roomOptions"><% rooms.forEach(room => { %><option value="<%= room %>"></option><% }) %></datalist></div>
+				</div>
+				<div class="form-actions"><button class="button secondary" type="button" id="loadRoomButton">Load / change room</button></div>
+				<div class="panel-heading" style="margin-top:22px"><div><h2>Asset register</h2><p>Search existing inventory items or enter an unlisted physical asset.</p></div><button class="button" type="button" id="addAssetButton">+ Add Asset</button></div>
+				<div class="room-assets-table-wrap"><table class="room-assets-table"><thead><tr><th>SN</th><th>Asset Code</th><th>Asset Description</th><th>Brand/Model</th><th>Unit</th><th>Qty. Available</th><th>Condition</th><th>Purchase Year</th><th>Asset Tag No.</th><th>Asset Status</th><th>Remarks</th><th>Action</th></tr></thead><tbody id="assetRows"></tbody></table></div>
+				<section class="room-summary" aria-label="Inventory summary">
+					<article class="room-summary-card"><span>Total Assets</span><strong id="summaryTotal">0</strong></article>
+					<article class="room-summary-card"><span>Excellent</span><strong id="summaryExcellent">0</strong></article>
+					<article class="room-summary-card"><span>Good</span><strong id="summaryGood">0</strong></article>
+					<article class="room-summary-card"><span>Requiring Repair</span><strong id="summaryRepair">0</strong></article>
+					<article class="room-summary-card"><span>Beyond Repair</span><strong id="summaryBeyond">0</strong></article>
+					<article class="room-summary-card"><span>Missing</span><strong id="summaryMissing">0</strong></article>
+				</section>
+				<div class="room-assets-actions"><span class="cell-secondary">Rows marked in red have no corresponding posted purchase entry.</span><div><button class="button secondary" type="submit" data-save-status="draft">Save Draft</button><button class="button" type="submit" data-save-status="submitted">Save / Submit</button></div></div>
+			</form>
+		</section>
+		<section class="panel room-saved-panel">
+			<div class="panel-heading"><div><h2>Saved room inventories</h2><p><%= records.length %> saved room record<%= records.length === 1 ? '' : 's' %></p></div></div>
+			<form method="get" action="/inventory/roomwise-assets" class="saved-record-filter">
+				<input type="hidden" name="academicYear" value="<%= academicYear %>">
+				<label for="savedRecordYear">Show entries for</label>
+				<select id="savedRecordYear" name="listAcademicYear">
+					<option value="<%= academicYear %>" <%= listAcademicYear === academicYear ? 'selected' : '' %>>Current academic year (<%= academicYear %>)</option>
+					<% academicYears.filter(year => year !== academicYear).forEach(year => { %><option value="<%= year %>" <%= listAcademicYear === year ? 'selected' : '' %>><%= year %></option><% }) %>
+					<option value="all" <%= listAcademicYear === 'all' ? 'selected' : '' %>>All years</option>
+				</select>
+				<button class="button secondary small" type="submit">Show</button>
+			</form>
+			<% if (records.length) { %>
+				<div class="table-wrap">
+					<table>
+						<thead><tr><th>Academic Year</th><th>Block</th><th>Room</th><th>Status</th><th>Total Assets</th><th>Last Updated</th><th>Actions</th></tr></thead>
+						<tbody>
+							<% records.forEach(savedRecord => { %>
+								<tr>
+									<td><%= savedRecord.academicYear || 'Not recorded' %></td>
+									<td><%= savedRecord.blockName %></td>
+									<td><%= savedRecord.roomName %></td>
+									<td><%= savedRecord.status %></td>
+									<td><%= savedRecord.summary?.totalAssets || 0 %></td>
+									<td><%= new Date(savedRecord.updatedAt).toLocaleString() %></td>
+									<td>
+										<div class="row-actions">
+											<a class="button secondary small" href="/inventory/roomwise-assets?academicYear=<%= encodeURIComponent(savedRecord.academicYear || academicYear) %>&amp;listAcademicYear=<%= encodeURIComponent(listAcademicYear) %>&amp;block=<%= encodeURIComponent(savedRecord.blockName) %>&amp;room=<%= encodeURIComponent(savedRecord.roomName) %>">Edit</a>
+											<form method="post" action="/inventory/roomwise-assets/<%= savedRecord._id %>/delete" data-delete-room-asset>
+												<button class="button danger small" type="submit">Delete</button>
+											</form>
+										</div>
+									</td>
+								</tr>
+							<% }) %>
+						</tbody>
+					</table>
+				</div>
+			<% } else { %>
+				<div class="empty-state">No room inventories have been saved yet.</div>
+			<% } %>
+		</section>
+	</main>
+</div>
+<script>
+	const savedAssets = <%- JSON.stringify(record && record.assets ? record.assets : []) %>;
+	const rowsElement = document.getElementById('assetRows');
+	let activeSuggestionAnchor = null;
+	let activeSuggestionPopup = null;
+	const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+	const formatQuantity = value => { const number = Number(value); return Number.isFinite(number) ? number.toLocaleString(undefined, { maximumFractionDigits: 6 }) : '0'; };
+	const closeActiveSuggestions = () => {
+		if (activeSuggestionPopup) activeSuggestionPopup.hidden = true;
+		activeSuggestionAnchor = null;
+		activeSuggestionPopup = null;
+	};
+	const positionActiveSuggestions = () => {
+		if (!activeSuggestionAnchor || !activeSuggestionPopup || activeSuggestionPopup.hidden) return;
+		const bounds = activeSuggestionAnchor.getBoundingClientRect();
+		const top = bounds.bottom + 4;
+		const width = Math.min(bounds.width, window.innerWidth - 16);
+		const left = Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8));
+		activeSuggestionPopup.style.top = `${top}px`;
+		activeSuggestionPopup.style.left = `${left}px`;
+		activeSuggestionPopup.style.width = `${width}px`;
+		activeSuggestionPopup.style.maxHeight = `${Math.max(40, Math.min(320, window.innerHeight - top - 8))}px`;
+	};
+	window.addEventListener('resize', positionActiveSuggestions);
+	document.addEventListener('pointerdown', event => {
+		if (!activeSuggestionPopup || activeSuggestionPopup.hidden) return;
+		if (!activeSuggestionPopup.contains(event.target) && !activeSuggestionAnchor.contains(event.target)) closeActiveSuggestions();
+	});
+	const addAssetRow = (asset = {}) => {
+		const row = document.createElement('tr');
+		row.innerHTML = `
+			<td class="asset-sn"></td>
+			<td><input name="assetCode" maxlength="120" value="${escapeHtml(asset.assetCode || '')}" aria-label="Asset code"></td>
+			<td><div class="asset-description-search"><input name="description" maxlength="120" value="${escapeHtml(asset.description || '')}" placeholder="Type 2+ letters" autocomplete="off" required aria-label="Asset description"><input type="hidden" name="inventoryItem" value="${escapeHtml(asset.inventoryItem || '')}"><div class="search-results" hidden></div><span class="asset-unrecorded-label" hidden></span></div></td>
+			<td><input name="brandModel" maxlength="120" value="${escapeHtml(asset.brandModel || '')}" aria-label="Brand or model"></td>
+			<td><input name="unit" maxlength="40" value="${escapeHtml(asset.unit || '')}" aria-label="Unit"></td>
+			<td><input name="quantity" type="number" min="0.000001" step="0.000001" value="${escapeHtml(asset.quantity || 1)}" required aria-label="Quantity available"></td>
+			<td><select name="condition" aria-label="Condition"><option>Excellent</option><option>Good</option><option>Fair</option><option>Poor</option><option>Requires Repair</option></select></td>
+			<td><input name="purchaseYear" maxlength="20" value="${escapeHtml(asset.purchaseYear || '')}" placeholder="Year" aria-label="Purchase year"></td>
+			<td><input name="assetTagNo" maxlength="120" value="${escapeHtml(asset.assetTagNo || '')}" aria-label="Asset tag number"></td>
+			<td><select name="assetStatus" aria-label="Asset status"><option>Available</option><option>Beyond Repair</option><option>Missing</option></select></td>
+			<td><input name="remarks" maxlength="500" value="${escapeHtml(asset.remarks || '')}" aria-label="Remarks"></td>
+			<td><button class="button danger small remove-asset" type="button">Remove</button></td>`;
+		rowsElement.appendChild(row);
+		row.querySelector('[name="condition"]').value = asset.condition || 'Good';
+		row.querySelector('[name="assetStatus"]').value = asset.assetStatus || 'Available';
+		const description = row.querySelector('[name="description"]');
+		const productId = row.querySelector('[name="inventoryItem"]');
+		const code = row.querySelector('[name="assetCode"]');
+		const unit = row.querySelector('[name="unit"]');
+		const brandModel = row.querySelector('[name="brandModel"]');
+		const results = row.querySelector('.search-results');
+		results.classList.add('room-asset-suggestions');
+		document.body.appendChild(results);
+		let timer;
+		let requestSequence = 0;
+		const closeResults = () => {
+			results.hidden = true;
+			if (activeSuggestionPopup === results) closeActiveSuggestions();
+		};
+		const showResults = () => {
+			closeActiveSuggestions();
+			results.hidden = false;
+			activeSuggestionAnchor = description;
+			activeSuggestionPopup = results;
+			positionActiveSuggestions();
+		};
+		const setUnrecorded = unrecorded => { row.classList.toggle('unrecorded', unrecorded); row.querySelector('.asset-unrecorded-label').hidden = !unrecorded; };
+		setUnrecorded(Boolean(asset.unrecordedPurchase));
+		description.addEventListener('input', () => {
+			clearTimeout(timer);
+			productId.value = '';
+			setUnrecorded(true);
+			const query = description.value.trim();
+			const sequence = ++requestSequence;
+			if (query.length < 2) { closeResults(); updateSummary(); return; }
+			closeResults();
+			timer = setTimeout(async () => {
+				try {
+					const response = await fetch(`/inventory/roomwise-assets/search-products?q=${encodeURIComponent(query)}`);
+					if (!response.ok) throw new Error('Search failed');
+					const matches = await response.json();
+					if (sequence !== requestSequence) return;
+					results.replaceChildren();
+					matches.forEach(product => {
+						const option = document.createElement('button');
+						option.type = 'button'; option.className = 'search-result';
+						const name = document.createElement('strong'); name.textContent = product.name;
+						const detail = document.createElement('small'); detail.textContent = `${product.sku ? `Code: ${product.sku} · ` : ''}${product.hasPurchaseEntry ? 'Purchase entry recorded' : 'PURCHASE ENTRY NOT DONE'}`;
+						option.append(name, detail);
+						option.addEventListener('click', () => {
+							description.value = product.name; productId.value = product.id;
+							code.value = product.sku || code.value; unit.value = product.unit || unit.value;
+							brandModel.value = product.brandModel || brandModel.value;
+							closeResults(); setUnrecorded(!product.hasPurchaseEntry); updateSummary();
+						});
+						results.appendChild(option);
+					});
+					if (!matches.length) { const empty = document.createElement('div'); empty.className = 'empty-state'; empty.textContent = 'No match — manual entry will be marked unrecorded'; results.appendChild(empty); }
+					showResults();
+				} catch (error) { closeResults(); }
+			}, 220);
+		});
+		row.querySelector('.remove-asset').addEventListener('click', () => { closeResults(); results.remove(); row.remove(); renumberRows(); updateSummary(); });
+		row.addEventListener('input', updateSummary);
+		row.addEventListener('change', updateSummary);
+		return row;
+	};
+	const renumberRows = () => {
+		[...rowsElement.children].forEach((row, index) => {
+			row.querySelector('.asset-sn').textContent = String(index + 1);
+			row.querySelectorAll('[name]').forEach(field => {
+				const fieldName = field.dataset.assetField || field.name.replace(/^assets\[\d+\]\[/, '').replace(/\]$/, '');
+				field.dataset.assetField = fieldName;
+				field.name = `assets[${index}][${fieldName}]`;
+			});
+		});
+	};
+	const updateSummary = () => {
+		let total = 0, excellent = 0, good = 0, repair = 0, beyond = 0, missing = 0, hasUnrecorded = false;
+		[...rowsElement.children].forEach(row => {
+			const quantity = Number(row.querySelector('[name$="[quantity]"]').value) || 0;
+			const condition = row.querySelector('[name$="[condition]"]').value;
+			const status = row.querySelector('[name$="[assetStatus]"]').value;
+			if (row.classList.contains('unrecorded')) hasUnrecorded = true;
+			if (status === 'Beyond Repair') { beyond += quantity; return; }
+			if (status === 'Missing') { missing += quantity; return; }
+			total += quantity;
+			if (condition === 'Excellent') excellent += quantity;
+			if (condition === 'Good') good += quantity;
+			if (condition === 'Fair' || condition === 'Poor' || condition === 'Requires Repair') repair += quantity;
+		});
+		document.getElementById('summaryTotal').textContent = formatQuantity(total);
+		document.getElementById('summaryExcellent').textContent = formatQuantity(excellent);
+		document.getElementById('summaryGood').textContent = formatQuantity(good);
+		document.getElementById('summaryRepair').textContent = formatQuantity(repair);
+		document.getElementById('summaryBeyond').textContent = formatQuantity(beyond);
+		document.getElementById('summaryMissing').textContent = formatQuantity(missing);
+		document.getElementById('purchaseWarning').hidden = !hasUnrecorded;
+	};
+	document.getElementById('addAssetButton').addEventListener('click', () => { addAssetRow(); renumberRows(); updateSummary(); });
+	document.getElementById('loadRoomButton').addEventListener('click', () => {
+		const block = document.getElementById('blockName').value.trim(); const room = document.getElementById('roomName').value.trim();
+		if (!block || !room) { document.getElementById('roomAssetForm').reportValidity(); return; }
+		const academicYear = document.getElementById('academicYear').value;
+		window.location.href = `/inventory/roomwise-assets?academicYear=${encodeURIComponent(academicYear)}&block=${encodeURIComponent(block)}&room=${encodeURIComponent(room)}`;
+	});
+	document.querySelectorAll('[data-save-status]').forEach(button => button.addEventListener('click', () => { document.getElementById('saveStatus').value = button.dataset.saveStatus; }));
+	document.querySelectorAll('[data-delete-room-asset]').forEach(form => form.addEventListener('submit', event => {
+		if (!window.confirm('Delete this room inventory record? This cannot be undone.')) event.preventDefault();
+	}));
+	if (savedAssets.length) savedAssets.forEach(asset => addAssetRow(asset));
+	else addAssetRow();
+	renumberRows();
+	updateSummary();
+</script>
+</body>
+</html>
