@@ -258,6 +258,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .room-summary-card strong { display: block; margin-top: 7px; font: 800 22px Manrope, sans-serif; }
 .room-assets-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
 .room-assets-actions > div { display: flex; gap: 8px; }
+.room-asset-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.room-asset-toolbar input[type="file"] { width: min(220px, 100%); font-size: 12px; }
 .saved-record-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 0 0 14px; }
 .saved-record-filter label { color: #3d4a46; font-size: 13px; font-weight: 700; }
 .saved-record-filter select { min-height: 36px; padding: 7px 10px; border: 1px solid #dce4de; border-radius: 5px; color: var(--ink); background: #fff; }

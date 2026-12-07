@@ -41,6 +41,8 @@ inventory.get('/search/products', verifytoken, inventoryController.searchRequest
 inventory.get('/search/teachers', verifytoken, inventoryController.searchRequestTeachers);
 inventory.get('/analytics',verifytoken,isFrontdesk, inventoryController.analyticsPage);
 inventory.get('/roomwise-assets', verifytoken, isFrontdesk, inventoryController.roomWiseAssetsPage);
+inventory.get('/roomwise-assets/template.csv', verifytoken, isFrontdesk, inventoryController.downloadRoomWiseAssetsTemplate);
+inventory.post('/roomwise-assets/import-csv', verifytoken, isFrontdesk, inventoryController.importRoomWiseAssetsCsv);
 inventory.get('/roomwise-assets/search-products', verifytoken, isFrontdesk, inventoryController.searchRoomAssetProducts);
 inventory.get('/roomwise-assets/report', verifytoken, isFrontdesk, inventoryController.roomWiseAssetsReport);
 inventory.post('/roomwise-assets', verifytoken, isFrontdesk, inventoryController.saveRoomWiseAssets);

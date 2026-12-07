@@ -9,6 +9,7 @@ const classSelect = document.getElementById('distributionClassSelect');
 const sectionSelect = document.getElementById('distributionSectionSelect');
 const genderSelect = document.getElementById('distributionGenderSelect');
 const medicineSelect = document.getElementById('distributionMedicineSelect');
+const distributionDateInput = document.getElementById('distributionDateInput');
 const loadBtn = document.getElementById('loadDistributionBtn');
 const saveBtn = document.getElementById('saveDistributionBtn');
 const statusEl = document.getElementById('distributionStatus');
@@ -92,7 +93,7 @@ const setStatus = (message) => {
 
 const formatLabel = (value) => (value ? String(value) : '-');
 
-const setSummary = (summary, medicineName) => {
+const setSummary = (summary, medicineName, distributionDate) => {
   const takenNames = (summary && Array.isArray(summary.takenStudents))
     ? summary.takenStudents.map((student) => `${student.name || '-'} (${student.roll || '-'})`)
     : [];
@@ -107,7 +108,9 @@ const setSummary = (summary, medicineName) => {
     takenNamesEl.textContent = takenNames.length ? takenNames.join(', ') : '-';
   }
   if (summaryMetaEl) {
-    summaryMetaEl.textContent = medicineName ? `Current medicine: ${medicineName}` : 'No medicine loaded yet.';
+    summaryMetaEl.textContent = medicineName
+      ? `Current medicine: ${medicineName} | Distribution date: ${distributionDate || '-'}`
+      : 'No medicine loaded yet.';
   }
 };
 
@@ -155,7 +158,7 @@ const renderTable = () => {
   }
 
   if (!Array.isArray(distributionRows) || distributionRows.length === 0) {
-    tableBody.innerHTML = '<tr><td colspan="4" class="hm-empty">No students found for this selection.</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="5" class="hm-empty">No students found for this selection.</td></tr>';
     return;
   }
 
@@ -164,6 +167,7 @@ const renderTable = () => {
       <td>${formatLabel(row.roll)}</td>
       <td>${escapeHtml(row.name || '-')}</td>
       <td>${escapeHtml(row.gender || '-')}</td>
+      <td>${escapeHtml(row.recordDateLabel || '-')}</td>
       <td>
         <input type="checkbox" class="distribution-checkbox" data-index="${index}" ${row.taken ? 'checked' : ''}>
       </td>
@@ -200,7 +204,7 @@ const loadOptions = async () => {
     renderClassOptions(classGroups);
     renderMedicineOptions(Array.isArray(data.medicines) ? data.medicines : []);
     renderSectionOptions('');
-    setStatus('Select class, section, gender, and medicine, then load students.');
+    setStatus('Select class, section, date, and medicine, then load students.');
   } catch (error) {
     setStatus(error && error.message ? error.message : 'Unable to load options.');
   }
@@ -211,6 +215,7 @@ const getSelectedFilters = () => ({
   section: sectionSelect ? sectionSelect.value.trim() : '',
   gender: genderSelect ? genderSelect.value.trim() : 'all',
   medicineId: medicineSelect ? medicineSelect.value.trim() : '',
+  distributionDate: distributionDateInput ? distributionDateInput.value : '',
   medicineName: medicineSelect && medicineSelect.selectedOptions.length ? medicineSelect.selectedOptions[0].textContent.trim() : ''
 });
 
@@ -222,12 +227,12 @@ const loadStudents = async () => {
     autosaveTimer = null;
   }
 
-  if (!filters.studentClass || !filters.section || !filters.medicineId) {
-    setStatus('Select class, section, and medicine first.');
+  if (!filters.studentClass || !filters.section || !filters.medicineId || !filters.distributionDate) {
+    setStatus('Select class, section, date, and medicine first.');
     return;
   }
 
-  tableBody.innerHTML = '<tr><td colspan="4" class="hm-empty">Loading students...</td></tr>';
+  tableBody.innerHTML = '<tr><td colspan="5" class="hm-empty">Loading students...</td></tr>';
   setStatus('Loading students...');
 
   try {
@@ -246,12 +251,12 @@ const loadStudents = async () => {
     const data = await response.json();
     distributionRows = Array.isArray(data.rows) ? data.rows : [];
     renderTable();
-    setSummary(data.summary, filters.medicineName);
+    setSummary(data.summary, filters.medicineName, filters.distributionDate);
     setStatus(`Loaded ${distributionRows.length} students.`);
   } catch (error) {
     distributionRows = [];
     renderTable();
-    setSummary({ totalStudents: 0, takenCount: 0, takenStudents: [] }, filters.medicineName);
+    setSummary({ totalStudents: 0, takenCount: 0, takenStudents: [] }, filters.medicineName, filters.distributionDate);
     setStatus(error && error.message ? error.message : 'Unable to load students.');
   }
 };
@@ -260,8 +265,8 @@ const saveDistribution = async (options = {}) => {
   const filters = getSelectedFilters();
   const autosave = Boolean(options.autosave);
 
-  if (!filters.studentClass || !filters.section || !filters.medicineId) {
-    setStatus('Select class, section, and medicine first.');
+  if (!filters.studentClass || !filters.section || !filters.medicineId || !filters.distributionDate) {
+    setStatus('Select class, section, date, and medicine first.');
     return;
   }
 
@@ -282,6 +287,7 @@ const saveDistribution = async (options = {}) => {
     const payload = {
       medicineId: filters.medicineId,
       medicineName: filters.medicineName,
+      distributionDate: filters.distributionDate,
       entries: distributionRows.map((row) => ({
         id: row.id,
         taken: Boolean(row.taken)
@@ -305,7 +311,11 @@ const saveDistribution = async (options = {}) => {
     }
 
     const data = await response.json();
-    setSummary(data.summary, filters.medicineName);
+    distributionRows.forEach((row) => {
+      row.recordDateLabel = filters.distributionDate;
+    });
+    renderTable();
+    setSummary(data.summary, filters.medicineName, filters.distributionDate);
     setStatus(autosave ? 'Distribution autosaved.' : 'Medicine distribution saved successfully.');
   } catch (error) {
     setStatus(error && error.message ? error.message : 'Unable to save distribution.');
@@ -321,6 +331,28 @@ if (classSelect) {
       sectionSelect.value = '';
     }
   });
+}
+
+const handleDistributionDateChange = () => {
+  if (autosaveTimer) {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+  }
+  distributionRows = [];
+  renderTable();
+  setSummary({ totalStudents: 0, takenCount: 0, takenStudents: [] }, '');
+  setStatus('Date changed. Load students for this distribution date.');
+};
+
+if (distributionDateInput) {
+  if (typeof distributionDateInput.nepaliDatePicker === 'function') {
+    distributionDateInput.nepaliDatePicker({
+      dateFormat: 'YYYY-MM-DD',
+      language: 'en',
+      onSelect: handleDistributionDateChange
+    });
+  }
+  distributionDateInput.addEventListener('change', handleDistributionDateChange);
 }
 
 if (loadBtn) {

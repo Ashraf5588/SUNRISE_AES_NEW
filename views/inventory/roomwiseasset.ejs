@@ -26,7 +26,20 @@
 					<div class="field"><label for="roomName">Room Name/Number</label><input id="roomName" name="roomName" list="roomOptions" value="<%= roomName %>" maxlength="120" required placeholder="Select or enter room"><datalist id="roomOptions"><% rooms.forEach(room => { %><option value="<%= room %>"></option><% }) %></datalist></div>
 				</div>
 				<div class="form-actions"><button class="button secondary" type="button" id="loadRoomButton">Load / change room</button></div>
-				<div class="panel-heading" style="margin-top:22px"><div><h2>Asset register</h2><p>Search existing inventory items or enter an unlisted physical asset.</p></div><button class="button" type="button" id="addAssetButton">+ Add Asset</button></div>
+				<div class="panel-heading" style="margin-top:22px">
+					<div><h2>Asset register</h2><p>Search existing inventory items or enter an unlisted physical asset.</p></div>
+					<div class="room-asset-toolbar">
+						<a class="button secondary" href="/inventory/roomwise-assets/template.csv" download>Download CSV template</a>
+						<label class="csv-file-label" for="roomAssetCsv">Choose CSV</label>
+						<input id="roomAssetCsv" type="file" accept=".csv,text/csv" aria-label="Choose room asset CSV">
+						<button class="button secondary" type="button" id="uploadRoomAssetCsv">Upload CSV</button>
+						<button class="button" type="button" id="addAssetButton">+ Add Asset</button>
+					</div>
+				</div>
+				<div class="upload-progress" id="roomAssetUploadProgress" hidden aria-live="polite">
+					<div class="upload-progress-heading"><strong id="roomAssetUploadStatus"></strong></div>
+					<p class="upload-message" id="roomAssetUploadMessage"></p>
+				</div>
 				<div class="room-assets-table-wrap"><table class="room-assets-table"><thead><tr><th>SN</th><th>Asset Code</th><th>Asset Description</th><th>Brand/Model</th><th>Unit</th><th>Qty. Available</th><th>Condition</th><th>Purchase Year</th><th>Asset Tag No.</th><th>Asset Status</th><th>Remarks</th><th>Action</th></tr></thead><tbody id="assetRows"></tbody></table></div>
 				<section class="room-summary" aria-label="Inventory summary">
 					<article class="room-summary-card"><span>Total Assets</span><strong id="summaryTotal">0</strong></article>
@@ -86,6 +99,11 @@
 <script>
 	const savedAssets = <%- JSON.stringify(record && record.assets ? record.assets : []) %>;
 	const rowsElement = document.getElementById('assetRows');
+	const csvFileInput = document.getElementById('roomAssetCsv');
+	const csvUploadButton = document.getElementById('uploadRoomAssetCsv');
+	const csvUploadProgress = document.getElementById('roomAssetUploadProgress');
+	const csvUploadStatus = document.getElementById('roomAssetUploadStatus');
+	const csvUploadMessage = document.getElementById('roomAssetUploadMessage');
 	let activeSuggestionAnchor = null;
 	let activeSuggestionPopup = null;
 	const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -224,6 +242,47 @@
 		document.getElementById('purchaseWarning').hidden = !hasUnrecorded;
 	};
 	document.getElementById('addAssetButton').addEventListener('click', () => { addAssetRow(); renumberRows(); updateSummary(); });
+	csvUploadButton.addEventListener('click', async () => {
+		const file = csvFileInput.files[0];
+		if (!file) {
+			csvFileInput.setCustomValidity('Choose a CSV file to upload.');
+			csvFileInput.reportValidity();
+			csvFileInput.addEventListener('change', () => csvFileInput.setCustomValidity(''), { once: true });
+			return;
+		}
+		const currentRowsContainData = [...rowsElement.children].some(row =>
+			row.querySelector('[name$="[description]"]').value.trim() ||
+			row.querySelector('[name$="[assetCode]"]').value.trim() ||
+			row.querySelector('[name$="[assetTagNo]"]').value.trim()
+		);
+		if (currentRowsContainData && !window.confirm('Replace the current asset rows with the CSV rows?')) return;
+		csvUploadButton.disabled = true;
+		csvUploadProgress.hidden = false;
+		csvUploadProgress.classList.remove('upload-error', 'upload-success');
+		csvUploadStatus.textContent = 'Uploading CSV';
+		csvUploadMessage.textContent = '';
+		try {
+			const formData = new FormData();
+			formData.append('assetCsv', file);
+			const response = await fetch('/inventory/roomwise-assets/import-csv', { method: 'POST', body: formData });
+			const result = await response.json();
+			if (!response.ok) throw new Error(result.message || 'Check the CSV file and try again.');
+			rowsElement.replaceChildren();
+			result.assets.forEach(asset => addAssetRow(asset));
+			renumberRows();
+			updateSummary();
+			csvUploadProgress.classList.add('upload-success');
+			csvUploadStatus.textContent = 'Upload complete';
+			csvUploadMessage.textContent = result.message;
+			csvFileInput.value = '';
+		} catch (error) {
+			csvUploadProgress.classList.add('upload-error');
+			csvUploadStatus.textContent = 'Upload failed';
+			csvUploadMessage.textContent = error.message || 'Unable to upload the CSV file.';
+		} finally {
+			csvUploadButton.disabled = false;
+		}
+	});
 	document.getElementById('loadRoomButton').addEventListener('click', () => {
 		const block = document.getElementById('blockName').value.trim(); const room = document.getElementById('roomName').value.trim();
 		if (!block || !room) { document.getElementById('roomAssetForm').reportValidity(); return; }

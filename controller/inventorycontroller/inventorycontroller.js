@@ -1945,6 +1945,106 @@ exports.roomWiseAssetsPage = async (req, res) => {
   }
 };
 
+exports.downloadRoomWiseAssetsTemplate = (req, res) => {
+  const headers = ['assetCode', 'assetDescription', 'brandModel', 'unit', 'quantity', 'condition', 'purchaseYear', 'assetTagNo', 'assetStatus', 'remarks'];
+  const example = ['', 'Sample classroom table', '', 'pcs', '1', 'Good', '', '', 'Available', ''];
+  res.type('text/csv');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Content-Disposition', 'attachment; filename="room-wise-assets-template.csv"');
+  return res.send(`${headers.join(',')}\r\n${example.join(',')}\r\n`);
+};
+
+exports.importRoomWiseAssetsCsv = [inventoryCsvUpload.single('assetCsv'), async (req, res) => {
+  try {
+    if (!req.file?.buffer) return res.status(400).json({ message: 'Choose a CSV file to upload.' });
+    const rows = await parseInventoryCsv(req.file.buffer);
+    if (!rows.length) return res.status(400).json({ message: 'The CSV file has no asset rows.' });
+    if (rows.length > 500) return res.status(400).json({ message: 'Upload no more than 500 asset rows at a time.' });
+
+    const normalizedRows = rows.map((row, index) => {
+      const readValue = (...keys) => {
+        for (const key of keys) {
+          const value = String(row[key] || '').trim();
+          if (value) return value;
+        }
+        return '';
+      };
+      const description = readValue('assetdescription', 'description', 'name');
+      const quantityText = readValue('quantity', 'qtyavailable', 'qty');
+      const quantity = Number(quantityText);
+      const conditionInput = readValue('condition');
+      const assetStatusInput = readValue('assetstatus');
+      const conditionOptions = ['Excellent', 'Good', 'Fair', 'Poor', 'Requires Repair'];
+      const statusOptions = ['Available', 'Beyond Repair', 'Missing'];
+      const condition = conditionInput
+        ? conditionOptions.find(option => option.toLowerCase() === conditionInput.toLowerCase())
+        : 'Good';
+      const assetStatus = assetStatusInput
+        ? statusOptions.find(option => option.toLowerCase() === assetStatusInput.toLowerCase())
+        : 'Available';
+      if (!description || description.length > 120 || !Number.isFinite(quantity) || quantity <= 0) {
+        throw new Error(`CSV row ${index + 2} needs an asset description and a positive quantity.`);
+      }
+      if (conditionInput && !condition) throw new Error(`CSV row ${index + 2} has an invalid condition.`);
+      if (assetStatusInput && !assetStatus) throw new Error(`CSV row ${index + 2} has an invalid asset status.`);
+      const asset = {
+        assetCode: readValue('assetcode', 'code'),
+        description,
+        brandModel: readValue('brandmodel', 'brand'),
+        unit: readValue('unit'),
+        quantity,
+        condition,
+        purchaseYear: readValue('purchaseyear', 'year'),
+        assetTagNo: readValue('assettagno', 'assettag', 'tagno'),
+        assetStatus,
+        remarks: readValue('remarks', 'comment')
+      };
+      if (asset.assetCode.length > 120 || asset.brandModel.length > 120 || asset.unit.length > 40 ||
+          asset.purchaseYear.length > 20 || asset.assetTagNo.length > 120 || asset.remarks.length > 500) {
+        throw new Error(`CSV row ${index + 2} contains a value that is too long.`);
+      }
+      return asset;
+    });
+
+    const productPatterns = [...new Set(normalizedRows.map(asset => productNameKey(asset.description)))]
+      .map(key => productNamePattern(key))
+      .filter(Boolean);
+    const products = productPatterns.length
+      ? await InventoryProduct.find({ active: true, $or: productPatterns.map(name => ({ name })) })
+        .sort({ name: 1, createdAt: -1, _id: -1 }).lean()
+      : [];
+    const productsByName = new Map();
+    for (const product of products) {
+      const key = productNameKey(product.name);
+      if (!productsByName.has(key)) productsByName.set(key, []);
+      productsByName.get(key).push(product);
+    }
+    const assets = normalizedRows.map(asset => {
+      const matchingProducts = productsByName.get(productNameKey(asset.description)) || [];
+      const inventoryItem = matchingProducts.length ? groupInventoryProducts(matchingProducts)[0] : null;
+      return {
+        ...asset,
+        inventoryItem: inventoryItem ? String(inventoryItem._id) : '',
+        description: inventoryItem ? inventoryItem.name : asset.description,
+        assetCode: inventoryItem?.sku ? String(inventoryItem.sku) : asset.assetCode,
+        unit: asset.unit || (inventoryItem ? getProductUnits(inventoryItem).baseUnit : ''),
+        brandModel: asset.brandModel || (inventoryItem ? [inventoryItem.color, inventoryItem.size].filter(Boolean).join(' / ') : ''),
+        hasPurchaseEntry: Boolean(inventoryItem),
+        unrecordedPurchase: !inventoryItem
+      };
+    });
+    return res.json({ assets, message: `${assets.length} asset row${assets.length === 1 ? '' : 's'} ready to review. Save the room to store them.` });
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('CSV row ')) {
+      return res.status(400).json({ message: error.message });
+    }
+    console.error('Unable to import room-wise asset CSV:', error);
+    return res.status(500).json({ message: 'Unable to import the room-wise asset CSV.' });
+  }
+}];
+
 exports.searchRoomAssetProducts = async (req, res) => {
   const query = String(req.query.q || '').trim();
   if (query.length < 2) return res.json([]);

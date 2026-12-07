@@ -446,7 +446,9 @@ exports.deleteMedicineName = async (req, res) => {
 
 exports.showMedicineDistributedRecordForm = async (req, res) => {
     try {
-        res.render('nurse/medicinedistributedrecord');
+        res.render('nurse/medicinedistributedrecord', {
+            todayNepaliDate: String(bs.ADToBS(new Date()) || '').trim().slice(0, 10)
+        });
     } catch (error) {
         console.error('Error rendering medicine distribution form:', error);
         res.status(500).send('Internal Server Error');
@@ -583,15 +585,43 @@ exports.getMedicineDistributionOptions = async (req, res) => {
     }
 };
 
+const parseDistributionDate = (value) => {
+    const nepaliDateString = String(value || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nepaliDateString)) {
+        return null;
+    }
+
+    const dateString = String(bs.BSToAD(nepaliDateString) || '').trim().slice(0, 10);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
+    if (!match) {
+        return null;
+    }
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+        return null;
+    }
+
+    return date;
+};
+
 exports.getMedicineDistributionStudents = async (req, res) => {
     try {
         const medicineId = String(req.query.medicineId || '').trim();
         const studentClass = String(req.query.studentClass || '').trim();
         const section = String(req.query.section || '').trim();
         const gender = String(req.query.gender || 'all').trim().toLowerCase();
+        const distributionDate = parseDistributionDate(req.query.distributionDate);
 
         if (!medicineId) {
             return res.status(400).json({ message: 'Medicine is required' });
+        }
+
+        if (!distributionDate) {
+            return res.status(400).json({ message: 'A valid Nepali distribution date is required' });
         }
 
         if (!studentClass || !section) {
@@ -609,17 +639,33 @@ exports.getMedicineDistributionStudents = async (req, res) => {
 
         const studentIds = students.map((student) => student._id);
         const distributionRecords = studentIds.length > 0
-            ? await MedicineDistribution.find({ medicineId, studentId: { $in: studentIds } }).lean()
+            ? await MedicineDistribution.find({
+                medicineId,
+                studentId: { $in: studentIds },
+                $or: [
+                    { distributionDate },
+                    { distributionDate: null }
+                ]
+            }).lean()
             : [];
 
-        const distributionMap = new Map(
-            distributionRecords.map((record) => [String(record.studentId), record])
-        );
+        const distributionMap = new Map();
+        const legacyDistributionMap = new Map();
+        distributionRecords.forEach((record) => {
+            const studentId = String(record.studentId);
+            if (record.distributionDate) {
+                distributionMap.set(studentId, record);
+            } else {
+                legacyDistributionMap.set(studentId, record);
+            }
+        });
 
         const rows = students.map((student) => {
-            const existing = distributionMap.get(String(student._id));
+            const studentId = String(student._id);
+            const existing = distributionMap.get(studentId);
+            const legacyRecord = legacyDistributionMap.get(studentId);
             return {
-                id: String(student._id),
+                id: studentId,
                 reg: student.reg || '',
                 roll: student.roll || '',
                 name: student.name || '',
@@ -627,7 +673,8 @@ exports.getMedicineDistributionStudents = async (req, res) => {
                 studentClass: student.studentClass || '',
                 section: student.section || '',
                 taken: Boolean(existing && existing.taken),
-                recordId: existing ? String(existing._id) : ''
+                recordId: existing ? String(existing._id) : '',
+                recordDateLabel: existing ? req.query.distributionDate : (legacyRecord ? 'Unknown' : '-')
             };
         });
 
@@ -642,6 +689,7 @@ exports.getMedicineDistributionStudents = async (req, res) => {
 
         res.status(200).json({
             rows,
+            distributionDate: req.query.distributionDate,
             summary: {
                 totalStudents: rows.length,
                 takenCount: takenStudents.length,
@@ -658,10 +706,16 @@ exports.saveMedicineDistributionRecords = async (req, res) => {
     try {
         const medicineId = String(req.body.medicineId || '').trim();
         const medicineNameInput = String(req.body.medicineName || '').trim();
+        const distributionDateInput = String(req.body.distributionDate || '').trim();
+        const distributionDate = parseDistributionDate(distributionDateInput);
         const entries = Array.isArray(req.body.entries) ? req.body.entries : [];
 
         if (!medicineId) {
             return res.status(400).json({ message: 'Medicine is required' });
+        }
+
+        if (!distributionDate) {
+            return res.status(400).json({ message: 'A valid Nepali distribution date is required' });
         }
 
         if (!entries.length) {
@@ -689,11 +743,12 @@ exports.saveMedicineDistributionRecords = async (req, res) => {
 
             const taken = Boolean(entry.taken);
             const updatedRecord = await MedicineDistribution.findOneAndUpdate(
-                { medicineId, studentId },
+                { medicineId, studentId, distributionDate },
                 {
                     medicineId,
                     medicineName: resolvedMedicineName,
                     studentId,
+                    distributionDate,
                     reg: student.reg || '',
                     roll: student.roll || '',
                     name: student.name || '',

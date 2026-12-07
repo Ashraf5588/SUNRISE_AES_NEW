@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;600;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://nepalidatepicker.sajanmaharjan.com.np/v5/nepali.datepicker/css/nepali.datepicker.v5.0.6.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/health-record.css">
 </head>
 <body class="hm-body">
@@ -39,7 +40,7 @@
           <div>
             <p class="hm-kicker">School Health</p>
             <h1>Medicine Distribution</h1>
-            <p class="hm-sub">Choose a class, section, gender filter, and medicine to mark which students have taken it.</p>
+            <p class="hm-sub">Choose a class, section, date, gender filter, and medicine to mark which students have taken it.</p>
           </div>
           <div class="hm-badge">
             <span>Clinic</span>
@@ -50,7 +51,7 @@
         <section class="hm-card hm-form">
           <div class="hm-card-header">
             <h2>Distribution Filters</h2>
-            <span class="hm-muted">Pick class, section and medicine</span>
+            <span class="hm-muted">Pick class, section, date, and medicine</span>
           </div>
 
           <div class="hm-distribution-filters">
@@ -76,6 +77,11 @@
             <label class="hm-field">
               <span>Medicine</span>
               <select id="distributionMedicineSelect"></select>
+            </label>
+
+            <label class="hm-field">
+              <span>Distribution date (BS)</span>
+              <input id="distributionDateInput" type="text" placeholder="YYYY-MM-DD" value="<%= todayNepaliDate %>" autocomplete="off" required>
             </label>
           </div>
 
@@ -112,11 +118,12 @@
                   <th>Roll</th>
                   <th>Name</th>
                   <th>Gender</th>
+                  <th>Saved record date</th>
                   <th>Taken</th>
                 </tr>
               </thead>
               <tbody id="distributionTableBody">
-                <tr><td colspan="4" class="hm-empty">Select class, section, and medicine to load students.</td></tr>
+                <tr><td colspan="5" class="hm-empty">Select class, section, date, and medicine to load students.</td></tr>
               </tbody>
             </table>
           </div>
@@ -125,6 +132,7 @@
     </div>
   </div>
 
+  <script src="https://nepalidatepicker.sajanmaharjan.com.np/v5/nepali.datepicker/js/nepali.datepicker.v5.0.6.min.js"></script>
   <script src="/nurse-medicine-distributed.js"></script>
   <%- include('nursebottomnav') %>
 </body>

@@ -10,6 +10,7 @@ const medicineDistributionSchema = new mongoose.Schema({
   gender: { type: String, required: false },
   studentClass: { type: String, required: false },
   section: { type: String, required: false },
+  distributionDate: { type: Date, required: true },
   taken: { type: Boolean, default: false },
   takenAt: { type: Date, required: false },
   createdAt: { type: Date, default: Date.now },
@@ -21,7 +22,10 @@ medicineDistributionSchema.pre('save', function setUpdatedAt(next) {
   next();
 });
 
-medicineDistributionSchema.index({ medicineId: 1, studentId: 1 }, { unique: true });
+medicineDistributionSchema.index(
+  { medicineId: 1, studentId: 1, distributionDate: 1 },
+  { unique: true }
+);
 
 module.exports = mongoose.models.MedicineDistributionRecord ||
   mongoose.model('MedicineDistributionRecord', medicineDistributionSchema);
