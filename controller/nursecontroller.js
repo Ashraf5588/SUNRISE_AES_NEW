@@ -304,12 +304,20 @@ const getBmiCategory = (value) => {
 
 const groupStudentOptions = (students) => {
     const classMap = new Map();
+    const classOrderByName = new Map();
 
     for (const student of students) {
         const className = String(student.studentClass || '').trim();
         const sectionName = String(student.section || '').trim();
         if (!className || !sectionName) {
             continue;
+        }
+
+        const normalizedClassName = className.toLowerCase();
+        const classOrder = Number(student.classorder);
+        if (Number.isFinite(classOrder) &&
+            (!classOrderByName.has(normalizedClassName) || classOrder < classOrderByName.get(normalizedClassName))) {
+            classOrderByName.set(normalizedClassName, classOrder);
         }
 
         if (!classMap.has(className)) {
@@ -319,7 +327,11 @@ const groupStudentOptions = (students) => {
     }
 
     return [...classMap.entries()]
-        .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+        .sort(([a], [b]) => {
+            const orderA = classOrderByName.get(a.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+            const orderB = classOrderByName.get(b.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+            return orderA - orderB || a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        })
         .map(([className, sectionSet]) => ({
             className,
             sections: [...sectionSet].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
@@ -567,7 +579,7 @@ exports.showHealthAnalytics = async (req, res) => {
 exports.getMedicineDistributionOptions = async (req, res) => {
     try {
         const classRows = await ClassList.find({})
-            .select('studentClass section')
+            .select('studentClass section classorder')
             .lean();
 
         const medicines = await Medicine.find({})
