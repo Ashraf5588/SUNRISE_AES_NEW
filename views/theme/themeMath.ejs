@@ -49,8 +49,13 @@
   .evaluation-date-field input { width: 150px; min-height: 36px; padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 7px; font-size: 14px; }
   .apply-date-button { min-height: 34px; padding: 6px 10px; border: 0; border-radius: 7px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
   .apply-date-button:hover { background: #1d4ed8; }
-  .theme-form-actions { display: flex; justify-content: flex-end; margin: 16px 0 24px; }
+  .theme-form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 16px 0 24px; }
   .theme-form-actions input[type="submit"] { padding: 10px 20px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .theme-form-actions.is-submitting input[type="submit"] { opacity: 0.7; cursor: wait; pointer-events: none; }
+  .theme-submit-spinner { display: none; width: 18px; height: 18px; border: 3px solid #bfdbfe; border-top-color: #2563eb; border-radius: 50%; animation: theme-submit-spin 0.7s linear infinite; }
+  .theme-form-actions.is-submitting .theme-submit-spinner { display: inline-block; }
+  .theme-submit-status { color: #334155; font-size: 14px; }
+  @keyframes theme-submit-spin { to { transform: rotate(360deg); } }
   @media (max-width: 768px) {
     .evaluation-date-row { flex-wrap: wrap; gap: 12px; }
     .evaluation-date-field { flex-wrap: wrap; }
@@ -175,7 +180,11 @@
     <%});%>
   </table> <br>
 
-    <div class="theme-form-actions"><input type="submit" value="Save marks"></div>
+    <div class="theme-form-actions">
+      <input type="submit" value="Save marks">
+      <span class="theme-submit-spinner" aria-hidden="true"></span>
+      <span class="theme-submit-status" role="status" aria-live="polite" hidden></span>
+    </div>
     </form>
 <input type="hidden" value="<%=JSON.stringify(studentData)%>" id="studentData">
   <script>
@@ -357,14 +366,14 @@ function showTable() {
 
                 const radioBefore = document.createElement("input");
                 radioBefore.type = "radio";
-                radioBefore.name = `students[${student.reg}][obtainedMarksBefore]`;
+                radioBefore.name = `students[${i}][obtainedMarksBefore]`;
                 radioBefore.value = indicator.maxMarks;
                 radioBefore.id = `before_${i}_${index}`;
 
     radioBefore.addEventListener("change", function () {
             
     const afterRadios = document.querySelectorAll(
-    `input[name="students[${student.reg}][obtainedMarksAfter]"]`
+    `input[name="students[${i}][obtainedMarksAfter]"]`
     );
 
     afterRadios.forEach(r => r.checked = false);
@@ -398,7 +407,7 @@ if (this.value === "4") {
 
                 const radioAfter = document.createElement("input");
                 radioAfter.type = "radio";
-                radioAfter.name = `students[${student.reg}][obtainedMarksAfter]`;
+                radioAfter.name = `students[${i}][obtainedMarksAfter]`;
                 radioAfter.value = indicator.maxMarks;
                 radioAfter.id = `after_${i}_${index}`;
 
@@ -496,6 +505,43 @@ document.getElementById("themeselect").addEventListener("change", function() {
         params.delete("toolConflict");
         const query = params.toString();
         history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+      }
+    </script>
+    <script>
+      const themeSubmitForm = document.querySelector('form[action^="/themeform"]');
+      if (themeSubmitForm) {
+        const themeSubmitButton = themeSubmitForm.querySelector('input[type="submit"], button[type="submit"]');
+        const themeSubmitActions = themeSubmitForm.querySelector(".theme-form-actions");
+        const themeSubmitStatus = themeSubmitActions?.querySelector(".theme-submit-status");
+
+        themeSubmitForm.addEventListener("submit", function(event) {
+          if (themeSubmitForm.dataset.submitting === "true") {
+            event.preventDefault();
+            return;
+          }
+
+          themeSubmitForm.dataset.submitting = "true";
+          themeSubmitForm.setAttribute("aria-busy", "true");
+          if (themeSubmitButton) themeSubmitButton.setAttribute("aria-disabled", "true");
+          if (themeSubmitActions) themeSubmitActions.classList.add("is-submitting");
+          if (themeSubmitStatus) {
+            themeSubmitStatus.textContent = "Saving marks... Please wait.";
+            themeSubmitStatus.hidden = false;
+          }
+        });
+
+        window.addEventListener("pageshow", function() {
+          if (themeSubmitForm.dataset.submitting !== "true") return;
+
+          delete themeSubmitForm.dataset.submitting;
+          themeSubmitForm.removeAttribute("aria-busy");
+          if (themeSubmitButton) themeSubmitButton.removeAttribute("aria-disabled");
+          if (themeSubmitActions) themeSubmitActions.classList.remove("is-submitting");
+          if (themeSubmitStatus) {
+            themeSubmitStatus.textContent = "";
+            themeSubmitStatus.hidden = true;
+          }
+        });
       }
     </script>
 

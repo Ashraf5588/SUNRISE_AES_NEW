@@ -42,6 +42,13 @@
     border-color: #ff8c42;
     box-shadow: 0 0 0 3px rgba(255,140,66,0.18);
   }
+  .theme-form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 16px 0 24px; }
+  .theme-form-actions input[type="submit"] { padding: 10px 20px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .theme-form-actions.is-submitting input[type="submit"] { opacity: 0.7; cursor: wait; pointer-events: none; }
+  .theme-submit-spinner { display: none; width: 18px; height: 18px; border: 3px solid #bfdbfe; border-top-color: #2563eb; border-radius: 50%; animation: theme-submit-spin 0.7s linear infinite; }
+  .theme-form-actions.is-submitting .theme-submit-spinner { display: inline-block; }
+  .theme-submit-status { color: #334155; font-size: 14px; }
+  @keyframes theme-submit-spin { to { transform: rotate(360deg); } }
   @media (max-width: 768px) {
     .theme-selector-row {
       flex-direction: column;
@@ -81,7 +88,7 @@
     </select>
   </div>
 </div>
-  <form action="/themeform?studentClass=<%= studentClass %>&section=<%= section %>&subject=<%= subject %>" method="POST">
+  <form action="/themeform?studentClass=<%= studentClass %>&section=<%= section %>&subject=<%= subject %>&terminal=<%= terminal %>" method="POST">
   
     Select theme:
     <select id="themeselect" onchange="filterLO()">
@@ -107,7 +114,11 @@
     </select>
 <input type="hidden" value="<%=JSON.stringify(themeData)%>" id="themeData">
 
-<input type="submit">
+<div class="theme-form-actions">
+  <input type="submit" value="Save marks">
+  <span class="theme-submit-spinner" aria-hidden="true"></span>
+  <span class="theme-submit-status" role="status" aria-live="polite" hidden></span>
+</div>
 
 <input type="hidden" id="existingMap" value="<%=JSON.stringify(existingMap)%>"
 
@@ -546,6 +557,43 @@ document.getElementById("masterDateAfter").addEventListener("change", function()
         urlParams.set('section', newSection);
 
         window.location.search = urlParams.toString();
+      }
+    </script>
+    <script>
+      const themeSubmitForm = document.querySelector('form[action^="/themeform"]');
+      if (themeSubmitForm) {
+        const themeSubmitButton = themeSubmitForm.querySelector('input[type="submit"], button[type="submit"]');
+        const themeSubmitActions = themeSubmitForm.querySelector(".theme-form-actions");
+        const themeSubmitStatus = themeSubmitActions?.querySelector(".theme-submit-status");
+
+        themeSubmitForm.addEventListener("submit", function(event) {
+          if (themeSubmitForm.dataset.submitting === "true") {
+            event.preventDefault();
+            return;
+          }
+
+          themeSubmitForm.dataset.submitting = "true";
+          themeSubmitForm.setAttribute("aria-busy", "true");
+          if (themeSubmitButton) themeSubmitButton.setAttribute("aria-disabled", "true");
+          if (themeSubmitActions) themeSubmitActions.classList.add("is-submitting");
+          if (themeSubmitStatus) {
+            themeSubmitStatus.textContent = "Saving marks... Please wait.";
+            themeSubmitStatus.hidden = false;
+          }
+        });
+
+        window.addEventListener("pageshow", function() {
+          if (themeSubmitForm.dataset.submitting !== "true") return;
+
+          delete themeSubmitForm.dataset.submitting;
+          themeSubmitForm.removeAttribute("aria-busy");
+          if (themeSubmitButton) themeSubmitButton.removeAttribute("aria-disabled");
+          if (themeSubmitActions) themeSubmitActions.classList.remove("is-submitting");
+          if (themeSubmitStatus) {
+            themeSubmitStatus.textContent = "";
+            themeSubmitStatus.hidden = true;
+          }
+        });
       }
     </script>
 </body>

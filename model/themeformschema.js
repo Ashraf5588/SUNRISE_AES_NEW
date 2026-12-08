@@ -260,7 +260,8 @@ const practicalprojectSchema = new mongoose.Schema({
           criteria: [{
           projectIndicator:{type:String, required:false},
           projectAdhar: {type:String,required:false},
-          projectIndicatorMarks:{type:String, required:false}
+          projectIndicatorMarks:{type:String, required:false},
+          projectCriteriaIndex: { type: Number, required: false }
        }],
        projectImages: [{type:String, required:false}]
       }
@@ -272,7 +273,9 @@ const practicalprojectSchema = new mongoose.Schema({
           criteria: [{
           practicalIndicator:{type:String, required:false},
           practicalAdhar: {type:String,required:false},
-          practicalIndicatorMarks:{type:String, required:false}
+          practicalIndicatorMarks:{type:String, required:false},
+          practicalCriteriaId: { type: String, required: false },
+          practicalCriteriaIndex: { type: Number, required: false }
        }]
       }
       ]

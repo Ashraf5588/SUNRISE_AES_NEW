@@ -1788,7 +1788,8 @@ exports.savepracticalprojectform = async (req, res, next) => {
                     practicalIndicatorMarks: parts[0].trim(),
                     practicalIndicator: parts[1].trim(),
                     practicalAdhar: parts[2].trim(),
-                    practicalOutcome: parts[3] ? parts[3].trim() : ''
+                    practicalCriteriaId: parts[3] ? parts[3].trim() : '',
+                    practicalCriteriaIndex: index
                   };
                   console.log('Created practical criteria item:', criteriaItem);
                   criteriaArray.push(criteriaItem);
@@ -1810,7 +1811,8 @@ exports.savepracticalprojectform = async (req, res, next) => {
                     practicalIndicatorMarks: parts[0].trim(),
                     practicalIndicator: parts[1].trim(),
                     practicalAdhar: parts[2].trim(),
-                    practicalOutcome: parts[3] ? parts[3].trim() : ''
+                    practicalCriteriaId: parts[3] ? parts[3].trim() : '',
+                    practicalCriteriaIndex: Number.isInteger(Number(key)) ? Number(key) : undefined
                   };
                   console.log('Created practical criteria item:', criteriaItem);
                   criteriaArray.push(criteriaItem);
@@ -1877,7 +1879,8 @@ exports.savepracticalprojectform = async (req, res, next) => {
                     projectIndicatorMarks: parts[0].trim(),
                     projectIndicator: parts[1].trim(),
                     projectAdhar: parts[2].trim(),
-                    projectOutcome: parts[3] ? parts[3].trim() : ''
+                    projectOutcome: parts[3] ? parts[3].trim() : '',
+                    projectCriteriaIndex: index
                   };
                   console.log('Created project criteria item:', criteriaItem);
                   criteriaArray.push(criteriaItem);
@@ -1899,7 +1902,8 @@ exports.savepracticalprojectform = async (req, res, next) => {
                     projectIndicatorMarks: parts[0].trim(),
                     projectIndicator: parts[1].trim(),
                     projectAdhar: parts[2].trim(),
-                    projectOutcome: parts[3] ? parts[3].trim() : ''
+                    projectOutcome: parts[3] ? parts[3].trim() : '',
+                    projectCriteriaIndex: Number.isInteger(Number(key)) ? Number(key) : undefined
                   };
                   console.log('Created project criteria item:', criteriaItem);
                   criteriaArray.push(criteriaItem);

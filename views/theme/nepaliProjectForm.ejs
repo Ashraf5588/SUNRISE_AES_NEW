@@ -735,6 +735,7 @@
 
 
 <% let iIndex = 0; %>
+<% let practicalCriteriaIndex = 0; %>
 
 
 
@@ -876,16 +877,19 @@
             <input
                 type="radio"
                 class="marks-radio"
-                value="<%= mark %>||<%= ind.indicatorName %>||<%= theme.themeName %>"
+                value="<%= mark %>||<%= ind.indicatorName %>||<%= theme.themeName %>||<%= ind._id || '' %>"
                 data-mark="<%= mark %>"
                 data-max-mark="<%= ind.maxMarks %>"
-                name="unit[<%= idx %>][practicals][<%= prindx %>][criteria][<%= iIndex %>]"
+                data-indicator="<%= ind.indicatorName %>"
+                data-indicator-id="<%= ind._id || '' %>"
+                data-theme="<%= theme.themeName %>"
+                name="unit[<%= idx %>][practicals][<%= prindx %>][criteria][<%= practicalCriteriaIndex %>]"
                 data-practical="<%= idx %>-<%= prindx %>"
-                  data-criteria-index="<%= iIndex %>"
-                id="practical_<%= idx %>_<%= prindx %>_<%= iIndex %>_<%= ind._id %>_<%= mark.replace('.', '_') %>">
+                  data-criteria-index="<%= practicalCriteriaIndex %>"
+                id="practical_<%= idx %>_<%= prindx %>_<%= practicalCriteriaIndex %>_<%= ind._id %>_<%= mark.replace('.', '_') %>">
 
             <label
-              for="practical_<%= idx %>_<%= prindx %>_<%= iIndex %>_<%= ind._id %>_<%= mark.replace('.', '_') %>" <%= maximumMarksOnly && Number(mark) !== Number(ind.maxMarks) ? 'hidden' : '' %>>
+              for="practical_<%= idx %>_<%= prindx %>_<%= practicalCriteriaIndex %>_<%= ind._id %>_<%= mark.replace('.', '_') %>" <%= maximumMarksOnly && Number(mark) !== Number(ind.maxMarks) ? 'hidden' : '' %>>
                 <%= mark %>
             </label>
 
@@ -897,7 +901,7 @@
 
                         </tr>
 
-
+                    <% practicalCriteriaIndex++; %>
 
                     <% }) %>
 
@@ -960,6 +964,7 @@
                                 </tr>
                               </thead>
                               <tbody>
+                                <% let projectCriteriaIndex = 0; %>
                                 <% projectFormatData.forEach(function(doc) { %>
                                   <% doc.themes.forEach(function(theme) { %>
                                     <% let themeRowspan = theme.learningOutcome.reduce((sum, lo) => sum + lo.indicators.length, 0); %>
@@ -993,14 +998,13 @@
                        class="marks-radio-project"
                     data-mark="<%= mark %>"
                     data-max-mark="<%= ind.indicatorsMarks %>"
-                       name="unit[<%= idx %>][projectWorks][<%= prindx %>][criteria][<%= iIndex %>]"
+                       name="unit[<%= idx %>][projectWorks][<%= prindx %>][criteria][<%= projectCriteriaIndex %>]"
                        data-project="<%= idx %>-<%= prindx %>"
-                         data-criteria-index="<%= iIndex %>"
-                       data-input-id="project_input_<%= idx %>_<%= prindx %>_<%= iIndex %>_<%= indIndex %>"
-                       data-criteria-index="<%= iIndex %>"
-                       id="project_<%= idx %>_<%= prindx %>_<%= iIndex %>_<%= indIndex %>_<%= mark.replace('.', '_') %>">
+                       data-criteria-index="<%= projectCriteriaIndex %>"
+                       data-input-id="project_input_<%= idx %>_<%= prindx %>_<%= projectCriteriaIndex %>"
+                       id="project_<%= idx %>_<%= prindx %>_<%= projectCriteriaIndex %>_<%= mark.replace('.', '_') %>">
 
-                <label for="project_<%= idx %>_<%= prindx %>_<%= iIndex %>_<%= indIndex %>_<%= mark.replace('.', '_') %>" <%= maximumMarksOnly && Number(mark) !== Number(ind.indicatorsMarks) ? 'hidden' : '' %>>
+                <label for="project_<%= idx %>_<%= prindx %>_<%= projectCriteriaIndex %>_<%= mark.replace('.', '_') %>" <%= maximumMarksOnly && Number(mark) !== Number(ind.indicatorsMarks) ? 'hidden' : '' %>>
                     <%= mark %>
                 </label>
 
@@ -1013,13 +1017,16 @@
                max="<%= ind.indicatorsMarks %>"
                class="mark-input project-input"
                data-project="<%= idx %>-<%= prindx %>"
-               data-criteria-index="<%= iIndex %>"
+               data-criteria-index="<%= projectCriteriaIndex %>"
+               data-indicator="<%= ind.indicatorName %>"
+               data-outcome="<%= lo.learningOutcomeName %>"
                data-max-mark="<%= ind.indicatorsMarks %>"
-               id="project_input_<%= idx %>_<%= prindx %>_<%= iIndex %>_<%= indIndex %>"
+               id="project_input_<%= idx %>_<%= prindx %>_<%= projectCriteriaIndex %>"
                placeholder="0-<%= ind.indicatorsMarks %>">
     </div>
 </td>
                                         </tr>
+                                      <% projectCriteriaIndex++; %>
                                       <% }) %>
                                       <% iIndex++ %>
                                     <% }) %>
@@ -1395,23 +1402,33 @@ async function fill(roll, name, reg) {
                 if (unit.practicals && Array.isArray(unit.practicals)) {
                     unit.practicals.forEach((practical, practicalIdx) => {
                         if (practical.criteria && Array.isArray(practical.criteria)) {
-                            // Get all inputs for this practical
-                            let allInputs = document.querySelectorAll(`.practical-input[data-practical="${unitIdx}-${practicalIdx}"]`);
+                            const practicalRadios = Array.from(
+                                document.querySelectorAll(`.marks-radio[data-practical="${unitIdx}-${practicalIdx}"]`)
+                            );
                             
-                            // Match criteria with inputs by index
-                            practical.criteria.forEach((c, criteriaIdx) => {
-                                if (criteriaIdx < allInputs.length) {
-                                    let mark = c.practicalIndicatorMarks ? c.practicalIndicatorMarks.toString().trim() : '';
-                                    let input = allInputs[criteriaIdx];
-                                    
-                                    if (mark && input) {
-                                        input.value = mark;
-                                        input.classList.add('has-value');
-                                        input.classList.add('saved-value');
+                            practical.criteria.forEach((criterion) => {
+                                const mark = String(criterion.practicalIndicatorMarks || '').trim();
+                                const savedIndicatorId = String(criterion.practicalCriteriaId || '').trim();
+                                const normalizeRubricText = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+                                const savedIndicator = normalizeRubricText(criterion.practicalIndicator);
+                                const savedTheme = normalizeRubricText(criterion.practicalAdhar);
+                                if (!mark) return;
 
-                                        const radioSelector = `.marks-radio[data-practical="${unitIdx}-${practicalIdx}"][data-criteria-index="${criteriaIdx}"]`;
-                                        syncSavedRadioSelection(radioSelector, mark);
-                                    }
+                                const savedCriteriaIndex = Number(criterion.practicalCriteriaIndex);
+                                const matchesSavedCriterion = (radio) =>
+                                    Number(radio.dataset.mark) === Number(mark) &&
+                                    (!savedIndicatorId || radio.dataset.indicatorId === savedIndicatorId) &&
+                                    (!savedIndicator || normalizeRubricText(radio.dataset.indicator) === savedIndicator) &&
+                                    (!savedTheme || normalizeRubricText(radio.dataset.theme) === savedTheme);
+                                const radioByIndex = Number.isInteger(savedCriteriaIndex)
+                                  ? practicalRadios.find((radio) =>
+                                      Number(radio.dataset.criteriaIndex) === savedCriteriaIndex &&
+                                      matchesSavedCriterion(radio)
+                                    )
+                                  : null;
+                                const selectedRadio = radioByIndex || practicalRadios.find(matchesSavedCriterion);
+                                if (selectedRadio) {
+                                    selectedRadio.checked = true;
                                 }
                             });
                         }
@@ -1427,14 +1444,25 @@ async function fill(roll, name, reg) {
                             project.criteria.forEach((c, criteriaIdx) => {
                                 if (criteriaIdx < allInputs.length) {
                                     let mark = c.projectIndicatorMarks ? c.projectIndicatorMarks.toString().trim() : '';
-                                    let input = allInputs[criteriaIdx];
+                                    const inputs = Array.from(allInputs);
+                                    const savedCriteriaIndex = Number(c.projectCriteriaIndex);
+                                    let input = Number.isInteger(savedCriteriaIndex)
+                                      ? inputs.find(candidate => Number(candidate.dataset.criteriaIndex) === savedCriteriaIndex)
+                                      : null;
+
+                                    if (!input) {
+                                        input = inputs.find(candidate =>
+                                            candidate.dataset.indicator === String(c.projectIndicator || '') &&
+                                            candidate.dataset.outcome === String(c.projectAdhar || '')
+                                        ) || inputs[criteriaIdx];
+                                    }
                                     
                                     if (mark && input) {
                                         input.value = mark;
                                         input.classList.add('has-value');
                                         input.classList.add('saved-value');
 
-                                        const radioSelector = `.marks-radio-project[data-project="${unitIdx}-${projectIdx}"][data-criteria-index="${criteriaIdx}"]`;
+                                        const radioSelector = `.marks-radio-project[data-project="${unitIdx}-${projectIdx}"][data-criteria-index="${input.dataset.criteriaIndex}"]`;
                                         syncSavedRadioSelection(radioSelector, mark);
                                     }
                                 }

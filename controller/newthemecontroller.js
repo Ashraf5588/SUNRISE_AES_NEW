@@ -137,9 +137,23 @@ async function getAcademicYear()
 exports.themeformSavenew = async (req, res) =>{
 try{
 const {studentClass,section,subject,terminal}= req.query;
-const model = await getStudentThemeData(studentClass);
-
 const data = req.body;
+const asArray = value => value == null ? [] : Array.isArray(value) ? value : [value];
+const registrations = asArray(data.reg);
+const names = asArray(data.name);
+const rolls = asArray(data.roll);
+const datesBefore = asArray(data.evalDateBefore);
+const datesAfter = asArray(data.evalDateAfter);
+
+if (!registrations.length || names.length !== registrations.length || rolls.length !== registrations.length) {
+    return res.status(400).json({ error: "Student data is missing or incomplete." });
+}
+if (!studentClass || !subject || !data.studentClass || data.section == null ||
+    !data.subject || !data.themeName || !data.learningOutcomeName || !data.toolName) {
+    return res.status(400).json({ error: "Required theme or student data is missing." });
+}
+
+const model = await getStudentThemeData(studentClass);
 const existingTool = await model.findOne({
     studentClass: data.studentClass,
     section: data.section,
@@ -168,43 +182,34 @@ if (existingTool) {
 const isHamroSerofero =
     data.subject.toLowerCase() === "hamro serofero" || data.subject.toLowerCase() === "hamro serophero";
 
-const records = data.reg.map((reg, index) => ({
-    reg,
-    name: data.name[index],
-    roll: data.roll[index],
-    studentClass: data.studentClass,
-    section: data.section,
-    subject: data.subject,
-    themeName: data.themeName,
-    learningOutcomeName: data.learningOutcomeName,
-    aspectName: data.aspectName || "",
-    toolName: data.toolName,
-
-    obtainedMarksBefore: isHamroSerofero
-        ? Number(data.students?.[reg]?.obtainedMarksBefore || 0)
-        : Number(data.students?.[reg]?.obtainedMarksBefore || 0),
-
-    obtainedMarksAfter: isHamroSerofero
-        ? Number(data.students?.[reg]?.obtainedMarksAfter || 0)
-        : Number(data.students?.[reg]?.obtainedMarksAfter || 0),
-
-    indicatorBefore: isHamroSerofero
-        ? JSON.parse(data.students?.[reg]?.indicatorBefore || "[]")
-        : [],
-
-    indicatorAfter: isHamroSerofero
-        ? JSON.parse(data.students?.[reg]?.indicatorAfter || "[]")
-        : [],
-    marksEntered:
-        data.students?.[reg]?.obtainedMarksBefore !== undefined ||
-        data.students?.[reg]?.obtainedMarksAfter !== undefined,
-
-    evalDateBefore:
-        data.evalDateBefore[index] || "select date",
-
-    evalDateAfter:
-        data.evalDateAfter[index] || "select date"
-}));
+const records = registrations.map((reg, index) => {
+    const studentMarks = data.students?.[index] || data.students?.[reg] || {};
+    return {
+        reg,
+        name: names[index],
+        roll: rolls[index],
+        studentClass: data.studentClass,
+        section: data.section,
+        subject: data.subject,
+        themeName: data.themeName,
+        learningOutcomeName: data.learningOutcomeName,
+        aspectName: data.aspectName || "",
+        toolName: data.toolName,
+        obtainedMarksBefore: Number(studentMarks.obtainedMarksBefore || 0),
+        obtainedMarksAfter: Number(studentMarks.obtainedMarksAfter || 0),
+        indicatorBefore: isHamroSerofero
+            ? JSON.parse(studentMarks.indicatorBefore || "[]")
+            : [],
+        indicatorAfter: isHamroSerofero
+            ? JSON.parse(studentMarks.indicatorAfter || "[]")
+            : [],
+        marksEntered:
+            studentMarks.obtainedMarksBefore !== undefined ||
+            studentMarks.obtainedMarksAfter !== undefined,
+        evalDateBefore: datesBefore[index] || "select date",
+        evalDateAfter: datesAfter[index] || "select date"
+    };
+});
 
 const operations = records.map(record => ({
     updateOne: {
