@@ -487,13 +487,6 @@
                          Edit
                       </button>
                     </a>
-                    <a href="/deletelessondata?lessonId=<%= totalLesson._id %>&studentClass=<%= studentClass %>&terminal=<%= terminal %>&subject=<%= subject %>&section=<%= section %>" onclick="return confirm('Are you sure you want to delete this lesson data?')" style="text-decoration: none;">
-                      <button type="button" style="background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; border: none; padding: 0.5rem 0.8rem; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: 500; transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(231, 76, 60, 0.3);"
-                              onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 12px rgba(231, 76, 60, 0.4)'"
-                              onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(231, 76, 60, 0.3)'">
-                        🗑️ Delete
-                      </button>
-                    </a>
                   </div>
                 </td>
               </tr>
@@ -551,6 +544,7 @@
         }
       });
     }
+    availableChapters = [...new Set(availableChapters)];
 
     // Auto-resize textarea function
     function autoResize(textarea) {

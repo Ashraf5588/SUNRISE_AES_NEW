@@ -2637,16 +2637,18 @@ exports.editlessondata = async (req, res, next) => {
     if(lessonId)
     {
       const lessonData = await ScienceModel.findById(lessonId).lean();
-      const chaptername = await addChapter.find({ forClass: { $in: [classParam] }, subject: subject }).lean();
-      console.log("lesson data for editing=",lessonData)
       if (!lessonData) {
-      return res.status(404).send("Lesson data not found for the specified ID");
+        return res.status(404).send("Lesson data not found for the specified ID");
       }
+      const lessonClass = lessonData && lessonData.studentClass || classParam;
+      const lessonSubject = lessonData && lessonData.subject || subject;
+      const chaptername = await addChapter.find({ forClass: { $in: [lessonClass] }, subject: lessonSubject }).lean();
+      console.log("lesson data for editing=",lessonData)
       res.render("theme/sciencepracticalform", {
         lessonData,
         chaptername,
-        studentClass: classParam,
-        subject,
+        studentClass: lessonClass,
+        subject: lessonSubject,
         terminal,
         section,
         editing: true,
