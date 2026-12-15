@@ -638,8 +638,9 @@
           <div class="section-header">Practical/Project Work Evaluation</div>
           <div class="section-content">
             
-            <% ScienceData.forEach((item,itemIdx) => { %>
-              <% item.units.forEach((unit,idx)=>{ %>
+            <% const ensureArray = value => Array.isArray(value) ? value : []; %>
+            <% ensureArray(ScienceData).forEach((item,itemIdx) => { %>
+              <% ensureArray(item.units).forEach((unit,idx)=>{ %>
                 <div class="unit-section">
                   <div class="unit-header">
                     Unit: <%= unit.unitName %>
@@ -647,7 +648,7 @@
                   </div>
                   <div class="unit-content">
                     
-                    <% unit.practicals.forEach((practical,prindx)=>{ %>
+                    <% ensureArray(unit.practicals).forEach((practical,prindx)=>{ %>
                       <div class="practical-section">
                         <div class="practical-header">
                           Practical <%= prindx + 1 %>: <%= practical %>
@@ -675,11 +676,11 @@
 
 
 
-<% practicalFormatData.forEach(function(doc){ %>
+<% ensureArray(practicalFormatData).forEach(function(doc){ %>
 
 
 
-    <% doc.themes.forEach(function(theme){ %>
+    <% ensureArray(doc.themes).forEach(function(theme){ %>
 
 
 
@@ -689,13 +690,13 @@
 
 
 
-        theme.learningOutcome.forEach(function(lo){
+        ensureArray(theme.learningOutcome).forEach(function(lo){
 
-            lo.assessmentAspects.forEach(function(aspect){
+            ensureArray(lo.assessmentAspects).forEach(function(aspect){
 
-                aspect.tools.forEach(function(tool){
+                ensureArray(aspect.tools).forEach(function(tool){
 
-                    themeRowspan += tool.indicators.length;
+                    themeRowspan += ensureArray(tool.indicators).length;
 
                 });
 
@@ -711,7 +712,7 @@
 
 
 
-        <% theme.learningOutcome.forEach(function(lo){ %>
+        <% ensureArray(theme.learningOutcome).forEach(function(lo){ %>
 
 
 
@@ -721,11 +722,11 @@
 
 
 
-            lo.assessmentAspects.forEach(function(aspect){
+            ensureArray(lo.assessmentAspects).forEach(function(aspect){
 
-                aspect.tools.forEach(function(tool){
+                ensureArray(aspect.tools).forEach(function(tool){
 
-                    loRowspan += tool.indicators.length;
+                    loRowspan += ensureArray(tool.indicators).length;
 
                 });
 
@@ -739,15 +740,15 @@
 
 
 
-            <% lo.assessmentAspects.forEach(function(aspect){ %>
+            <% ensureArray(lo.assessmentAspects).forEach(function(aspect){ %>
 
 
 
-                <% aspect.tools.forEach(function(tool){ %>
+                <% ensureArray(aspect.tools).forEach(function(tool){ %>
 
 
 
-                    <% tool.indicators.forEach(function(ind, indIndex){ %>
+                    <% ensureArray(tool.indicators).forEach(function(ind, indIndex){ %>
 
 
 
@@ -908,9 +909,9 @@
             <% }) %>
             
             <!-- Project Work Section -->
-            <% ScienceData.forEach((item) => { %>
-              <% item.units.forEach((unit,idx)=>{ %>
-                <% unit.projectworks.forEach((project,prindx)=>{ %>
+            <% ensureArray(ScienceData).forEach((item) => { %>
+              <% ensureArray(item.units).forEach((unit,idx)=>{ %>
+                <% ensureArray(unit.projectworks).forEach((project,prindx)=>{ %>
                   <div class="unit-section">
                     <div class="unit-header">
                       Project Work - <%= unit.unitName%>
@@ -953,16 +954,16 @@
                               </thead>
                               <tbody>
                                 <% let iIndex = 0 %>
-                                <% projectFormatData.forEach(function(doc) { %>
-                                  <% doc.themes.forEach(function(theme) { %>
-                                    <% let themeRowspan = theme.learningOutcome.reduce((sum, lo) => sum + lo.indicators.length, 0); %>
+                                <% ensureArray(projectFormatData).forEach(function(doc) { %>
+                                  <% ensureArray(doc.themes).forEach(function(theme) { %>
+                                    <% let themeRowspan = ensureArray(theme.learningOutcome).reduce((sum, lo) => sum + ensureArray(lo.indicators).length, 0); %>
                                     <% let firstThemeRow = true; %>
 
-                                    <% theme.learningOutcome.forEach(function(lo,loIdx) { %>
-                                      <% let loRowspan = lo.indicators.length; %>
+                                    <% ensureArray(theme.learningOutcome).forEach(function(lo,loIdx) { %>
+                                      <% let loRowspan = ensureArray(lo.indicators).length; %>
                                       <% let mulyIndex = iIndex; %>
 
-                                      <% lo.indicators.forEach(function(ind, indIndex) { %>
+                                      <% ensureArray(lo.indicators).forEach(function(ind, indIndex) { %>
                                         <tr>
                                           <% if(firstThemeRow && indIndex === 0) { %>
                                             <td rowspan="<%= themeRowspan %>"><%= iIndex+1 %></td>
