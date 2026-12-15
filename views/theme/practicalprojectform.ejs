@@ -639,6 +639,15 @@
           <div class="section-content">
             
             <% const ensureArray = value => Array.isArray(value) ? value : []; %>
+            <% const getPracticalIndicators = lo => {
+              const nestedIndicators = [];
+              ensureArray(lo.assessmentAspects).forEach(aspect => {
+                ensureArray(aspect.tools).forEach(tool => {
+                  nestedIndicators.push(...ensureArray(tool.indicators));
+                });
+              });
+              return nestedIndicators.length ? nestedIndicators : ensureArray(lo.indicators);
+            }; %>
             <% ensureArray(ScienceData).forEach((item,itemIdx) => { %>
               <% ensureArray(item.units).forEach((unit,idx)=>{ %>
                 <div class="unit-section">
@@ -691,17 +700,7 @@
 
 
         ensureArray(theme.learningOutcome).forEach(function(lo){
-
-            ensureArray(lo.assessmentAspects).forEach(function(aspect){
-
-                ensureArray(aspect.tools).forEach(function(tool){
-
-                    themeRowspan += ensureArray(tool.indicators).length;
-
-                });
-
-            });
-
+            themeRowspan += getPracticalIndicators(lo).length;
         });
 
 
@@ -718,19 +717,7 @@
 
             <%
 
-            let loRowspan = 0;
-
-
-
-            ensureArray(lo.assessmentAspects).forEach(function(aspect){
-
-                ensureArray(aspect.tools).forEach(function(tool){
-
-                    loRowspan += ensureArray(tool.indicators).length;
-
-                });
-
-            });
+            let loRowspan = getPracticalIndicators(lo).length;
 
 
 
@@ -740,17 +727,9 @@
 
 
 
-            <% ensureArray(lo.assessmentAspects).forEach(function(aspect){ %>
+            <% getPracticalIndicators(lo).forEach(function(ind, indIndex){ %>
 
-
-
-                <% ensureArray(aspect.tools).forEach(function(tool){ %>
-
-
-
-                    <% ensureArray(tool.indicators).forEach(function(ind, indIndex){ %>
-
-
+                    <% const indicatorMarks = typeof ind.maxMarks !== 'undefined' ? ind.maxMarks : ind.indicatorsMarks; %>
 
                         <tr>
 
@@ -820,7 +799,7 @@
 
 
 
-                                        value="<%= ind.maxMarks %>||<%= ind.indicatorName %>||<%= theme.themeName %>"
+                                        value="<%= indicatorMarks %>||<%= ind.indicatorName %>||<%= theme.themeName %>"
 
 
 
@@ -842,7 +821,7 @@
 
 
 
-                                        <%= ind.maxMarks %>
+                                        <%= indicatorMarks %>
 
 
 
@@ -862,15 +841,7 @@
 
 
 
-                    <% }) %>
-
-
-
                 <% }) %>
-
-
-
-            <% }) %>
 
 
 
