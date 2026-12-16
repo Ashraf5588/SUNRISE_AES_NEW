@@ -321,6 +321,16 @@
       });
     }
     const uniqueSubjects = Object.keys(subjectInfo);
+    const configuredSubjectOrder = new Map(
+      (Array.isArray(classSubjects) ? classSubjects : [])
+        .map((subject, index) => [String(subject).trim().toUpperCase(), index])
+    );
+    const originalSubjectOrder = new Map(uniqueSubjects.map((subject, index) => [subject, index]));
+    uniqueSubjects.sort((a, b) => {
+      const orderA = configuredSubjectOrder.get(String(a).trim().toUpperCase()) ?? Number.MAX_SAFE_INTEGER;
+      const orderB = configuredSubjectOrder.get(String(b).trim().toUpperCase()) ?? Number.MAX_SAFE_INTEGER;
+      return orderA - orderB || originalSubjectOrder.get(a) - originalSubjectOrder.get(b);
+    });
     uniqueSubjects.forEach(sub => {
       maxTotalColumns += (subjectInfo[sub].worksheetCount || 0) + 2;
     });
