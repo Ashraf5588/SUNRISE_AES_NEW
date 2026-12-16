@@ -362,7 +362,13 @@
             <td class="subject-<%= index %> col-gp"><%= subjectData.isAb ? 'Ab' : Number(subjectData.finalGP ?? 0).toFixed(2) %></td>
             <% } else { %>
             <% const normalizeOptionalName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' '); %>
-            <% const notChosenOptional = (optionalSubjectNames || []).some(name => normalizeOptionalName(name) === normalizeOptionalName(sub)) && normalizeOptionalName(data.selectedOptionalSubject) !== normalizeOptionalName(sub); %>
+            <% const selectedOptionalNames = Array.isArray(data.selectedOptionalSubjects)
+              ? data.selectedOptionalSubjects
+              : data.selectedOptionalSubject ? [data.selectedOptionalSubject] : []; %>
+            <% const normalizedSelectedOptionalNames = selectedOptionalNames.map(normalizeOptionalName); %>
+            <% const notChosenOptional = (optionalSubjectNames || []).some(name => normalizeOptionalName(name) === normalizeOptionalName(sub))
+              && normalizedSelectedOptionalNames.length > 0
+              && !normalizedSelectedOptionalNames.includes(normalizeOptionalName(sub)); %>
             <td class="subject-<%= index %> col-th"><%= notChosenOptional ? '-' : '' %></td>
             <td class="subject-<%= index %> col-pr"><%= notChosenOptional ? '-' : '' %></td>
             <td class="subject-<%= index %> col-tot"><%= notChosenOptional ? '-' : '' %></td>

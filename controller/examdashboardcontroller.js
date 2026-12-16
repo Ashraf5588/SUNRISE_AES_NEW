@@ -48,14 +48,17 @@ const applyOptionalSubjectAssignments = (students, optionalSubjectNames, assignm
   students.forEach((student) => {
     const reg = String(student._id || student.reg || '').trim();
     const assignedNames = assignmentMap.get(reg) || [];
-    const selectedOptionalSubject = optionalSubjectNames.find((name) =>
+    const selectedOptionalSubjects = optionalSubjectNames.filter((name) =>
       assignedNames.includes(normalizeSubjectName(name))
-    ) || '';
-    student.selectedOptionalSubject = selectedOptionalSubject;
+    );
+    const selectedOptionalNameSet = new Set(selectedOptionalSubjects.map(normalizeSubjectName));
+    student.selectedOptionalSubjects = selectedOptionalSubjects;
+    student.selectedOptionalSubject = selectedOptionalSubjects[0] || '';
     student.optionalSubjectNames = optionalSubjectNames;
     student.subjects = (student.subjects || []).filter((subject) =>
       !optionalNameSet.has(normalizeSubjectName(subject.subject))
-      || normalizeSubjectName(subject.subject) === normalizeSubjectName(selectedOptionalSubject)
+      || !assignmentMap.has(reg)
+      || selectedOptionalNameSet.has(normalizeSubjectName(subject.subject))
     );
   });
 };
