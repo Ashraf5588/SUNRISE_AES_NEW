@@ -719,6 +719,12 @@ document.getElementById("subject").addEventListener("input", function() {
               document.querySelector("#total").value = total;
           
             });
+
+            document.querySelectorAll("#theory, #practical, #passingMarks").forEach(function(input) {
+              input.addEventListener("wheel", function() {
+                this.blur();
+              }, { passive: true });
+            });
           </script>
 
 
@@ -741,6 +747,86 @@ document.getElementById("subject").addEventListener("input", function() {
        <center><a href="/admin/subject" class="btn" style="background-color: var(--secondary); color: white;">
         <i class="fas fa-arrow-right"></i> Go to Set Question Format
         </a></center>
+
+      <%
+        const subjectSettingsByName = new Map();
+        newsubjectList.forEach(subject => {
+          const subjectName = String(subject.newsubject || '').trim();
+          if (subjectName && !subjectSettingsByName.has(subjectName)) {
+            subjectSettingsByName.set(subjectName, subject);
+          }
+        });
+        const uniqueSubjectSettings = [...subjectSettingsByName.values()];
+      %>
+      <div class="row g-4 mb-4 align-items-stretch">
+        <div class="col-lg-6">
+          <div class="form-section h-100">
+            <h2><i class="fas fa-sort-numeric-down"></i> Set Display Order by Subject</h2>
+            <p>Edit the display order and save to apply it to that subject in every class.</p>
+            <form action="/admin/new/subject/settings/displayorder" method="POST">
+              <div class="table-container">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Subject Name</th>
+                      <th>Display Order</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% uniqueSubjectSettings.forEach(subject => { %>
+                      <tr>
+                        <td><%= subject.newsubject %></td>
+                        <td>
+                          <input type="hidden" name="subjectNames" value="<%= subject.newsubject %>">
+                          <input type="number" class="form-control" name="values" min="0" step="1" value="<%= subject.displayorder === undefined || subject.displayorder === null ? '' : subject.displayorder %>" aria-label="Display order for <%= subject.newsubject %>">
+                        </td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+              <button type="submit" class="btn btn-primary mt-3"><i class="fas fa-save"></i> Save Display Orders</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="form-section h-100">
+            <h2><i class="fas fa-tags"></i> Set Subject Type by Subject</h2>
+            <p>Edit the subject type and save to apply it to that subject in every class.</p>
+            <form action="/admin/new/subject/settings/subjectType" method="POST">
+              <div class="table-container">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Subject Name</th>
+                      <th>Subject Type</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% uniqueSubjectSettings.forEach(subject => { %>
+                      <tr>
+                        <td><%= subject.newsubject %></td>
+                        <td>
+                          <input type="hidden" name="subjectNames" value="<%= subject.newsubject %>">
+                          <select class="form-control" name="values" aria-label="Subject type for <%= subject.newsubject %>">
+                            <option value="" <%= !subject.subjectType ? 'selected' : '' %>>Select subject type</option>
+                            <option value="compulsory" <%= subject.subjectType === 'compulsory' ? 'selected' : '' %>>Compulsory</option>
+                            <option value="local" <%= subject.subjectType === 'local' ? 'selected' : '' %>>Local</option>
+                            <option value="optional" <%= subject.subjectType === 'optional' ? 'selected' : '' %>>Optional</option>
+                            <option value="Extra" <%= subject.subjectType === 'Extra' ? 'selected' : '' %>>Extra</option>
+                          </select>
+                        </td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+              <button type="submit" class="btn btn-primary mt-3"><i class="fas fa-save"></i> Save Subject Types</button>
+            </form>
+          </div>
+        </div>
+      </div>
 
       <!-- Subjects List -->
       <div class="table-section">
@@ -781,9 +867,7 @@ document.getElementById("subject").addEventListener("input", function() {
                     <td>
                       <%= subject.forClass %>
                     </td>
-                    <td>
-                      <%= subject.subjectType || 'Not set' %>
-                    </td>
+                    <td><%= subject.subjectType || 'Not set' %></td>
                     <td>
                       <%= subject.theory %>
                     </td>

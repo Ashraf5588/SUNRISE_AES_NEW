@@ -179,6 +179,7 @@ student.post('/admin/terminal/:terminalId?',verifytoken,authorized,isAdmin,admin
 student.get('/admin/terminal/:terminalId/:editing?',verifytoken,authorized,isAdmin,admincontrol.editTerminal)
 student.get('/delete/terminal/:terminalId',verifytoken,authorized,isAdmin,admincontrol.deleteTerminal)
 student.get('/admin/new/subject',verifytoken,authorized,isAdmin,admincontrol.addNewSubject)
+student.post('/admin/new/subject/settings/:setting',verifytoken,authorized,isAdmin,admincontrol.updateNewSubjectSettings)
 student.post('/admin/new/subject/:subjectId?',verifytoken,authorized,isAdmin,admincontrol.addNewSubjectPost)
 student.get('/admin/new/subject/:subjectId/:editing?',verifytoken,authorized,isAdmin,admincontrol.editNewSubject)
 student.get('/delete/new/subject/:subjectId',verifytoken,authorized,isAdmin,admincontrol.deleteNewSubject)

@@ -1525,6 +1525,75 @@ exports.copytheory = async (req, res, next) => {
   return res.json(data);
   }
 }
+exports.updateNewSubjectSettings = async (req, res) => {
+  try {
+    const setting = String(req.params.setting || '').trim();
+    const subjectNames = Array.isArray(req.body.subjectNames)
+      ? req.body.subjectNames
+      : [req.body.subjectNames];
+    const values = Array.isArray(req.body.values) ? req.body.values : [req.body.values];
+    let field;
+    if (setting === 'displayorder') {
+      field = 'displayorder';
+    } else if (setting === 'subjectType') {
+      field = 'subjectType';
+    } else {
+      return res.status(400).send("Invalid subject setting");
+    }
+
+    if (!subjectNames.length || subjectNames.length !== values.length) {
+      return res.status(400).send("Subject names and values are required");
+    }
+
+    const updates = [];
+    const seenSubjectNames = new Set();
+    for (let index = 0; index < subjectNames.length; index += 1) {
+      const subjectName = String(subjectNames[index] || '').trim();
+      const value = String(values[index] || '').trim();
+      if (!subjectName || seenSubjectNames.has(subjectName)) {
+        return res.status(400).send("Invalid or duplicate subject name");
+      }
+      seenSubjectNames.add(subjectName);
+      if (!value) {
+        continue;
+      }
+
+      let validatedValue = value;
+      if (field === 'displayorder') {
+        validatedValue = Number(value);
+        if (!Number.isInteger(validatedValue) || validatedValue < 0) {
+          return res.status(400).send("Display order must be a non-negative whole number");
+        }
+      } else if (!['compulsory', 'local', 'optional', 'Extra'].includes(value)) {
+        return res.status(400).send("Invalid subject type");
+      }
+      updates.push({ subjectName, value: validatedValue });
+    }
+
+    if (!updates.length) {
+      return res.status(400).send("Enter a value for at least one subject");
+    }
+
+    const existingSubjectNames = new Set(await newsubjectModel.distinct('newsubject', {
+      newsubject: { $in: updates.map((item) => item.subjectName) }
+    }));
+    if (updates.some((item) => !existingSubjectNames.has(item.subjectName))) {
+      return res.status(404).send("One or more subjects were not found");
+    }
+
+    await newsubjectModel.bulkWrite(updates.map(({ subjectName, value }) => ({
+      updateMany: {
+        filter: { newsubject: subjectName },
+        update: { $set: { [field]: value } }
+      }
+    })));
+    res.redirect("/admin/new/subject?success=updated");
+  } catch (err) {
+    console.error("Error updating new subject settings:", err);
+    res.status(500).send("Error updating subject settings: " + err.message);
+  }
+};
+
 exports.addNewSubjectPost = async (req, res, next) => {
   try {
     const { subjectId } = req.params;
