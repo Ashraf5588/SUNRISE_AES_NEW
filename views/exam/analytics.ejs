@@ -592,6 +592,75 @@
       color: #1e3a8a;
     }
 
+    .subject-chart-toggle {
+      display: inline-flex;
+      min-height: 40px;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #f8fafc;
+      color: #334155;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .subject-chart-toggle input {
+      margin: 0;
+      accent-color: var(--primary);
+    }
+
+    .subject-comparison-chart {
+      margin: -0.5rem 0 1rem;
+      padding: 8px 10px 4px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .subject-comparison-chart[hidden] {
+      display: none;
+    }
+
+    .subject-chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 12px;
+      margin-bottom: 4px;
+    }
+
+    .subject-chart-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #334155;
+      font-size: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .subject-chart-legend-swatch {
+      width: 10px;
+      height: 10px;
+      flex: 0 0 10px;
+      border-radius: 2px;
+    }
+
+    .subject-chart-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .subject-chart-canvas {
+      display: block;
+      height: 184px;
+    }
+
     .legacy-comparison { display: none; }
 
     .analytics-loader {
@@ -811,6 +880,10 @@
             </div>
           </details>
         </div>
+        <label class="subject-chart-toggle" for="showSubjectComparisonChart">
+          <input type="checkbox" id="showSubjectComparisonChart">
+          <span>Show graph</span>
+        </label>
         <div class="toolbar-actions">
           <button class="sidebar-btn" type="button" onclick="loadform()">Generate</button>
           <button type="button" class="sidebar-btn sidebar-btn--excel" onclick="exportAnalyticsToExcel()">Export</button>
@@ -823,6 +896,7 @@
   <!-- Main Content Area -->
   <div class="main-content">
 
+  <% const chartPalette = ['#2563eb', '#f97316', '#10b981', '#8b5cf6', '#ef4444', '#0891b2', '#d946ef']; %>
   <script>
     function escapeExcelHtml(value) {
       return String(value ?? '').replace(/[&<>'"]/g, function(character) {
@@ -991,6 +1065,123 @@
     });
     document.addEventListener('DOMContentLoaded', updateVisibleComparisonColumns);
 
+    const subjectChartColors = <%- JSON.stringify(chartPalette) %>;
+
+    function drawSubjectComparisonChart(chart, animate) {
+      const canvas = chart.querySelector('.subject-chart-canvas');
+      const dataElement = chart.querySelector('.subject-chart-data');
+      if (!canvas || !dataElement) return;
+
+      const context = canvas.getContext('2d');
+      if (!context) return;
+
+      const data = JSON.parse(dataElement.textContent);
+      const subjects = data.subjects;
+      const terminals = data.terminals;
+      const height = 184;
+      const left = 42;
+      const right = 8;
+      const top = 8;
+      const bottom = 48;
+      const availableWidth = chart.clientWidth || 620;
+      const width = Math.max(availableWidth, left + right + subjects.length * 68);
+      const plotWidth = width - left - right;
+      const plotHeight = height - top - bottom;
+      const pixelRatio = window.devicePixelRatio || 1;
+
+      canvas.width = width * pixelRatio;
+      canvas.height = height * pixelRatio;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+      const draw = progress => {
+        context.clearRect(0, 0, width, height);
+        context.font = '9px Inter, sans-serif';
+        context.textBaseline = 'middle';
+        context.textAlign = 'right';
+
+        for (let tick = 0; tick <= 100; tick += 25) {
+          const y = top + plotHeight * (1 - tick / 100);
+          context.strokeStyle = '#e2e8f0';
+          context.lineWidth = 1;
+          context.beginPath();
+          context.moveTo(left, y);
+          context.lineTo(width - right, y);
+          context.stroke();
+          context.fillStyle = '#64748b';
+          context.fillText(`${tick}%`, left - 6, y);
+        }
+
+        context.save();
+        context.translate(10, top + plotHeight / 2);
+        context.rotate(-Math.PI / 2);
+        context.textAlign = 'center';
+        context.fillStyle = '#475569';
+        context.font = '9px Inter, sans-serif';
+        context.fillText('Pass percentage', 0, 0);
+        context.restore();
+
+        const categoryWidth = subjects.length ? plotWidth / subjects.length : plotWidth;
+        const barWidth = Math.max(2, Math.min(18, categoryWidth / (terminals.length + 1) * 0.72));
+        subjects.forEach((subject, subjectIndex) => {
+          const groupWidth = barWidth * terminals.length;
+          const groupStart = left + categoryWidth * subjectIndex + (categoryWidth - groupWidth) / 2;
+          terminals.forEach((terminal, terminalIndex) => {
+            const value = terminal.values[subjectIndex];
+            if (!Number.isFinite(value)) return;
+            const barHeight = plotHeight * Math.max(0, Math.min(100, value)) / 100 * progress;
+            const x = groupStart + terminalIndex * barWidth;
+            const y = top + plotHeight - barHeight;
+            context.fillStyle = subjectChartColors[terminalIndex % subjectChartColors.length];
+            context.fillRect(x, y, Math.max(1, barWidth - 1), barHeight);
+          });
+
+          context.fillStyle = '#475569';
+          context.font = '9px Inter, sans-serif';
+          context.textAlign = 'center';
+          const label = subject.length > 11 ? `${subject.slice(0, 10)}…` : subject;
+          context.fillText(label, left + categoryWidth * (subjectIndex + 0.5), top + plotHeight + 13);
+        });
+
+        context.fillStyle = '#475569';
+        context.font = '9px Inter, sans-serif';
+        context.textAlign = 'center';
+        context.fillText('Subject', left + plotWidth / 2, height - 5);
+      };
+
+      if (!animate) {
+        draw(1);
+        return;
+      }
+
+      const animationStart = performance.now();
+      const animateBars = now => {
+        const progress = Math.min((now - animationStart) / 450, 1);
+        draw(1 - Math.pow(1 - progress, 3));
+        if (progress < 1) requestAnimationFrame(animateBars);
+      };
+      requestAnimationFrame(animateBars);
+    }
+
+    const showSubjectComparisonChart = document.getElementById('showSubjectComparisonChart');
+    showSubjectComparisonChart?.addEventListener('change', () => {
+      document.querySelectorAll('.subject-comparison-chart').forEach(chart => {
+        chart.hidden = !showSubjectComparisonChart.checked;
+        if (!chart.hidden) drawSubjectComparisonChart(chart, true);
+      });
+    });
+
+    let subjectChartResizeTimer;
+    window.addEventListener('resize', () => {
+      if (!showSubjectComparisonChart?.checked) return;
+      window.clearTimeout(subjectChartResizeTimer);
+      subjectChartResizeTimer = window.setTimeout(() => {
+        document.querySelectorAll('.subject-comparison-chart:not([hidden])')
+          .forEach(chart => drawSubjectComparisonChart(chart, false));
+      }, 100);
+    });
+
   </script>
 
   <%
@@ -1017,6 +1208,33 @@
     </div>
     <% (comparisonData || []).forEach(group => { %>
       <div class="section-header">Class <%= group.className %> | <%= group.section %> | Academic Year: <%= group.academicYear %></div>
+      <%
+        const chartSubjects = group.subjects.filter(subjectName => !selectedSubject || selectedSubject === 'all' || selectedSubject === subjectName);
+        const chartData = {
+          subjects: chartSubjects,
+          terminals: comparisonTerminals.map(terminalName => ({
+            name: terminalName,
+            values: chartSubjects.map(subjectName => {
+              const row = group.terminals[terminalName]?.[subjectName];
+              return row ? Number(row.passPercent) : null;
+            })
+          }))
+        };
+      %>
+      <div class="subject-comparison-chart" hidden>
+        <div class="subject-chart-legend" aria-label="Terminal legend">
+          <% comparisonTerminals.forEach((terminalName, terminalIndex) => { %>
+            <span class="subject-chart-legend-item">
+              <span class="subject-chart-legend-swatch" style="background:<%= chartPalette[terminalIndex % chartPalette.length] %>" aria-hidden="true"></span>
+              <%= terminalName %>
+            </span>
+          <% }) %>
+        </div>
+        <div class="subject-chart-scroll">
+          <canvas class="subject-chart-canvas" role="img" aria-label="Pass percentage by subject and terminal"></canvas>
+        </div>
+        <script type="application/json" class="subject-chart-data"><%- JSON.stringify(chartData).replace(/</g, '\\u003c') %></script>
+      </div>
       <div class="table-container">
         <table class="comparison-table">
           <thead>
