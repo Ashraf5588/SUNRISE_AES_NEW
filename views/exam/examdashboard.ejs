@@ -379,6 +379,45 @@
     .card-arrow svg { width: 12px; height: 12px; }
     .dashboard-card:hover .card-arrow { transform: translateX(2px); border-color: var(--blue); background: var(--blue); color: #fff; }
 
+    .dashboard-navigation-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: grid;
+      place-items: center;
+      background: rgba(15, 23, 42, .48);
+      backdrop-filter: blur(2px);
+    }
+
+    .dashboard-navigation-loader[hidden] { display: none; }
+
+    .dashboard-navigation-loader-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 18px 22px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, .2);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .dashboard-navigation-spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #dbeafe;
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: dashboard-navigation-spin .75s linear infinite;
+    }
+
+    @keyframes dashboard-navigation-spin {
+      to { transform: rotate(360deg); }
+    }
+
     @media (max-width: 1050px) {
       .dashboard-header { align-items: flex-start; flex-direction: column; }
       .dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -417,6 +456,12 @@
   </style>
 </head>
 <body>
+  <div class="dashboard-navigation-loader" id="dashboardNavigationLoader" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <div class="dashboard-navigation-loader-card">
+      <span class="dashboard-navigation-spinner" aria-hidden="true"></span>
+      <span>Opening requested page...</span>
+    </div>
+  </div>
   <div class="dashboard-shell" id="dashboardShell">
     <aside class="dashboard-sidebar" id="dashboardSidebar" aria-label="Exam dashboard navigation">
       <a class="sidebar-brand" href="/" aria-label="Sunrise AES home">
@@ -716,6 +761,24 @@
         toggle.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
       });
       backdrop.addEventListener('click', closeSidebar);
+      document.addEventListener('click', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        const link = target?.closest('a[href]');
+        if (!link || event.defaultPrevented || event.button !== 0
+          || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+          || link.hasAttribute('download') || (link.target && link.target !== '_self')) {
+          return;
+        }
+
+        const destination = new URL(link.href, window.location.href);
+        if (destination.origin !== window.location.origin
+          || (destination.pathname === window.location.pathname
+            && destination.search === window.location.search)) {
+          return;
+        }
+
+        document.getElementById('dashboardNavigationLoader').hidden = false;
+      });
       document.querySelectorAll('.sidebar-link[href^="#"]').forEach(link => {
         link.addEventListener('click', closeSidebar);
       });

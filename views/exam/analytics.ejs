@@ -1114,7 +1114,13 @@
       const top = 16;
       const bottom = 48;
       const availableWidth = chart.clientWidth || 620;
-      const width = Math.max(availableWidth, left + right + subjects.length * Math.max(76, terminals.length * 56));
+      const teachers = data.teachers || [];
+      context.font = '8px Inter, sans-serif';
+      const teacherLabelWidths = teachers.map(teacherName =>
+        context.measureText(`(${teacherName || 'Unassigned'})`).width + 12
+      );
+      const categoryMinimumWidth = Math.max(76, terminals.length * 56, ...teacherLabelWidths);
+      const width = Math.max(availableWidth, left + right + subjects.length * categoryMinimumWidth);
       const plotWidth = width - left - right;
       const plotHeight = height - top - bottom;
       const pixelRatio = window.devicePixelRatio || 1;
@@ -1177,7 +1183,12 @@
           context.textAlign = 'center';
           context.textBaseline = 'middle';
           const label = subject.length > 11 ? `${subject.slice(0, 10)}…` : subject;
-          context.fillText(label, left + categoryWidth * (subjectIndex + 0.5), top + plotHeight + 13);
+          const subjectCenter = left + categoryWidth * (subjectIndex + 0.5);
+          context.fillText(label, subjectCenter, top + plotHeight + 13);
+
+          context.font = '8px Inter, sans-serif';
+          const teacherName = teachers[subjectIndex] || 'Unassigned';
+          context.fillText(`(${teacherName})`, subjectCenter, top + plotHeight + 26);
         });
 
         context.fillStyle = '#000';
@@ -1250,6 +1261,9 @@
         const chartSubjects = group.subjects.filter(subjectName => !selectedSubject || selectedSubject === 'all' || selectedSubject === subjectName);
         const chartData = {
           subjects: chartSubjects,
+          teachers: chartSubjects.map(subjectName =>
+            (group.subjectTeachers?.[subjectName] || []).join(', ')
+          ),
           terminals: comparisonTerminals.map(terminalName => ({
             name: terminalName,
             values: chartSubjects.map(subjectName => {

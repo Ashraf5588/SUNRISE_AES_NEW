@@ -9,6 +9,10 @@ const bodyParser = require("body-parser");
 const { rootDir } = require("../utils/path");
 const { getOptionalSubjectRoster } = require("../utils/optionalSubjectAnalytics");
 const { hasPassedComparisonTheory, resolveComparisonPassMarks } = require("../utils/examComparisonAnalytics");
+const {
+  buildTeacherSubjectAssignmentIndex,
+  getTeacherNamesForSubject
+} = require("../utils/teacherSubjectAssignments");
 const { studentSchema } = require("../model/schema");
 const { studentrecordschema } = require("../model/adminschema");
 const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema");
@@ -1398,6 +1402,30 @@ failcountpersection.forEach((item)=>{
       }))
       .sort((a, b) => (comparisonClassOrder[a.classKey] ?? 999) - (comparisonClassOrder[b.classKey] ?? 999) || String(a.section).localeCompare(String(b.section)));
     const sortedComparisonTerminals = [...comparisonTerminals].sort((a, b) => ({ FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FINAL: 5 }[a] || 99) - ({ FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FINAL: 5 }[b] || 99) || a.localeCompare(b));
+    const teacherUsers = comparisonData.length
+      ? await usermodel.find({ role: 'TEACHER', active: { $ne: false } })
+        .select('teacherName displayName name username allowedSubjects')
+        .lean()
+      : [];
+    const teacherAssignmentIndex = buildTeacherSubjectAssignmentIndex(
+      teacherUsers,
+      comparisonClassKey,
+      normalizeSubjectName
+    );
+    const comparisonDataWithTeachers = comparisonData.map(group => ({
+      ...group,
+      subjectTeachers: Object.fromEntries(group.subjects.map(subjectName => [
+        subjectName,
+        getTeacherNamesForSubject(teacherAssignmentIndex, {
+          studentClass: group.classKey,
+          subject: subjectName,
+          section: group.section,
+          allSections: sectionMode !== 'with-section',
+          normalizeClass: comparisonClassKey,
+          normalizeSubject: normalizeSubjectName
+        })
+      ]))
+    }));
 
     res.render("./exam/analytics", {
       currentPage: "exammanagement",
@@ -1408,7 +1436,7 @@ failcountpersection.forEach((item)=>{
       subjects,
       failpersectionlookup,
       combinationsofFailStudentAccrossTerminals,
-      comparisonData,
+      comparisonData: comparisonDataWithTeachers,
       comparisonTerminals: sortedComparisonTerminals,
       selectedComparisonTerminals,
       selectedColumns,
@@ -5369,21 +5397,18 @@ function getClassOrder(className) {
     return orderMap[className] || 999;
 }
 
-// Helper function to check if a student is absent (0 in theory for all subjects)
-function isSubjectWiseStudentAbsent(studentMarks, allExamMarks) {
-    // Get all marks for this student
-  const studentReg = String(studentMarks.reg ?? '').trim();
-  const studentClass = String(studentMarks.studentClass ?? '').trim().toLowerCase();
-  const section = String(studentMarks.section ?? '').trim().toLowerCase();
+function subjectWiseStudentKey(record) {
+  return JSON.stringify([
+    String(record.reg ?? '').trim(),
+    String(record.studentClass ?? '').trim().toLowerCase(),
+    String(record.section ?? '').trim().toLowerCase()
+  ]);
+}
+
+// A student is absent when theory marks are zero in every subject.
+function isSubjectWiseStudentAbsent(studentMarks, examMarksByStudent) {
+    const allStudentRecords = examMarksByStudent.get(subjectWiseStudentKey(studentMarks)) || [];
     
-    // Get all records for this student
-    const allStudentRecords = allExamMarks.filter(mark => 
-    String(mark.reg ?? '').trim() === studentReg &&
-    String(mark.studentClass ?? '').trim().toLowerCase() === studentClass &&
-    String(mark.section ?? '').trim().toLowerCase() === section
-    );
-    
-    // A student is absent when theory marks are zero in every subject.
     let hasAnyTheoryMarks = false;
     for (const record of allStudentRecords) {
       const theoryValue = String(record.theorymarks ?? '').trim().toLowerCase();
@@ -5446,7 +5471,7 @@ function calculateOverallStats(subjectData) {
     };
 }
 
-async function processSubjectWiseClassData(className, subjectName, classMarks, calculationType, sectionFilter, classConfig, isOptionalSubject = false, allExamMarks = []) {
+async function processSubjectWiseClassData(className, subjectName, classMarks, calculationType, sectionFilter, classConfig, isOptionalSubject = false, examMarksByStudent = new Map()) {
   const getTheoryMarkForComparison = (record) => {
     const value = Number(record?.theorymarks);
     return Number.isFinite(value) && Math.abs(value - 0.000001) >= 0.0000001 ? value : 0;
@@ -5478,7 +5503,7 @@ async function processSubjectWiseClassData(className, subjectName, classMarks, c
     }, new Map()).values()];
 
         // Filter out absent students (those with 0 in all subjects)
-    const absentStudents = uniqueStudents.filter(student => isSubjectWiseStudentAbsent(student, allExamMarks)).length;
+    const absentStudents = uniqueStudents.filter(student => isSubjectWiseStudentAbsent(student, examMarksByStudent)).length;
     const activeStudents = uniqueStudents.filter(student => {
             if (!student || typeof student !== 'object') {
                 return false;
@@ -5494,7 +5519,7 @@ async function processSubjectWiseClassData(className, subjectName, classMarks, c
             }
             
             // Check if student is absent (0 in all subjects)
-            const isAbsent = isSubjectWiseStudentAbsent(student, allExamMarks);
+            const isAbsent = isSubjectWiseStudentAbsent(student, examMarksByStudent);
             if (isAbsent) {
                 console.log(`  ⏭️ Excluding absent student: ${student.name || 'Unknown'} (Reg: ${student.reg})`);
                 return false;
@@ -5784,7 +5809,9 @@ exports.subjectWiseanalysis = async (req, res) => {
         console.log('Exam marks query:', JSON.stringify(examMarksQuery));
         
         // Get exam marks
-        const examMarks = await getSlipModel().find(examMarksQuery);
+        const examMarks = await getSlipModel().find(examMarksQuery)
+            .select('reg name roll studentClass section terminal subject theorymarks practicalmarks theoryfullmarks practicalfullmarks passMarks')
+            .lean();
         const availableSubjects = [...new Set([
             ...subjects.map((subject) => subject.newsubject).filter(Boolean),
             ...examMarks.map((mark) => mark.subject).filter(Boolean)
@@ -5809,6 +5836,13 @@ exports.subjectWiseanalysis = async (req, res) => {
                 getClassDisplayName: getClassDisplayName
             });
         }
+
+        const examMarksByStudent = new Map();
+        examMarks.forEach(mark => {
+            const key = subjectWiseStudentKey(mark);
+            if (!examMarksByStudent.has(key)) examMarksByStudent.set(key, []);
+            examMarksByStudent.get(key).push(mark);
+        });
         
         // Special handling for Class 9 & 10: ENV.SCIENCE and OPT.MATH
         // Group students by class and section to identify which subject they actually took
@@ -5996,7 +6030,7 @@ exports.subjectWiseanalysis = async (req, res) => {
                     sectionFilter,
                     classConfig,
                     isOptionalSubject,
-                    examMarks // Pass all exam marks for absent check
+                    examMarksByStudent
                 );
                 
                 subjectData.classes[className] = classData;
