@@ -8,60 +8,462 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Exam Management Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <style>
-    *{margin:0;padding:0;box-sizing:border-box}
-    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:linear-gradient(135deg,#29a3ff 0%,#0f1f2e 100%);min-height:100vh;padding:20px}
-    
-    .dashboard-container{max-width:1200px;margin:0 auto}
-    
-    .dashboard-header{text-align:center;margin-bottom:40px;color:#fff}
-    .dashboard-title{font-size:36px;font-weight:800;letter-spacing:1px;margin-bottom:10px;text-transform:uppercase;background:linear-gradient(135deg,#ff8c42 0%,#ffa666 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-    .dashboard-subtitle{font-size:16px;color:#cbd5e1;font-weight:400;letter-spacing:.5px}
-    
-    .dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;margin-bottom:40px}
-    
-    .section-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:20px;padding-bottom:10px;border-bottom:3px solid #ff8c42;text-transform:uppercase;letter-spacing:1px}
-    
-    .card-section{background:rgba(255,255,255,.05);backdrop-filter:blur(10px);border-radius:12px;padding:24px;border:1px solid rgba(255,140,66,.2);margin-bottom:30px}
-    
-    .dashboard-card{background:#fff;border-radius:12px;padding:24px;box-shadow:0 4px 16px rgba(0,0,0,.2);transition:all .3s;border:2px solid transparent;text-decoration:none;display:block;position:relative;overflow:hidden}
-    .dashboard-card:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(255,140,66,.3);border-color:#ff8c42}
-    .dashboard-card::before{content:'';position:absolute;top:0;left:0;width:100%;height:4px;background:linear-gradient(90deg,#ff8c42 0%,#e67a2e 100%)}
-    
-    .card-icon{width:56px;height:56px;background:linear-gradient(135deg,#ff8c42 0%,#e67a2e 100%);border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;box-shadow:0 4px 12px rgba(255,140,66,.3)}
-    .card-icon svg{width:28px;height:28px;color:#fff}
-    
-    .card-title{font-size:18px;font-weight:700;color:#1a3a52;margin-bottom:8px;letter-spacing:.3px}
-    .card-description{font-size:13px;color:#64748b;line-height:1.5}
-    
-    .card-arrow{position:absolute;bottom:20px;right:20px;width:32px;height:32px;background:rgba(26,58,82,.05);border-radius:50%;display:flex;align-items:center;justify-content:center;transition:all .3s}
-    .dashboard-card:hover .card-arrow{background:#1a3a52;transform:translateX(4px)}
-    .card-arrow svg{width:16px;height:16px;color:#1a3a52;transition:color .3s}
-    .dashboard-card:hover .card-arrow svg{color:#fff}
-    
-    @media(max-width:768px){
-      .dashboard-title{font-size:28px}
-      .dashboard-grid{grid-template-columns:1fr;gap:16px}
-      .card-section{padding:20px}
+    :root {
+      color-scheme: light;
+      --navy: #14213d;
+      --navy-soft: #1d3155;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #e5eaf1;
+      --canvas: #f4f7fb;
+      --surface: #ffffff;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --shadow: 0 12px 30px rgba(21, 41, 71, .06);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    a { color: inherit; }
+
+    .dashboard-shell { min-height: 100vh; }
+
+    .dashboard-sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      width: 264px;
+      padding: 26px 18px 20px;
+      color: #d7e1f1;
+      background: linear-gradient(180deg, var(--navy), #101b31);
+      box-shadow: 8px 0 28px rgba(15, 23, 42, .12);
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 8px 26px;
+      color: #fff;
+      text-decoration: none;
+    }
+
+    .sidebar-brand img {
+      width: 42px;
+      height: 42px;
+      padding: 4px;
+      border-radius: 12px;
+      background: #fff;
+      object-fit: contain;
+    }
+
+    .brand-copy { display: grid; gap: 3px; }
+    .brand-copy strong { font-size: 15px; letter-spacing: .03em; }
+    .brand-copy small { color: #9fb0c9; font-size: 11px; }
+
+    .sidebar-label {
+      padding: 10px 12px 8px;
+      color: #8193ae;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .sidebar-nav { display: grid; gap: 6px; }
+
+    .sidebar-link {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      color: #c6d2e3;
+      font-size: 13px;
+      font-weight: 550;
+      text-decoration: none;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
+    }
+
+    .sidebar-link i {
+      width: 18px;
+      color: #91a5c3;
+      text-align: center;
+    }
+
+    .sidebar-link:hover,
+    .sidebar-link.active {
+      border-color: rgba(147, 197, 253, .13);
+      background: rgba(255, 255, 255, .09);
+      color: #fff;
+    }
+
+    .sidebar-link.active i { color: #93c5fd; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, .1);
+    }
+
+    .sidebar-footer .sidebar-link { color: #aebdd2; }
+
+    .dashboard-main { min-height: 100vh; margin-left: 264px; }
+
+    .dashboard-container {
+      width: min(100%, 1500px);
+      margin: 0 auto;
+      padding: 38px clamp(22px, 4vw, 58px) 56px;
+    }
+
+    .mobile-topbar {
+      display: none;
+      min-height: 60px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .mobile-menu-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .mobile-topbar-title { font-size: 13px; font-weight: 700; }
+
+    .mobile-home-link {
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .sidebar-backdrop { display: none; }
+
+    .dashboard-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 34px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      width: 18px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--blue);
+      content: "";
+    }
+
+    .dashboard-title {
+      margin: 0;
+      color: var(--ink);
+      font-size: clamp(27px, 3vw, 36px);
+      font-weight: 750;
+      letter-spacing: -.04em;
+      line-height: 1.15;
+    }
+
+    .dashboard-subtitle {
+      max-width: 650px;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .header-actions { display: flex; flex: 0 0 auto; gap: 10px; }
+
+    .header-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 15px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 3px 10px rgba(20, 33, 61, .04);
+      transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+
+    .header-action:hover { transform: translateY(-1px); border-color: #bfdbfe; }
+    .header-action.primary { border-color: var(--blue); background: var(--blue); color: #fff; }
+    .header-action.primary:hover { background: #1d4ed8; }
+
+    .card-section {
+      margin-bottom: 24px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      scroll-margin-top: 24px;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      margin: 0;
+      color: var(--ink);
+      font-size: 17px;
+      font-weight: 750;
+      letter-spacing: -.02em;
+    }
+
+    .section-description {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .section-count {
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .dashboard-card {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) 24px;
+      grid-template-rows: auto auto;
+      align-items: center;
+      column-gap: 10px;
+      row-gap: 3px;
+      min-height: 78px;
+      padding: 11px 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+      text-decoration: none;
+      transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+    }
+
+    .dashboard-card:hover {
+      transform: translateY(-2px);
+      border-color: #bfdbfe;
+      box-shadow: 0 7px 16px rgba(37, 99, 235, .08);
+    }
+
+    .dashboard-card:focus-visible,
+    .sidebar-link:focus-visible,
+    .header-action:focus-visible,
+    .mobile-menu-button:focus-visible {
+      outline: 3px solid #93c5fd;
+      outline-offset: 3px;
+    }
+
+    .card-icon {
+      display: flex;
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      width: 36px;
+      height: 36px;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      border: 1px solid #dbeafe;
+      border-radius: 10px;
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    .card-icon i { font-size: 17px; }
+    .card-icon.icon-blue { border-color: #dbeafe; background: #eff6ff; color: #2563eb; }
+    .card-icon.icon-green { border-color: #bbf7d0; background: #f0fdf4; color: #16a34a; }
+    .card-icon.icon-purple { border-color: #ddd6fe; background: #f5f3ff; color: #7c3aed; }
+    .card-icon.icon-orange { border-color: #fed7aa; background: #fff7ed; color: #ea580c; }
+    .card-icon.icon-cyan { border-color: #a5f3fc; background: #ecfeff; color: #0891b2; }
+    .card-icon.icon-pink { border-color: #fbcfe8; background: #fdf2f8; color: #db2777; }
+
+    .card-title {
+      grid-column: 2;
+      grid-row: 1;
+      display: -webkit-box;
+      margin: 0;
+      overflow: hidden;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 720;
+      line-height: 1.3;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .card-description {
+      grid-column: 2;
+      grid-row: 2;
+      display: -webkit-box;
+      margin: 0;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.35;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .card-arrow {
+      display: flex;
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      width: 24px;
+      height: 24px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: #f8faff;
+      color: #7c8ba1;
+      transition: background .18s ease, color .18s ease, transform .18s ease;
+    }
+
+    .card-arrow svg { width: 12px; height: 12px; }
+    .dashboard-card:hover .card-arrow { transform: translateX(2px); border-color: var(--blue); background: var(--blue); color: #fff; }
+
+    @media (max-width: 1050px) {
+      .dashboard-header { align-items: flex-start; flex-direction: column; }
+      .dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 800px) {
+      .dashboard-sidebar { transform: translateX(-100%); transition: transform .22s ease; }
+      .dashboard-shell.sidebar-open .dashboard-sidebar { transform: translateX(0); }
+      .dashboard-shell.sidebar-open .sidebar-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 15;
+        display: block;
+        background: rgba(15, 23, 42, .45);
+      }
+      .dashboard-main { margin-left: 0; }
+      .mobile-topbar { display: flex; }
+      .dashboard-container { padding: 28px 20px 40px; }
+      .dashboard-header { margin-bottom: 26px; }
+      .header-actions { flex-wrap: wrap; }
+      .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .dashboard-container { padding: 24px 14px 32px; }
+      .card-section { padding: 18px 14px; border-radius: 13px; }
+      .dashboard-grid { grid-template-columns: 1fr; gap: 9px; }
+      .dashboard-card { min-height: 74px; padding: 10px 12px; }
+      .header-action { flex: 1; }
+      .section-heading { align-items: flex-start; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>
 <body>
+  <div class="dashboard-shell" id="dashboardShell">
+    <aside class="dashboard-sidebar" id="dashboardSidebar" aria-label="Exam dashboard navigation">
+      <a class="sidebar-brand" href="/" aria-label="Sunrise AES home">
+        <img src="/image.png" alt="">
+        <span class="brand-copy"><strong></strong><small>Exam Management</small></span>
+      </a>
+      <div class="sidebar-label">Workspace</div>
+      <nav class="sidebar-nav">
+        <a class="sidebar-link active" href="#overview" aria-current="page"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Overview</span></a>
+        <a class="sidebar-link" href="#exam"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Exam</span></a>
+        <a class="sidebar-link" href="#reports"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Report &amp; Analysis</span></a>
+        <a class="sidebar-link" href="#configuration"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>System Configuration</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <a class="sidebar-link" href="/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Main Dashboard</span></a>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+    <main class="dashboard-main">
+      <div class="mobile-topbar">
+        <button class="mobile-menu-button" type="button" id="sidebarToggle" aria-label="Open navigation" aria-expanded="false">
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
+        <span class="mobile-topbar-title">Exam Management</span>
+        <a class="mobile-home-link" href="/">Home</a>
+      </div>
   <div class="dashboard-container">
-    <div class="dashboard-header">
-      <h1 class="dashboard-title">Exam Management System</h1>
-      <p class="dashboard-subtitle">Complete Examination Management & Analytics Platform</p>
+    <div class="dashboard-header" id="overview">
+      <div>
+        <div class="eyebrow">Academic Workspace</div>
+        <h1 class="dashboard-title">Exam Management</h1>
+        <p class="dashboard-subtitle">Manage marks, generate student reports, and configure examination workflows from one place.</p>
+      </div>
+      <div class="header-actions">
+        <a class="header-action" href="/examform"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Marks</a>
+        <a class="header-action primary" href="/ledger"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Generate Ledger</a>
+      </div>
     </div>
     
-    <div class="card-section">
-      <h2 class="section-title">Reports & Documents</h2>
+    <div class="card-section" id="exam">
+      <div class="section-heading">
+        <div><h2 class="section-title">Exam</h2><p class="section-description">Quick access to marks entry, marksheets, ledgers, and entry tracking.</p></div>
+        <span class="section-count">4 MODULES</span>
+      </div>
       <div class="dashboard-grid">
         <a href="/examform" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-blue"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></div>
           <div class="card-title">Edit Marks Entry</div>
           <div class="card-description">Edit student marks entries for accuracy and updates</div>
           <div class="card-arrow">
@@ -71,11 +473,7 @@
           </div>
         </a>
         <a href="/formatchoose" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-green"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></div>
           <div class="card-title">Generate Marksheet</div>
           <div class="card-description">Create and print professional student marksheets with grades and performance analysis</div>
           <div class="card-arrow">
@@ -85,11 +483,7 @@
           </div>
         </a>
         <a href="/ledger" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-purple"><i class="fa-solid fa-book-open" aria-hidden="true"></i></div>
           <div class="card-title">Generate Ledger</div>
           <div class="card-description">Create and print professional student ledgers with detailed academic records</div>
           <div class="card-arrow">
@@ -99,11 +493,7 @@
           </div>
         </a>
         <a href="/entry-counter" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-cyan"><i class="fa-solid fa-list-ol" aria-hidden="true"></i></div>
           <div class="card-title">Entry Counter</div>
           <div class="card-description">Track and manage theory entry counts for different classes and subjects</div>
           <div class="card-arrow">
@@ -112,12 +502,17 @@
             </svg>
           </div>
         </a>
+      </div>
+    </div>
+
+    <div class="card-section" id="reports">
+      <div class="section-heading">
+        <div><h2 class="section-title">Report &amp; Analysis</h2><p class="section-description">Review results, student performance, and academic insights.</p></div>
+        <span class="section-count">10 MODULES</span>
+      </div>
+      <div class="dashboard-grid">
          <a href="/schoolanalysis" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-orange"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i></div>
           <div class="card-title">Overall School Analysis</div>
           <div class="card-description">Analyze and visualize school performance data across different metrics</div>
           <div class="card-arrow">
@@ -127,11 +522,7 @@
           </div>
         </a>
           <a href="/studentportfolio" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-cyan"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></div>
           <div class="card-title">Student Portfolio</div>
           <div class="card-description">All the academic and extracurricular records of students compiled in one place</div>
           <div class="card-arrow">
@@ -141,11 +532,7 @@
           </div>
         </a>
          <a href="/quantamanalysis" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-pink"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></div>
           <div class="card-title">Marks Distribution</div>
           <div class="card-description">Analyze and visualize the distribution of student marks across different subjects and categories</div>
           <div class="card-arrow">
@@ -155,11 +542,7 @@
           </div>
         </a>
         <a href="/subjectwisefail" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-green"><i class="fa-solid fa-user-xmark" aria-hidden="true"></i></div>
           <div class="card-title">Subject Wise Fail Students</div>
           <div class="card-description">Analyze and visualize the performance of students who have failed in different subjects </div>
           <div class="card-arrow">
@@ -169,11 +552,7 @@
           </div>
         </a>
          <a href="/gradecounter" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-purple"><i class="fa-solid fa-star" aria-hidden="true"></i></div>
           <div class="card-title">Grade Count Report</div>
           <div class="card-description">Count and analyze the distribution of grades across different classes and subjects</div>
           <div class="card-arrow">
@@ -183,11 +562,7 @@
           </div>
         </a>
         <a href="/teacheranalysis" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-green"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i></div>
           <div class="card-title">Teacher Achievement Analysis</div>
           <div class="card-description">Analyze and visualize the performance of teachers across different subjects and classes</div>
           <div class="card-arrow">
@@ -197,11 +572,7 @@
           </div>
         </a>
         <a href="/subjectwiseanalysis" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-blue"><i class="fa-solid fa-book" aria-hidden="true"></i></div>
           <div class="card-title">Subject Wise Analysis</div>
           <div class="card-description">Analyze and visualize the performance of students across different subjects</div>
           <div class="card-arrow">
@@ -211,11 +582,7 @@
           </div>
         </a>
         <a href="/admitcard" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-orange"><i class="fa-solid fa-id-card" aria-hidden="true"></i></div>
           <div class="card-title">Generate Admit Card</div>
           <div class="card-description">Create exam admit cards with QR codes and student details for examination purposes</div>
           <div class="card-arrow">
@@ -225,11 +592,7 @@
           </div>
         </a>
         <a href="/routineterminalchoose" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-green"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></div>
           <div class="card-title">Create Exam Routine</div>
           <div class="card-description">Create exam schedules and timetables</div>
           <div class="card-arrow">
@@ -241,11 +604,7 @@
          
         
         <a href="/analytics" class="dashboard-card" >
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-purple"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
           <div class="card-title">Generate Analytics</div>
           <div class="card-description">View comprehensive performance analytics and statistical reports for students</div>
           <div class="card-arrow">
@@ -258,15 +617,14 @@
       </div>
     </div>
     
-    <div class="card-section">
-      <h2 class="section-title">System Configuration</h2>
+    <div class="card-section" id="configuration">
+      <div class="section-heading">
+        <div><h2 class="section-title">System Configuration</h2><p class="section-description">Set up classes, subjects, marks entry, and school preferences.</p></div>
+        <span class="section-count">SETUP</span>
+      </div>
       <div class="dashboard-grid">
         <a href="/admin/entrypagesetup" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16M8 4v4m8 0v8m-8 0v4"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-purple"><i class="fa-solid fa-sliders" aria-hidden="true"></i></div>
           <div class="card-title">Entry Form Setup</div>
           <div class="card-description">Choose the marks entry form used for each class</div>
           <div class="card-arrow">
@@ -276,11 +634,7 @@
           </div>
         </a>
         <a href="/parents/admin/accounts/create" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2m7-9a4 4 0 100-8 4 4 0 000 8zm9-1v6m-3-3h6"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-blue"><i class="fa-solid fa-users" aria-hidden="true"></i></div>
           <div class="card-title">Parent Portal Accounts</div>
           <div class="card-description">Create and manage parent access for individual students</div>
           <div class="card-arrow">
@@ -290,11 +644,7 @@
           </div>
         </a>
         <a href="/marksheetsetup" class="dashboard-card">
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-green"><i class="fa-solid fa-gear" aria-hidden="true"></i></div>
           <div class="card-title">Basic Setup</div>
           <div class="card-description">Configure school information, grading system, and marksheet templates</div>
           <div class="card-arrow">
@@ -305,11 +655,7 @@
         </a>
         
           <a href="/admin/class" class="dashboard-card" >
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-orange"><i class="fa-solid fa-school" aria-hidden="true"></i></div>
           <div class="card-title">Class & Section Setup</div>
           <div class="card-description">Add and manage Class and Section</div>
           <div class="card-arrow">
@@ -320,11 +666,7 @@
         </a>
         
         <a href="/admin/new/subject" class="dashboard-card" >
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-green"><i class="fa-solid fa-book-open" aria-hidden="true"></i></div>
           <div class="card-title">Subject Setup</div>
           <div class="card-description">Add and manage subjects, marks distribution, and evaluation criteria</div>
           <div class="card-arrow">
@@ -333,26 +675,8 @@
             </svg>
           </div>
         </a>
-         <a href="/admin/class" class="dashboard-card" >
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-            </svg>
-          </div>
-          <div class="card-title">Upload Old Data</div>
-          <div class="card-description">Add and manage Class and Section</div>
-          <div class="card-arrow">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-            </svg>
-          </div>
-        </a>
         <a href="/uploadolddata" class="dashboard-card" >
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-blue"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i></div>
           <div class="card-title">Upload Old Data</div>
           <div class="card-description">Import and manage old student records, marks, and personal information</div>
           <div class="card-arrow">
@@ -362,11 +686,7 @@
           </div>
         </a>
         <a href="/setholiday" class="dashboard-card" >
-          <div class="card-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-            </svg>
-          </div>
+          <div class="card-icon icon-green"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></div>
           <div class="card-title">Holiday Setup</div>
           <div class="card-description">Set holidays and events</div>
           <div class="card-arrow">
@@ -377,6 +697,32 @@
         </a>
       </div>
     </div>
+    </main>
   </div>
+  <script>
+    (() => {
+      const shell = document.getElementById('dashboardShell');
+      const toggle = document.getElementById('sidebarToggle');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const closeSidebar = () => {
+        shell.classList.remove('sidebar-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', 'Open navigation');
+      };
+
+      toggle.addEventListener('click', () => {
+        const isOpen = shell.classList.toggle('sidebar-open');
+        toggle.setAttribute('aria-expanded', String(isOpen));
+        toggle.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
+      });
+      backdrop.addEventListener('click', closeSidebar);
+      document.querySelectorAll('.sidebar-link[href^="#"]').forEach(link => {
+        link.addEventListener('click', closeSidebar);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeSidebar();
+      });
+    })();
+  </script>
 </body>
 </html>

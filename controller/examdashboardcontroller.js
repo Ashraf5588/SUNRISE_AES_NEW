@@ -7,6 +7,7 @@ const app = express();
 const mongoose = require("mongoose");
 const bodyParser = require("body-parser");
 const { rootDir } = require("../utils/path");
+const { getOptionalSubjectRoster } = require("../utils/optionalSubjectAnalytics");
 const { studentSchema } = require("../model/schema");
 const { studentrecordschema } = require("../model/adminschema");
 const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema");
@@ -946,9 +947,65 @@ exports.analytics = async (req, res, next) => {
     const sectionMode = req.query.sectionMode === 'with-section' || (req.query.sectionMode === undefined && section && section !== 'all')
       ? 'with-section'
       : 'all';
-    const studentClassdata = await studentClassModel.find({}).lean();
-    const marksheetSetups = await marksheetSetup.find({}).lean();
-      const subjects = await newsubject.find({}).lean();
+    const [studentClassdata, marksheetSetups, subjects] = await Promise.all([
+      studentClassModel.find({}).select('studentClass section classorder').sort({ classorder: 1, studentClass: 1, section: 1 }).lean(),
+      marksheetSetup.find({}).select('academicYear terminals.name').lean(),
+      newsubject.find({}).select('newsubject forClass subjectType passingMarks').lean()
+    ]);
+    const availableClassNames = [...new Set(studentClassdata
+      .map(item => String(item.studentClass || '').trim())
+      .filter(Boolean))];
+    const hasClassSelection = req.query.classSelectionApplied === '1' || req.query.studentClasses !== undefined;
+    const requestedClassValues = Array.isArray(req.query.studentClasses)
+      ? req.query.studentClasses.map(value => String(value).trim())
+      : req.query.studentClasses ? [String(req.query.studentClasses).trim()] : [];
+    const selectedClasses = hasClassSelection
+      ? availableClassNames.filter(className => requestedClassValues.includes(className))
+      : studentClass ? [String(studentClass)] : availableClassNames;
+    const availableTerminalNames = (marksheetSetups[0]?.terminals || []).map(item => String(item.name));
+    const hasTerminalSelection = req.query.comparisonTerminals !== undefined;
+    const requestedTerminalValues = Array.isArray(req.query.comparisonTerminals)
+      ? req.query.comparisonTerminals.map(String)
+      : req.query.comparisonTerminals ? [String(req.query.comparisonTerminals)] : [];
+    const defaultComparisonTerminal = availableTerminalNames.find(name => name.toUpperCase() === 'FIRST')
+      || availableTerminalNames[0];
+    const selectedComparisonTerminals = hasTerminalSelection
+      ? availableTerminalNames.filter(name => requestedTerminalValues.includes(name))
+      : terminal ? [String(terminal)] : defaultComparisonTerminal ? [defaultComparisonTerminal] : [];
+    const availableAnalyticsColumns = ['subject', 'total', 'pass', 'passPercent', 'fail', 'failPercent', 'average'];
+    const hasColumnSelection = req.query.columnSelectionApplied === '1' || req.query.visibleColumns !== undefined;
+    const requestedColumnValues = Array.isArray(req.query.visibleColumns)
+      ? req.query.visibleColumns.map(String)
+      : req.query.visibleColumns ? [String(req.query.visibleColumns)] : [];
+    const selectedColumns = hasColumnSelection
+      ? availableAnalyticsColumns.filter(columnName => requestedColumnValues.includes(columnName))
+      : availableAnalyticsColumns;
+    const hasAnalyticsFilters = Boolean(String(academicYear || '').trim());
+
+    if (!hasAnalyticsFilters) {
+      return res.render("./exam/analytics", {
+        currentPage: "exammanagement",
+        user: req.user,
+        academicYear: 'All Years',
+        studentClassdata,
+        marksheetSetups,
+        subjects,
+        failpersectionlookup: {},
+        combinationsofFailStudentAccrossTerminals: [],
+        comparisonData: [],
+        comparisonTerminals: [],
+        selectedComparisonTerminals,
+        selectedColumns,
+        selectedClasses,
+        sectionMode,
+        selectedClassFilter: '',
+        selectedSection: '',
+        selectedSubject: 'all',
+        selectedAcademicYear: '',
+        hasAnalyticsFilters: false
+      });
+    }
+
     const model = getSlipModel();
     const matchStage = {};
     if (academicYear) {
@@ -956,20 +1013,26 @@ exports.analytics = async (req, res, next) => {
     }
     if (terminal) {
       matchStage.terminal = terminal;
+    } else if (hasTerminalSelection) {
+      matchStage.terminal = { $in: selectedComparisonTerminals };
     }
-    if (studentClass) {
-      const classAliases = {
-        nursery: ['Nursery', 'nursery'], lkg: ['LKG', 'lkg'], ukg: ['UKG', 'ukg'],
-        one: ['One', 'one', '1'], two: ['Two', 'two', '2'], three: ['Three', 'three', '3'],
-        four: ['Four', 'four', '4'], five: ['Five', 'five', '5'], six: ['Six', 'six', '6'],
-        seven: ['Seven', 'seven', '7'], eight: ['Eight', 'eight', '8'], nine: ['Nine', 'nine', '9'], ten: ['Ten', 'ten', '10']
-      };
-      const classKey = String(studentClass).trim().toLowerCase();
-      matchStage.studentClass = { $in: classAliases[classKey] || [studentClass] };
+    const classAliases = {
+      nursery: ['Nursery', 'nursery'], lkg: ['LKG', 'lkg'], ukg: ['UKG', 'ukg'],
+      one: ['One', 'one', '1'], two: ['Two', 'two', '2'], three: ['Three', 'three', '3'],
+      four: ['Four', 'four', '4'], five: ['Five', 'five', '5'], six: ['Six', 'six', '6'],
+      seven: ['Seven', 'seven', '7'], eight: ['Eight', 'eight', '8'], nine: ['Nine', 'nine', '9'], ten: ['Ten', 'ten', '10']
+    };
+    const selectedClassValues = [...new Set(selectedClasses.flatMap(className => {
+      const classKey = String(className).trim().toLowerCase();
+      return classAliases[classKey] || [className];
+    }))];
+    if (hasClassSelection || studentClass) {
+      matchStage.studentClass = { $in: selectedClassValues };
     }
     if (sectionMode === 'with-section' && section && section !== 'all') {
       matchStage.section = section;
     }
+    const optionalAssignmentQuery = { academicYear: String(academicYear) };
     if(subject)
     {
       matchStage.subject= subject;
@@ -978,7 +1041,9 @@ exports.analytics = async (req, res, next) => {
     // Exclude students who have no theory marks in any subject for this scope.
     const activeStudentScope = { ...matchStage };
     delete activeStudentScope.subject;
-    const scopedExamMarks = await model.find(activeStudentScope).lean();
+    const scopedExamMarks = await model.find(activeStudentScope)
+      .select('_id reg name roll studentClass section terminal academicYear subject theorymarks passMarks')
+      .lean();
     const getComparableTheoryMarks = (record) => {
       const theoryMarks = Number(record?.theorymarks);
       return Number.isFinite(theoryMarks)
@@ -1004,7 +1069,6 @@ exports.analytics = async (req, res, next) => {
       }
       return recordsByStudentSubject;
     }, new Map()).values()];
-    const uniqueRecordIds = uniqueExamMarks.map((record) => record._id);
     const activeStudentKeys = [...new Map(
       uniqueExamMarks
         .filter((record) => {
@@ -1026,137 +1090,115 @@ exports.analytics = async (req, res, next) => {
         })
         .filter(Boolean)
     )].map(([, student]) => student);
-    matchStage.$or = activeStudentKeys.map((student) => ({
-      reg: student.reg,
-      studentClass: student.studentClass,
-      section: student.section
-    }));
-    matchStage._id = { $in: uniqueRecordIds };
-    
-    // 1. Class-wise Subject Analysis
-    const classSubjectAnalysis = await model.aggregate([
-      { $match: matchStage },
-      {
-        $group: {
-          _id: { studentClass: "$studentClass", subject: "$subject", terminal: "$terminal" },
-          totalStudents: { $sum: 1 },
-          pass: {
-            $sum: {$cond:[{$gte:["$theorymarks","$passMarks"]},1,0]}},
-          fail: {
-            $sum: {$cond:[{$lt:["$theorymarks","$passMarks"]},1,0]}},
-          avgMarks: { $avg: "$theorymarks" },
+    const activeStudentKeySet = new Set(activeStudentKeys.map(student =>
+      JSON.stringify([student.reg, student.studentClass, student.section])
+    ));
+    const activeRecordIds = uniqueExamMarks
+      .filter(record => activeStudentKeySet.has(JSON.stringify([record.reg, record.studentClass, record.section])))
+      .map(record => record._id);
+    matchStage._id = { $in: activeRecordIds };
+
+    const [
+      failcountpersection,
+      terminalComparison,
+      combinationsofFailStudentAccrossTerminals,
+      optionalAssignments
+    ] = await Promise.all([
+      model.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: { studentClass: "$studentClass", section: "$section", terminal: "$terminal", academicYear: "$academicYear", reg: "$reg" },
+            section: { $first: "$section" },
+            studentClass: { $first: "$studentClass" },
+            name: { $first: "$name" },
+            subjects: {
+              $push: {
+                subject: "$subject",
+                theorymarks: "$theorymarks",
+                practicalmarks: "$practicalmarks",
+                passMarks: "$passMarks"
+              }
+            }
+          }
         },
-        
-      },
-      { $sort: { "_id.studentClass": 1, "_id.subject": 1 } }
-    ]);
-
-    // 2. Section-wise Analysis
-    const sectionAnalysis = await model.aggregate([
-
-      { $match: matchStage },
-      {
-        $group: {
-          _id: { studentClass: "$studentClass", section: "$section", subject: "$subject", terminal: "$terminal" , academicYear: "$academicYear"},
-          totalStudents: { $sum: 1 },
-          pass: { $sum: { $cond: [{ $gte: [{ $add: ["$theorymarks", "$practicalmarks"] }, "$passMarks"] }, 1, 0] } },
-          fail: { $sum: { $cond: [{ $lt: [{ $add: ["$theorymarks", "$practicalmarks"] }, "$passMarks"] }, 1, 0] } },
-          avgMarks: { $avg: { $add: ["$theorymarks", "$practicalmarks"] } },
-          highestMarks: {$max: "$theorymarks"},
-          lowestMarks: {$min: "$theorymarks"},
-          medianMarks : {$median:{input:"$theorymarks",method:"approximate"}},
-
+        {
+          $addFields: {
+            failedSubjects: {
+              $filter: {
+                input: "$subjects",
+                as: "sub",
+                cond: { $lt: ["$$sub.theorymarks", "$$sub.passMarks"] }
+              }
+            },
+            failCount: {
+              $size: {
+                $filter: {
+                  input: "$subjects",
+                  as: "sub",
+                  cond: { $lt: ["$$sub.theorymarks", "$$sub.passMarks"] }
+                }
+              }
+            }
+          }
         },
-
-      },
-  
-      { $sort: { "_id.studentClass": 1, "_id.section": 1 ,fail: -1} },
-      
+        { $match: { failCount: { $gt: 0 } } },
+        {
+          $group: {
+            _id: { failCount: "$failCount", studentClass: "$studentClass", section: "$section", terminal: "$terminal", academicYear: "$academicYear" },
+            section: { $first: "$section" },
+            studentClass: { $first: "$studentClass" },
+            name: { $push: { name: "$name", failedSubjects: "$failedSubjects" } },
+            totalFailCount: { $sum: 1 }
+          }
+        },
+        { $sort: { "_id.studentClass": 1, "_id.section": 1, "_id.failCount": 1 } }
+      ]).exec(),
+      model.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: { subject: "$subject", terminal: "$terminal", academicYear: "$academicYear", studentClass: "$studentClass", section: "$section" },
+            totalStudents: { $sum: 1 },
+            passtheory: { $sum: { $cond: [{ $gte: ["$theorymarks", "$passMarks"] }, 1, 0] } },
+            failtheory: { $sum: { $cond: [{ $lt: ["$theorymarks", "$passMarks"] }, 1, 0] } },
+            passpractical: { $sum: { $cond: [{ $gte: ["$practicalmarks", "$passMarks"] }, 1, 0] } },
+            failpractical: { $sum: { $cond: [{ $lt: ["$practicalmarks", "$passMarks"] }, 1, 0] } },
+            avgMarks: { $avg: "$theorymarks" }
+          }
+        },
+        { $sort: { "_id.subject": 1, "_id.terminal": 1, "_id.academicYear": 1 } }
+      ]).exec(),
+      model.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: {
+              reg: "$reg",
+              name: "$name",
+              subject: "$subject",
+              studentClass: "$studentClass",
+              section: "$section"
+            },
+            terminalsFailed: {
+              $push: {
+                $cond: [
+                  { $lt: ["$theorymarks", "$passMarks"] },
+                  "$terminal",
+                  "$$REMOVE"
+                ]
+              }
+            }
+          }
+        }
+      ]).exec(),
+      OptionalSubStudent.find(optionalAssignmentQuery)
+        .select('reg studentClass section optionalSubjects')
+        .lean()
     ]);
-const finalStructureSectionAnalysis = {};
- for (const item of sectionAnalysis) {
-  const studentClass= item._id.studentClass;
-  const section = item._id.section;
-  const subject = item._id.subject;
-  const studentClassSection = `${studentClass}-${section}`;
-  const terminal = item._id.terminal;
-  const academicYear = item._id.academicYear;
-  if (!finalStructureSectionAnalysis[academicYear]) {
-    finalStructureSectionAnalysis[academicYear] = {};
-  }
-  if (!finalStructureSectionAnalysis[academicYear][terminal]) {
-    finalStructureSectionAnalysis[academicYear][terminal] = {};
-  }
-   if (!finalStructureSectionAnalysis[academicYear][terminal][studentClassSection]) finalStructureSectionAnalysis[academicYear][terminal][studentClassSection] = [];
-
-    finalStructureSectionAnalysis[academicYear][terminal][studentClassSection].push(item);
- 
- }
 
 //  count fail no per section
-const failcountpersection =await  model.aggregate([
-  { $match: matchStage },
-  {
-    $group: {
-      _id: { studentClass: "$studentClass", section: "$section", terminal: "$terminal", academicYear: "$academicYear",reg:"$reg"},
-      section:{ $first:"$section" },
-      studentClass:{ $first:"$studentClass" },
-      name:{ $first:"$name" },
-      subjects: { 
-      $push:{
-      subject:"$subject",
-      theorymarks:"$theorymarks",
-      practicalmarks:"$practicalmarks",
-      passMarks:"$passMarks",
-
-    },
-   
-
-     }
-      
-    },
-  },
-  {
-     $addFields:
-    {
-      failedSubjects: {
-        $filter: {
-          input: "$subjects",
-          as: "sub",
-          cond: { $lt: ["$$sub.theorymarks", "$$sub.passMarks"] }
-        }
-      },
-      failCount:{
-        $size:{
-          $filter:
-          {
-          input:"$subjects",
-          as:"sub",
-          cond:{$lt:["$$sub.theorymarks","$$sub.passMarks"]}
-        }
-      }
-      },
-    }
-  },
-  { $match: { failCount: { $gt: 0 } } },
-    {
-      $group:{
-        _id:{failCount:"$failCount", studentClass:"$studentClass",section:"$section",terminal:"$terminal",academicYear:"$academicYear"},
-
-     
-        
-        section:{$first:"$section"},
-        studentClass:{$first:"$studentClass"},
-       name: { $push:{name:"$name",failedSubjects:"$failedSubjects"} },
-        totalFailCount:{$sum:1}
-    },
-    
-    
-  },
-  { $sort: { "_id.studentClass": 1, "_id.section": 1 ,"_id.failCount": 1} }
-]);
-console.log("Fail Count per Section Raw Data:", failcountpersection);
-failpersectionlookup={};
+const failpersectionlookup = {};
 failcountpersection.forEach((item)=>{
   const key = `${item._id.studentClass}-${item._id.section}`
    if (!failpersectionlookup[key]) {
@@ -1167,167 +1209,7 @@ failcountpersection.forEach((item)=>{
 
 });
 
- const compareTerminalWiseFailName = await model.aggregate([
-  { $match: matchStage },
-  {
-    $group: {
-      _id: { reg: "$reg", name: "$name", terminal: "$terminal",academicYear:"$academicYear" },
-      failedSubjects: {
-        $push: {
-          $cond: [
-            { $lt: ["$theorymarks", "$passMarks"] },
-            { subject: "$subject", theorymarks: "$theorymarks", passMarks: "$passMarks" },
-            "$$REMOVE"
-          ]
-        }
-      },
-    },
-  },
-  { $match: { "failedSubjects.0": { $exists: true } } },
-    
-
- ]);
-console.log("Compare Terminal Wise Fail Name:", compareTerminalWiseFailName);
-console.log("Fail Count per Section:", failpersectionlookup);
  
-    // 3. Subject-wise Average across all classes
-    const subjectAnalysis = await model.aggregate([
-      { $match: matchStage },
-      {
-        $group: {
-          _id: { subject: "$subject", terminal: "$terminal", academicYear: "$academicYear",studentClass: "$studentClass" ,section: "$section" },
-          totalStudents: { $sum: 1 },
-          avgTheory: { $avg: "$theorymarks" },
-          avgPractical: { $avg: "$practicalmarks" },
-          avgTotal: { $avg: { $add: ["$theorymarks", "$practicalmarks"] } },
-          pass: { $sum: { $cond: [{ $gte: [{ $add: ["$theorymarks", "$practicalmarks"] }, "$passMarks"] }, 1, 0] } },
-          fail: { $sum: { $cond: [{ $lt: [{ $add: ["$theorymarks", "$practicalmarks"] }, "$passMarks"] }, 1, 0] } },
-          highestMarkstheory: {$max:"$theorymarks"},
-          lowestMarkstheory: {$min:"$theorymarks"},
-          medianMarkstheory : {$median:{input:"$theorymarks",method:"approximate"}},
-          highestMarkspractical: {$max:"$practicalmarks"},
-          lowestMarkspractical: {$min:"$practicalmarks"},
-          medianMarkspractical : {$median:{input:"$practicalmarks",method:"approximate"}},
-          highestMarkstotal: {$max: { $add: ["$theorymarks", "$practicalmarks"] }},
-          lowestMarkstotal: {$min: { $add: ["$theorymarks", "$practicalmarks"] }},
-          medianMarkstotal : {$median:{input: { $add: ["$theorymarks", "$practicalmarks"] },method:"approximate"}},
-          theroryFullMarks: {$first:"$theoryfullmarks"},
-          practicalFullMarks: {$first:"$practicalfullmarks"},
-          range1theory: { $sum:{
-            $cond: [{$and: [{$gte: ["$theorymarks",0]}, {$lte: ["$theorymarks", { $multiply: [0.2, "$theoryfullmarks"] }]}]}, 1, 0],
-          
-          }},
-          range2theory:{ $sum:{
-            $cond: [{$and: [{$gte: ["$theorymarks", { $add: [ { $multiply: [0.2, "$theoryfullmarks"] }, 1 ] }]}, {$lte: ["$theorymarks", { $multiply: [0.4, "$theoryfullmarks"] }]}]}, 1, 0],
-          }},
-          range3theory: {$sum:{
-            $cond: [{$and: [{$gte: ["$theorymarks", { $add: [ { $multiply: [0.4, "$theoryfullmarks"] }, 1 ] }]}, {$lte: ["$theorymarks", { $multiply: [0.6, "$theoryfullmarks"] }]}]}, 1, 0],
-          }},
-          range4theory: {$sum:{
-            $cond: [{$and: [{$gte: ["$theorymarks", { $add: [ { $multiply: [0.6, "$theoryfullmarks"] }, 1 ] }]}, {$lte: ["$theorymarks", { $multiply: [0.8, "$theoryfullmarks"] }]}]}, 1, 0],
-          }},
-          range5theory: {$sum:{
-            $cond: [{$and: [{$gte: ["$theorymarks", { $add: [ { $multiply: [0.8, "$theoryfullmarks"] }, 1 ] }]}, {$lte: ["$theorymarks", "$theoryfullmarks"]}]}, 1, 0],
-          }},
-
-        }
-      },
-      { $sort: { "_id.subject": 1 } }
-    ]);
-const subjectAnalysisFinalStructure = {};
-  for (const item of subjectAnalysis) {
-    const subject = item._id.subject;
-    const terminal = item._id.terminal;
-    const academicYear = item._id.academicYear;
-    const studentClass = item._id.studentClass;
-    const section = item._id.section;
-    if (!subjectAnalysisFinalStructure[academicYear]) {
-      subjectAnalysisFinalStructure[academicYear] = {};
-    }
-    if (!subjectAnalysisFinalStructure[academicYear][terminal]) {
-      subjectAnalysisFinalStructure[academicYear][terminal] = {};
-    }
-    if (!subjectAnalysisFinalStructure[academicYear][terminal][subject]) {
-      subjectAnalysisFinalStructure[academicYear][terminal][subject] = [];
-    }
-    subjectAnalysisFinalStructure[academicYear][terminal][subject].push(item);
-  }
-
-    // 4. Whole School Overview
-    const schoolOverview = await model.aggregate([
-      { $match: matchStage },
-      {
-        $group: {
-          _id: { terminal: "$terminal" ,academicYear:"$academicYear",studentClass:"$studentClass",subject:"$subject"},
-          totalStudents: { $sum: 1 },
-          passtheory: { $sum: { $cond: [{ $gte: ["$theorymarks", "$passMarks"] }, 1, 0] } },
-          failtheory: { $sum: { $cond: [{ $lt: ["$theorymarks", "$passMarks"] }, 1, 0] } },
-          passpractical: { $sum: { $cond: [{ $gte: ["$practicalmarks", "$passMarks"] }, 1, 0] } },
-          failpractical: { $sum: { $cond: [{ $lt: ["$practicalmarks", "$passMarks"] }, 1, 0] } },
-         
-        }
-      },
-      { $sort: { "_id.terminal": 1 } }
-    ]);
-
-const schoolOverviewFinalStructure = {};
-  for (const item of schoolOverview) {
-    const terminal = item._id.terminal;
-    const academicYear = item._id.academicYear;
-    const studentClass = item._id.studentClass;
-    const subject = item._id.subject;
-    if (!schoolOverviewFinalStructure[academicYear]) {
-      schoolOverviewFinalStructure[academicYear] = {};
-    }
-    if (!schoolOverviewFinalStructure[academicYear][terminal]) {
-      schoolOverviewFinalStructure[academicYear][terminal] = {};
-    }
-   if (!schoolOverviewFinalStructure[academicYear][terminal][studentClass]) {
-      schoolOverviewFinalStructure[academicYear][terminal][studentClass] = [];
-    }
-    schoolOverviewFinalStructure[academicYear][terminal][studentClass].push(item) ;
-  }
-
-    // 5. Terminal Comparison
-    const terminalComparison = await model.aggregate([
-      { $match: matchStage },
-      {
-        $group: {
-          _id: { subject: "$subject", terminal: "$terminal", academicYear: "$academicYear", studentClass: "$studentClass" , section: "$section" },
-          totalStudents: { $sum: 1 },
-          passtheory: { $sum: { $cond: [{ $gte: ["$theorymarks", "$passMarks"] }, 1, 0] } },
-          failtheory: { $sum: { $cond: [{ $lt: ["$theorymarks", "$passMarks"] }, 1, 0] } },
-          passpractical: { $sum: { $cond: [{ $gte: ["$practicalmarks", "$passMarks"] }, 1, 0] } },
-          failpractical: { $sum: { $cond: [{ $lt: ["$practicalmarks", "$passMarks"] }, 1, 0] } },
-          avgMarks: { $avg: "$theorymarks" },
-        }
-      },
-      { $sort: { "_id.subject": 1, "_id.terminal": 1,"_id.academicYear": 1 } }
-    ]);
-   const terminalComparisonFinalStructure = {};
-
- for (const item of terminalComparison) {
-  const studentClass= item._id.studentClass;
-  const section = item._id.section;
-  const subject = item._id.subject;
-  const classSection = `${studentClass}-${section}`;
-  const terminal = item._id.terminal;
-  const academicYear = item._id.academicYear;
-  if (!terminalComparisonFinalStructure[academicYear]) {
-    terminalComparisonFinalStructure[academicYear] = {};
-  }
-  if (!terminalComparisonFinalStructure[academicYear][subject]) {
-    terminalComparisonFinalStructure[academicYear][subject] = {};
-  }
-  if (!terminalComparisonFinalStructure[academicYear][subject][classSection]) {
-    terminalComparisonFinalStructure[academicYear][subject][classSection] = {};
-  }
-    if (!terminalComparisonFinalStructure[academicYear][subject][classSection][terminal]) terminalComparisonFinalStructure[academicYear][subject][classSection][terminal] = [];
-    terminalComparisonFinalStructure[academicYear][subject][classSection][terminal].push(item);
- 
- }
- console.log("Terminal Comparison:", terminalComparisonFinalStructure);
-
     const comparisonClassOrder = {
       nursery: 0, lkg: 1, ukg: 2, one: 3, two: 4, three: 5, four: 6,
       five: 7, six: 8, seven: 9, eight: 10, nine: 11, ten: 12,
@@ -1338,6 +1220,53 @@ const schoolOverviewFinalStructure = {};
       const names = { nursery: 'Nursery', lkg: 'LKG', ukg: 'UKG', one: 'One', two: 'Two', three: 'Three', four: 'Four', five: 'Five', six: 'Six', seven: 'Seven', eight: 'Eight', nine: 'Nine', ten: 'Ten' };
       return names[key] || names[Object.keys(names).find(name => comparisonClassOrder[name] === comparisonClassOrder[key])] || value;
     };
+    const comparisonClassKey = (value) => {
+      const key = String(value || '').trim().toLowerCase().replace(/^(class|grade)\s+/, '');
+      return Object.keys(classAliases).find(alias =>
+        alias === key || classAliases[alias].some(name => String(name).toLowerCase() === key)
+      ) || key;
+    };
+    const optionalSubjectsByClass = new Map();
+    const optionalSubjectsByName = new Map();
+    subjects.forEach(config => {
+      const subjectName = String(config.newsubject || '').trim();
+      if (!subjectName || String(config.subjectType || '').toLowerCase() !== 'optional') return;
+      const classKey = comparisonClassKey(config.forClass);
+      const subjectKey = normalizeSubjectName(subjectName);
+      const subjectConfig = {
+        name: subjectName,
+        passingMarks: Number(config.passingMarks)
+      };
+      if (!optionalSubjectsByClass.has(classKey)) optionalSubjectsByClass.set(classKey, new Map());
+      optionalSubjectsByClass.get(classKey).set(subjectKey, subjectConfig);
+      if (!optionalSubjectsByName.has(subjectKey)) optionalSubjectsByName.set(subjectKey, subjectConfig);
+    });
+    optionalAssignments.forEach(assignment => {
+      const classKey = comparisonClassKey(assignment.studentClass);
+      const assignedSubjects = new Set((assignment.optionalSubjects || []).map(normalizeSubjectName));
+      for (const subjectKey of assignedSubjects) {
+        const subjectConfig = optionalSubjectsByClass.get(classKey)?.get(subjectKey)
+          || optionalSubjectsByName.get(subjectKey);
+        if (!subjectConfig) continue;
+        if (!optionalSubjectsByClass.has(classKey)) optionalSubjectsByClass.set(classKey, new Map());
+        if (!optionalSubjectsByClass.get(classKey).has(subjectKey)) {
+          optionalSubjectsByClass.get(classKey).set(subjectKey, subjectConfig);
+        }
+      }
+    });
+    const optionalMarksByTerminalClassSectionSubjectStudent = new Map();
+    uniqueExamMarks.forEach(record => {
+      const registrationNumber = String(record.reg || '').trim();
+      if (!registrationNumber) return;
+      const recordKey = JSON.stringify([
+        String(record.terminal || '').trim(),
+        comparisonClassKey(record.studentClass),
+        normalizeSubjectName(record.section),
+        normalizeSubjectName(record.subject),
+        registrationNumber
+      ]);
+      optionalMarksByTerminalClassSectionSubjectStudent.set(recordKey, record);
+    });
     const comparisonGroups = new Map();
     const comparisonTerminals = new Set();
     terminalComparison.forEach((item) => {
@@ -1361,6 +1290,53 @@ const schoolOverviewFinalStructure = {};
       current.avgWeighted += Number(item.avgMarks || 0) * Number(item.totalStudents || 0);
       group.terminals[terminalName][item._id.subject] = current;
     });
+    comparisonGroups.forEach(group => {
+      const classKey = comparisonClassKey(group.classKey);
+      const subjectConfigs = optionalSubjectsByClass.get(classKey);
+      if (!subjectConfigs) return;
+
+      subjectConfigs.forEach((config, subjectKey) => {
+        const assignedStudents = getOptionalSubjectRoster(optionalAssignments, {
+          studentClass: classKey,
+          section: group.section,
+          subjectName: config.name,
+          allSections: group.section === 'All Sections'
+        });
+        if (!assignedStudents.length) return;
+
+        group.subjects.add(config.name);
+        Object.entries(group.terminals).forEach(([terminalName, terminalSubjects]) => {
+          let pass = 0;
+          let totalMarks = 0;
+          assignedStudents.forEach(student => {
+            const studentSection = normalizeSubjectName(student.section);
+            const recordKey = JSON.stringify([
+              terminalName,
+              classKey,
+              studentSection,
+              subjectKey,
+              student.reg
+            ]);
+            const record = optionalMarksByTerminalClassSectionSubjectStudent.get(recordKey);
+            const marks = record ? getComparableTheoryMarks(record) : 0;
+            const passMarks = record && Number.isFinite(Number(record.passMarks))
+              ? Number(record.passMarks)
+              : Number(config.passingMarks) || 0;
+            if (record && marks >= passMarks) pass++;
+            totalMarks += marks;
+          });
+          const totalStudents = assignedStudents.length;
+          terminalSubjects[config.name] = {
+            totalStudents,
+            pass,
+            passPercent: (pass / totalStudents) * 100,
+            fail: totalStudents - pass,
+            failPercent: ((totalStudents - pass) / totalStudents) * 100,
+            avgWeighted: totalMarks
+          };
+        });
+      });
+    });
     const comparisonData = [...comparisonGroups.values()]
       .map(group => ({
         ...group,
@@ -1369,131 +1345,27 @@ const schoolOverviewFinalStructure = {};
       }))
       .sort((a, b) => (comparisonClassOrder[a.classKey] ?? 999) - (comparisonClassOrder[b.classKey] ?? 999) || String(a.section).localeCompare(String(b.section)));
     const sortedComparisonTerminals = [...comparisonTerminals].sort((a, b) => ({ FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FINAL: 5 }[a] || 99) - ({ FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FINAL: 5 }[b] || 99) || a.localeCompare(b));
-    const comparisonSections = [...new Set(terminalComparison.map(item => String(item._id.section || '').trim()).filter(Boolean))].sort();
- 
-    // 6. Year-wise Trend (for multiple years)
-    const yearTrend = await model.aggregate([
-      { $match: matchStage },
-      {
-        $group: {
-          _id: { subject: "$subject", academicYear: "$academicYear", terminal: "$terminal" },
-          totalStudents: { $sum: 1 },
-          pass: { $sum: { $cond: [{ $gte: [{ $add: ["$theorymarks", "$practicalmarks"] }, "$passMarks"] }, 1, 0] } },
-          fail: { $sum: { $cond: [{ $lt: [{ $add: ["$theorymarks", "$practicalmarks"] }, "$passMarks"] }, 1, 0] } },
-          avgMarks: { $avg: { $add: ["$theorymarks", "$practicalmarks"] } }
-        }
-      },
-      { $sort: { "_id.academicYear": 1, "_id.subject": 1, "_id.terminal": 1 } }
-    ]);
-
- 
-    console.log("School Overview:", schoolOverview);
-
-const persubjectFailStudentName = await model.aggregate([
-  { $match: matchStage },
-
-  {
-    $group: {
-      _id: { subject: "$subject",terminal: "$terminal", academicYear: "$academicYear" },
-      students: { 
-        $push: {
-          $cond: [
-            { $lt: ["$theorymarks", "$passMarks"] },
-            { name: "$name", reg: "$reg", studentClass: "$studentClass", section: "$section", theorymarks: "$theorymarks", passMarks: "$passMarks" },
-            "$$REMOVE"
-          ]
-        }
-       },
-    },
-  },
- 
-
-]);
-const persubjectFailStudentNameStructure = {};
-  for (const item of persubjectFailStudentName) {
-    const subject = item._id.subject;
-    const terminal = item._id.terminal;
-    const academicYear = item._id.academicYear;
-    if (!persubjectFailStudentNameStructure[academicYear]) {
-      persubjectFailStudentNameStructure[academicYear] = {};
-    }
-    if (!persubjectFailStudentNameStructure[academicYear][terminal]) {
-      persubjectFailStudentNameStructure[academicYear][terminal] = {};
-    }
-    if (!persubjectFailStudentNameStructure[academicYear][terminal][subject]) {
-      persubjectFailStudentNameStructure[academicYear][terminal][subject] = [];
-    }
-
-    persubjectFailStudentNameStructure[academicYear][terminal][subject].push(...item.students);
-  }
-
-const combinationsofFailStudentAccrossTerminals = await model.aggregate([
-  { $match: matchStage },
-  {
-    $group: {
-      _id: { reg: "$reg", name: "$name", subject: "$subject" },
-      terminalsFailed: {
-        $push: {
-          $cond: [
-            { $lt: ["$theorymarks", "$passMarks"] },
-            "$terminal",
-            "$$REMOVE"
-          ]
-        }
-      }
-    },
-  }
-]);
-console.log("Generated Combinations:", combinationsofFailStudentAccrossTerminals);
-
-const studenttracking = await model.aggregate([
-  { $match: matchStage },
-  {
-    $group: {
-      _id: { reg: "$reg", name: "$name", subject: "$subject" },
-      subjectsFailed: {
-        $push: {
-          $cond: [
-            { $lt: ["$theorymarks", "$passMarks"] },
-            { subject:"$subject", terminal: "$terminal", academicYear: "$academicYear",theorymarks: "$theorymarks", passMarks: "$passMarks",studentClass:"$studentClass",section:"$section"},
-
-            "$$REMOVE"
-          ]
-        }
-      }
-    },
-  },
-  {$sort:{"_id.reg":1,"_id.subject":1} }
-]);
-console.log("Generated Student Tracking Data:", studenttracking);
 
     res.render("./exam/analytics", {
       currentPage: "exammanagement",
       user: req.user,
-      classSubjectAnalysis,
-      schoolOverview,
-      terminalComparison,
-      yearTrend,
       academicYear: academicYear || 'All Years',
       studentClassdata,
       marksheetSetups,
       subjects,
-      finalStructureSectionAnalysis,
-      subjectAnalysisFinalStructure,
-      terminalComparisonFinalStructure,
       failpersectionlookup,
-      persubjectFailStudentNameStructure,
       combinationsofFailStudentAccrossTerminals,
-      studenttracking,
       comparisonData,
       comparisonTerminals: sortedComparisonTerminals,
-      comparisonSections,
+      selectedComparisonTerminals,
+      selectedColumns,
+      selectedClasses,
       sectionMode,
-      selectedClass: studentClass || 'all',
+      selectedClassFilter: studentClass || '',
       selectedSection: section || '',
       selectedSubject: subject || 'all',
-      
-      combinationsofFailStudentAccrossTerminals
+      selectedAcademicYear: academicYear || '',
+      hasAnalyticsFilters: true
     });
   
 
@@ -1713,7 +1585,10 @@ exports.ledger = async (req, res, next) => {
         if (isAb) return 0;
         if (isPrePrimary) {
           const subjectName = subject.name.toUpperCase();
-          if (noWorksheetSubjects.has(subjectName) || (normalizedClass === 'LKG' && subjectName === 'THEME')) {
+          // if (noWorksheetSubjects.has(subjectName) || (normalizedClass === 'LKG' && subjectName === 'THEME')) {
+          //   return theoryGP;
+          // }
+           if (noWorksheetSubjects.has(subjectName) ) {
             return theoryGP;
           }
           return grades.length
@@ -1845,9 +1720,9 @@ exports.ledger = async (req, res, next) => {
 
     // Subjects that should NOT have worksheets
     const NO_WORKSHEET_SUBJECTS = ['HYGIENE', 'ORAL', 'ECA'];
-    if (studentClass && studentClass.toUpperCase() === 'LKG') {
-      NO_WORKSHEET_SUBJECTS.push('THEME');
-    }
+    // if (studentClass && studentClass.toUpperCase() === 'LKG') {
+    //   NO_WORKSHEET_SUBJECTS.push('THEME');
+    // }
     let ledgerData = [];
 
     // Helper function to get GP from percentage
@@ -3815,35 +3690,10 @@ exports.schoolanalysis = async (req, res, next) => {
             return !isEmpty(student.name) && !isEmpty(student.reg);
         }
 
-        // Get all students for a specific class, terminal, and academic year (ALL SECTIONS)
-        async function getStudentsForClass(classNumber, terminal, academicYear) {
-            // Convert class number to both formats for matching
-            const classMap = {
-                '1': ['1', 'One'],
-                '2': ['2', 'Two'],
-                '3': ['3', 'Three'],
-                '4': ['4', 'Four'],
-                '5': ['5', 'Five'],
-                '6': ['6', 'Six'],
-                '7': ['7', 'Seven'],
-                '8': ['8', 'Eight'],
-                '9': ['9', 'Nine'],
-                '10': ['10', 'Ten']
-            };
-            
-            const classValues = classMap[classNumber] || [classNumber];
-            
-            // First get all documents for this class
-            const allDocs = await ExamMark.find({
-                studentClass: { $in: classValues },
-                terminal: terminal,
-                academicYear: academicYear,
-                name: { $nin: ['', null, 'N/A', '—', '-', 'null'] },
-                reg: { $nin: ['', null, 'N/A', '—', '-', 'null'] }
-            }).lean();
-            
+        function getStudentsForClass(allDocs) {
             // Group by reg and merge subjects
             const studentMap = new Map();
+            const subjectsByStudent = new Map();
             
             allDocs.forEach(doc => {
                 const reg = doc.reg;
@@ -3861,10 +3711,12 @@ exports.schoolanalysis = async (req, res, next) => {
                         subjects: []
                     };
                     studentMap.set(reg, studentEntry);
+                    subjectsByStudent.set(reg, new Map());
                 }
                 
                 // Check if subject already exists for this student
-                const existingSubject = studentEntry.subjects.find(s => s.subject === doc.subject);
+                const subjectMap = subjectsByStudent.get(reg);
+                const existingSubject = subjectMap.get(doc.subject);
                 if (existingSubject) {
                     // Update marks if existing subject has no marks but this one does
                     if ((!existingSubject.theoryMarks || existingSubject.theoryMarks === 0) && doc.theorymarks > 0) {
@@ -3884,7 +3736,7 @@ exports.schoolanalysis = async (req, res, next) => {
                     }
                 } else {
                     // Add new subject
-                    studentEntry.subjects.push({
+                    const subjectEntry = {
                         subject: doc.subject,
                         theoryMarks: doc.theorymarks || 0,
                         practicalMarks: doc.practicalmarks || 0,
@@ -3892,7 +3744,9 @@ exports.schoolanalysis = async (req, res, next) => {
                         theoryFullMarks: doc.theoryfullmarks || 25,
                         practicalFullMarks: doc.practicalfullmarks || 25,
                         terminalMarks: doc.terminalmarks || 0
-                    });
+                    };
+                    studentEntry.subjects.push(subjectEntry);
+                    subjectMap.set(doc.subject, subjectEntry);
                 }
             });
             
@@ -4251,17 +4105,36 @@ exports.schoolanalysis = async (req, res, next) => {
             const key = `${classNum}|${normalizeSubjectName(assignment.section)}|${String(assignment.reg || '').trim()}`;
             assignmentsByClassAndStudent.set(key, new Set((assignment.optionalSubjects || []).map(normalizeAnalysisSubject)));
         });
+
+        const allClassValues = [...new Set(Object.values(classAliases).flat())];
+        const examMarkDocs = await ExamMark.find({
+            studentClass: { $in: allClassValues },
+            terminal,
+            academicYear,
+            name: { $nin: ['', null, 'N/A', '—', '-', 'null'] },
+            reg: { $nin: ['', null, 'N/A', '—', '-', 'null'] }
+        }).select('studentClass reg name roll gender section subject theorymarks practicalmarks passMarks theoryfullmarks practicalfullmarks terminalmarks').lean();
+        const classNumberByValue = new Map(
+            Object.entries(classAliases).flatMap(([classNum, aliases]) =>
+                aliases.map(alias => [alias, classNum])
+            )
+        );
+        const documentsByClass = new Map(classes.map(classNum => [classNum, []]));
+        examMarkDocs.forEach(doc => {
+            const classNum = classNumberByValue.get(String(doc.studentClass));
+            if (classNum) documentsByClass.get(classNum).push(doc);
+        });
         
         // Process each class
         const classAnalytics = [];
         const classGroups = {
-            '1-3': { classes: ['1', '2', '3'], students: [], totalPassed: 0, totalFailed: 0, totalAbsent: 0, totalStudents: 0 },
-            '4-7': { classes: ['4', '5', '6', '7'], students: [], totalPassed: 0, totalFailed: 0, totalAbsent: 0, totalStudents: 0 },
-            '8-10': { classes: ['8', '9', '10'], students: [], totalPassed: 0, totalFailed: 0, totalAbsent: 0, totalStudents: 0 }
+            '1-3': { classes: ['1', '2', '3'], totalPassed: 0, totalFailed: 0, totalAbsent: 0, totalStudents: 0 },
+            '4-7': { classes: ['4', '5', '6', '7'], totalPassed: 0, totalFailed: 0, totalAbsent: 0, totalStudents: 0 },
+            '8-10': { classes: ['8', '9', '10'], totalPassed: 0, totalFailed: 0, totalAbsent: 0, totalStudents: 0 }
         };
         
         for (const classNum of classes) {
-            const students = await getStudentsForClass(classNum, terminal, academicYear);
+            const students = getStudentsForClass(documentsByClass.get(classNum) || []);
             
             if (students.length === 0) continue;
             
@@ -4366,7 +4239,6 @@ exports.schoolanalysis = async (req, res, next) => {
             );
             
             if (groupKey) {
-                classGroups[groupKey].students = classGroups[groupKey].students.concat(sortedStudentResults);
                 classGroups[groupKey].totalPassed += passedAll;
                 classGroups[groupKey].totalFailed += failedAny;
                 classGroups[groupKey].totalAbsent += absentStudents;
@@ -5161,7 +5033,7 @@ function processGradeCounter(examMarks, subjectConfigMap, calcMode = 'combined')
           : 0;
         const worksheetTotalGP = worksheetValues.reduce((sum, value) => sum + value, 0);
         const isNoWorksheetSubject = ['ORAL', 'HYGIENE', 'ECA'].includes(subject.toUpperCase())
-          || (normalizedCls === 'LKG' && subject.toUpperCase() === 'THEME');
+         
 
         let finalGP = theoryGP;
         if (calcMode === 'theory') {
@@ -6933,9 +6805,9 @@ async function processClassData(studentClass, section, terminal, gradeData, grad
 
         // Subjects that should NOT have worksheets
         const NO_WORKSHEET_SUBJECTS = ['ORAL', 'HYGIENE', 'ECA'];
-        if (studentClass && studentClass.toUpperCase() === 'LKG') {
-            NO_WORKSHEET_SUBJECTS.push('THEME');
-        }
+        // if (studentClass && studentClass.toUpperCase() === 'LKG') {
+        //     NO_WORKSHEET_SUBJECTS.push('THEME');
+        // }
 
         // Process each subject
         for (const subjectItem of subjects) {

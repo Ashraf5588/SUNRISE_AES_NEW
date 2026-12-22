@@ -6,85 +6,128 @@
     <title>Subject Wise Analysis</title>
     <link rel="stylesheet" href="/exam-report-ui.css">
     <style>
+        :root {
+            --exam-nav-width: 248px;
+            --exam-nav-bg: #111827;
+            --exam-accent: #38bdf8;
+        }
+
         .exam-side-nav {
             position: fixed;
             top: 0;
             left: 0;
-            width: 220px;
+            width: var(--exam-nav-width);
             height: 100vh;
-            background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
+            background: linear-gradient(180deg, #172033 0%, var(--exam-nav-bg) 100%);
             color: #f8fafc;
-            border-right: 1px solid rgba(148, 163, 184, 0.2);
-            padding: 18px 14px;
-            box-shadow: 8px 0 30px rgba(15, 23, 42, 0.22);
+            border-right: 1px solid rgba(148, 163, 184, 0.15);
+            padding: 20px 14px;
+            box-shadow: 8px 0 28px rgba(15, 23, 42, 0.12);
             overflow-y: auto;
             z-index: 1000;
         }
 
         .exam-side-nav .brand {
-            padding: 12px 10px 14px;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 8px 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            margin-bottom: 18px;
+        }
+
+        .exam-side-nav .brand-mark {
+            display: grid;
+            place-items: center;
+            flex: 0 0 40px;
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(125, 211, 252, 0.25);
+            border-radius: 12px;
+            background: linear-gradient(145deg, #0ea5e9, #4f46e5);
+            color: #fff;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            box-shadow: 0 6px 16px rgba(14, 165, 233, 0.2);
         }
 
         .exam-side-nav .brand .brand-title {
-            font-size: 14px;
-            letter-spacing: 1.2px;
+            font-size: 13px;
+            letter-spacing: 0.7px;
             text-transform: uppercase;
             color: #f8fafc;
             font-weight: 700;
         }
 
         .exam-side-nav .brand .brand-sub {
-            font-size: 11px;
+            font-size: 10px;
             color: #94a3b8;
-            margin-top: 4px;
+            margin-top: 5px;
+            letter-spacing: 0.2px;
         }
 
         .exam-side-nav .nav-group {
-            margin-top: 12px;
+            margin-top: 20px;
         }
 
         .exam-side-nav .nav-group-title {
-            color: #94a3b8;
+            color: #8290a6;
             font-size: 10px;
-            letter-spacing: 1.4px;
+            letter-spacing: 1.3px;
             text-transform: uppercase;
-            margin: 12px 10px 8px;
+            margin: 0 10px 9px;
             font-weight: 700;
         }
 
         .exam-side-nav a {
             display: flex;
             align-items: center;
-            gap: 10px;
-            padding: 10px 12px;
-            border-radius: 10px;
+            gap: 11px;
+            min-height: 42px;
+            padding: 9px 10px;
+            border: 1px solid transparent;
+            border-radius: 9px;
             text-decoration: none;
-            color: #e2e8f0;
-            font-size: 13px;
-            font-weight: 500;
-            transition: all 0.2s ease;
-            margin: 3px 0;
+            color: #cbd5e1;
+            font-size: 12px;
+            font-weight: 550;
+            line-height: 1.35;
+            transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+            margin: 2px 0;
         }
 
         .exam-side-nav a:hover,
         .exam-side-nav a.active {
-            background: linear-gradient(90deg, rgba(59, 130, 246, 0.22), rgba(14, 165, 233, 0.16));
-            color: #ffffff;
-            border-left: 3px solid #38bdf8;
-            padding-left: 9px;
+            background: rgba(56, 189, 248, 0.11);
+            border-color: rgba(56, 189, 248, 0.16);
+            color: #f8fafc;
+        }
+
+        .exam-side-nav a:hover {
+            transform: translateX(2px);
+        }
+
+        .exam-side-nav a:focus-visible {
+            outline: 2px solid var(--exam-accent);
+            outline-offset: 2px;
         }
 
         .exam-side-nav .nav-icon {
-            width: 22px;
+            display: grid;
+            place-items: center;
+            flex: 0 0 27px;
+            width: 27px;
+            height: 27px;
+            border-radius: 8px;
+            background: rgba(148, 163, 184, 0.1);
             text-align: center;
-            font-size: 12px;
-            opacity: 0.9;
+            font-size: 13px;
+            line-height: 1;
         }
 
-        body {
-            padding-left: 240px;
+        .exam-side-nav a.active .nav-icon {
+            background: rgba(56, 189, 248, 0.16);
         }
 
         * {
@@ -94,40 +137,63 @@
         }
         
         body {
-            font-family: 'Arial', sans-serif;
-            background: #f5f5f5;
-            padding: 20px;
+            font-family: Arial, sans-serif;
+            color: #1e293b;
+            background: #f1f5f9;
+            padding: 24px 28px 28px calc(var(--exam-nav-width) + 28px);
         }
         
         .container {
-            max-width: 1400px;
+            width: 100%;
+            max-width: 1500px;
             margin: 0 auto;
             background: white;
             padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
         }
         
         .header {
-            text-align: center;
-            margin-bottom: 30px;
-            border-bottom: 2px solid #333;
-            padding-bottom: 20px;
+            text-align: left;
+            margin-bottom: 24px;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 2px 0 20px;
         }
         
         .header h1 {
-            font-size: 28px;
-            color: #2c3e50;
+            font-size: clamp(22px, 2.2vw, 29px);
+            color: #0f172a;
+            letter-spacing: -0.6px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #64748b;
+            line-height: 1.55;
+        }
+
+        .header .calculation-info {
+            display: inline-flex;
+            margin-top: 10px;
+            padding: 6px 10px;
+            border: 1px solid #dbeafe;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-style: normal;
+            font-weight: 600;
         }
         
         .filters {
             display: flex;
-            gap: 20px;
+            gap: 14px 18px;
             flex-wrap: wrap;
-            margin: 20px 0;
-            padding: 20px;
-            background: #f8f9fa;
-            border-radius: 8px;
+            margin: 20px 0 24px;
+            padding: 18px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
             align-items: center;
         }
         
@@ -143,17 +209,19 @@
         }
         
         .filter-group select {
-            padding: 8px 12px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
             font-size: 14px;
             background: white;
             min-width: 150px;
+            color: #1e293b;
         }
         
         .filter-group select:focus {
             outline: none;
-            border-color: #3498db;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
         }
         
         .btn-group {
@@ -368,6 +436,10 @@
                 padding: 0;
                 font-size: 10px;
             }
+
+            .exam-side-nav {
+                display: none !important;
+            }
             
             .container {
                 box-shadow: none;
@@ -503,6 +575,87 @@
         }
         
         @media (max-width: 768px) {
+            .exam-side-nav {
+                width: 100%;
+                height: auto;
+                max-height: 128px;
+                padding: 8px 12px 0;
+                overflow: hidden;
+                border-right: 0;
+                border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+                box-shadow: 0 5px 16px rgba(15, 23, 42, 0.14);
+            }
+
+            .exam-side-nav .brand {
+                padding: 2px 4px 8px;
+                margin-bottom: 0;
+                border-bottom: 0;
+            }
+
+            .exam-side-nav .brand-mark {
+                flex-basis: 32px;
+                width: 32px;
+                height: 32px;
+                border-radius: 9px;
+                font-size: 12px;
+            }
+
+            .exam-side-nav .brand .brand-title {
+                font-size: 11px;
+            }
+
+            .exam-side-nav .brand .brand-sub {
+                margin-top: 2px;
+                font-size: 9px;
+            }
+
+            .exam-side-nav nav {
+                display: flex;
+                gap: 6px;
+                overflow-x: auto;
+                padding: 0 0 8px;
+                scrollbar-width: thin;
+                scrollbar-color: #475569 transparent;
+            }
+
+            .exam-side-nav .nav-group {
+                display: contents;
+            }
+
+            .exam-side-nav .nav-group-title {
+                display: none;
+            }
+
+            .exam-side-nav a {
+                flex: 0 0 auto;
+                min-height: 36px;
+                gap: 7px;
+                padding: 5px 8px;
+                margin: 0;
+                font-size: 11px;
+                white-space: nowrap;
+            }
+
+            .exam-side-nav .nav-icon {
+                flex-basis: 22px;
+                width: 22px;
+                height: 22px;
+                font-size: 11px;
+            }
+
+            body {
+                padding: 140px 12px 16px;
+            }
+
+            .container {
+                padding: 20px 16px;
+                border-radius: 12px;
+            }
+
+            .header {
+                margin-bottom: 18px;
+            }
+
             .filters {
                 flex-direction: column;
                 align-items: stretch;
@@ -524,44 +677,67 @@
             }
             
             table {
+                display: block;
+                max-width: 100%;
+                overflow-x: auto;
                 font-size: 12px;
+                white-space: nowrap;
             }
             
             table th, table td {
                 padding: 6px 4px;
             }
         }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 16px 12px;
+            }
+
+            .filters {
+                padding: 14px;
+            }
+
+            .filter-group select {
+                width: 100%;
+            }
+        }
     </style>
 </head>
 <body>
-    <aside class="exam-side-nav">
+    <aside class="exam-side-nav" aria-label="Exam portal navigation">
         <div class="brand">
-            <div class="brand-title">Exam Portal</div>
-            <div class="brand-sub">Academic Workspace</div>
+            <div class="brand-mark" aria-hidden="true">EP</div>
+            <div>
+                <div class="brand-title">Exam Portal</div>
+                <div class="brand-sub">Academic Workspace</div>
+            </div>
         </div>
 
-        <div class="nav-group">
-            <div class="nav-group-title">Reports</div>
-            <a href="/subjectwiseanalysis" class="active"><span class="nav-icon">📊</span><span>Subject Wise Analysis</span></a>
-            <a href="/subjectwisefail"><span class="nav-icon">📉</span><span>Subject Wise Fail Analysis</span></a>
-            <a href="/gradecounter"><span class="nav-icon">🏷️</span><span>Grade Count</span></a>
-            <a href="/subjectwisefail"><span class="nav-icon">🧾</span><span>Subject Wise Fail Name</span></a>
-            <a href="/schoolanalysis"><span class="nav-icon">🏫</span><span>Overall School Analysis</span></a>
-            <a href="/quantamanalysis"><span class="nav-icon">🧮</span><span>Quantum Analysis</span></a>
-            <a href="/analytics"><span class="nav-icon">📈</span><span>Generate Analytics</span></a>
-        </div>
+        <nav aria-label="Exam sections">
+            <div class="nav-group">
+                <div class="nav-group-title">Reports</div>
+                <a href="/subjectwiseanalysis" class="active" aria-current="page"><span class="nav-icon" aria-hidden="true">📊</span><span>Subject Wise Analysis</span></a>
+                <a href="/subjectwisefail"><span class="nav-icon" aria-hidden="true">📉</span><span>Subject Wise Fail Analysis</span></a>
+                <a href="/gradecounter"><span class="nav-icon" aria-hidden="true">🏷️</span><span>Grade Count</span></a>
+                <a href="/subjectwisefail"><span class="nav-icon" aria-hidden="true">🧾</span><span>Subject Wise Fail Name</span></a>
+                <a href="/schoolanalysis"><span class="nav-icon" aria-hidden="true">🏫</span><span>Overall School Analysis</span></a>
+                <a href="/quantamanalysis"><span class="nav-icon" aria-hidden="true">🧮</span><span>Quantum Analysis</span></a>
+                <a href="/analytics"><span class="nav-icon" aria-hidden="true">📈</span><span>Generate Analytics</span></a>
+            </div>
 
-        <div class="nav-group">
-            <div class="nav-group-title">Management</div>
-            <a href="/examform"><span class="nav-icon">📝</span><span>Edit Marks Entry</span></a>
-            <a href="/formatchoose"><span class="nav-icon">📄</span><span>Generate Marksheet</span></a>
-            <a href="/ledger"><span class="nav-icon">📚</span><span>Generate Ledger</span></a>
-            <a href="/entry-counter"><span class="nav-icon">🔢</span><span>Entry Counter</span></a>
-            <a href="/studentportfolio"><span class="nav-icon">👤</span><span>Student Portfolio</span></a>
-            <a href="/admitcard"><span class="nav-icon">🎫</span><span>Generate Admit Card</span></a>
-            <a href="/routineterminalchoose"><span class="nav-icon">🗓️</span><span>Create Exam Routine</span></a>
-            <a href="/marksheetsetup"><span class="nav-icon">⚙️</span><span>Marksheet Setup</span></a>
-        </div>
+            <div class="nav-group">
+                <div class="nav-group-title">Management</div>
+                <a href="/examform"><span class="nav-icon" aria-hidden="true">📝</span><span>Edit Marks Entry</span></a>
+                <a href="/formatchoose"><span class="nav-icon" aria-hidden="true">📄</span><span>Generate Marksheet</span></a>
+                <a href="/ledger"><span class="nav-icon" aria-hidden="true">📚</span><span>Generate Ledger</span></a>
+                <a href="/entry-counter"><span class="nav-icon" aria-hidden="true">🔢</span><span>Entry Counter</span></a>
+                <a href="/studentportfolio"><span class="nav-icon" aria-hidden="true">👤</span><span>Student Portfolio</span></a>
+                <a href="/admitcard"><span class="nav-icon" aria-hidden="true">🎫</span><span>Generate Admit Card</span></a>
+                <a href="/routineterminalchoose"><span class="nav-icon" aria-hidden="true">🗓️</span><span>Create Exam Routine</span></a>
+                <a href="/marksheetsetup"><span class="nav-icon" aria-hidden="true">⚙️</span><span>Marksheet Setup</span></a>
+            </div>
+        </nav>
     </aside>
 
     <div class="container" id="reportContent">

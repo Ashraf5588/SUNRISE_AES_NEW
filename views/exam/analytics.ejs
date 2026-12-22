@@ -36,104 +36,251 @@
 
     /* Dashboard Layout */
     .dashboard-container {
-      display: flex;
+      display: block;
       min-height: 100vh;
     }
 
-    .sidebar {
-      width: 300px;
-      background: var(--secondary);
-      color: white;
-      padding: 2rem;
-      flex-shrink: 0;
+    .top-toolbar {
       position: sticky;
       top: 0;
-      height: 100vh;
-      overflow-y: auto;
+      z-index: 1000;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    .top-toolbar-inner {
       display: flex;
       flex-direction: column;
-      gap: 2rem;
+      gap: 14px;
+      max-width: 1800px;
+      margin: 0 auto;
     }
 
-    .main-content {
-      flex-grow: 1;
-      padding: 2rem;
-      overflow-y: auto;
-      height: 100vh;
-    }
-
-    /* Profile Section */
-    .profile-section {
-      text-align: center;
-      padding-bottom: 2rem;
-      border-bottom: 1px solid rgba(235, 81, 81, 0.1);
-    }
-
-    .profile-img {
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      background: #cbd5e1;
-      margin: 0 auto 1rem;
-      border: 4px solid rgba(255,255,255,0.2);
+    .toolbar-brand {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-size: 3rem;
-      overflow: hidden;
-    }
-    
-    .profile-img img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
+      justify-content: space-between;
+      gap: 16px;
     }
 
-    .profile-name {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin-bottom: 0.5rem;
-      color: white;
+    .toolbar-brand h1 {
+      color: #0f172a;
+      font-size: 1.3rem;
+      font-weight: 800;
     }
 
-    .profile-detail {
+    .toolbar-brand p {
+      margin: 2px 0 0;
+      color: #64748b;
       font-size: 0.9rem;
-      color: #94a3b8;
-      margin-bottom: 0.25rem;
     }
 
-    /* Navigation/Filters in Sidebar */
     .sidebar-filters {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 8px;
+      width: max-content;
+      min-width: 100%;
+      align-items: end;
     }
-    
+
+    .sidebar-filters > .form-group {
+      flex: 0 0 auto;
+      margin: 0;
+    }
+
+    .subject-filter { width: 118px; }
+    .class-filter { width: 135px; }
+    .section-filter { width: 112px; }
+    .year-filter { width: 120px; }
+    .section-mode-filter { width: 170px; }
+    .terminal-filter { width: 170px; }
+    .column-filter { width: 160px; }
+
+    .sidebar-filters .selector-title {
+      display: none;
+    }
+
     .sidebar-filters label {
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #cbd5e1;
-        margin-bottom: 0.25rem;
-        display: block;
+      display: block;
+      margin-bottom: 5px;
+      color: #334155;
+      font-size: 0.82rem;
+      font-weight: 700;
     }
 
     .sidebar-filters select {
-        background: rgba(255,255,255,0.1);
-        border: 1px solid rgba(255,255,255,0.2);
-        color: white;
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+      color: #1e293b;
+      font-size: 0.9rem;
     }
-    
-    .sidebar-filters select option {
-        background: var(--secondary);
-        color: white;
+
+    .class-picker {
+      position: relative;
+    }
+
+    .class-picker-summary {
+      display: flex !important;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 40px;
+      margin: 0 !important;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+      color: #1e293b !important;
+      cursor: pointer;
+      font-size: 0.9rem !important;
+      font-weight: 500 !important;
+      list-style: none;
+    }
+
+    .class-picker-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .class-picker-options {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 1100;
+      width: max(100%, 220px);
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.16);
+    }
+
+    .class-picker-option {
+      display: flex !important;
+      align-items: center;
+      gap: 8px;
+      margin: 0 !important;
+      padding: 8px;
+      border-radius: 5px;
+      color: #1e293b !important;
+      cursor: pointer;
+      font-size: 0.88rem !important;
+      font-weight: 500 !important;
+    }
+
+    .class-picker-option:hover {
+      background: #f1f5f9;
+    }
+
+    .class-picker-option input {
+      accent-color: var(--primary);
+    }
+
+    .terminal-picker {
+      position: relative;
+    }
+
+    .terminal-picker-options {
+      width: max(100%, 240px);
+    }
+
+    .column-picker-options {
+      width: max(100%, 210px);
+    }
+
+    .section-mode-options {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #f8fafc;
+    }
+
+    .section-mode-option {
+      display: inline-flex !important;
+      min-height: 32px;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      margin: 0 !important;
+      padding: 6px 8px;
+      border-radius: 5px;
+      color: #334155 !important;
+      cursor: pointer;
+      font-size: 0.82rem !important;
+      font-weight: 700 !important;
+      white-space: nowrap;
+    }
+
+    .section-mode-option:has(input:checked) {
+      background: #dbeafe;
+      color: #1d4ed8 !important;
+    }
+
+    .section-mode-option input {
+      accent-color: var(--primary);
+      margin: 0;
+    }
+
+    .terminal-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .terminal-option {
+      display: inline-flex !important;
+      width: 100%;
+      align-items: center;
+      gap: 6px;
+      margin: 0 !important;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #f8fafc;
+      color: #1e293b !important;
+      cursor: pointer;
+      font-size: 0.85rem !important;
+      font-weight: 600 !important;
+      white-space: nowrap;
+    }
+
+    .terminal-option:has(input:checked) {
+      border-color: #93c5fd;
+      background: #eff6ff;
+    }
+
+    .terminal-option input {
+      accent-color: var(--primary);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex: 0 0 auto;
+      gap: 8px;
     }
 
     .sidebar-btn {
-        background: var(--primary);
-        color: white;
-        width: 100%;
-        padding: 12px;
-        margin-top: 1rem;
+      min-height: 40px;
+      padding: 9px 13px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 700;
+      white-space: nowrap;
     }
 
     .sidebar-btn--excel {
@@ -144,10 +291,14 @@
       background: #047857;
     }
 
-    /* Action Buttons & Form */
-    .action-buttons {
-      /* Hidden in main view, moved to sidebar */
-      display: none; 
+    .sidebar-btn--print {
+      background: #475569;
+    }
+
+    .main-content {
+      width: 100%;
+      padding: 2rem;
+      overflow: visible;
     }
     
     /* Report Page - Adjusted for Dashboard */
@@ -236,6 +387,64 @@
       -webkit-overflow-scrolling: touch;
     }
 
+    .combination-table {
+      min-width: 760px;
+      font-size: 12px;
+    }
+
+    .combination-table th,
+    .combination-table td {
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .combination-table th {
+      background: #e2e8f0;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+
+    .combination-table .combination-students {
+      min-width: 400px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .combination-student-table {
+      width: 100%;
+      min-width: 0;
+      table-layout: fixed;
+      font-size: 11px;
+      border: 0;
+    }
+
+    .combination-table .combination-student-table th,
+    .combination-table .combination-student-table td {
+      padding: 4px 6px;
+    }
+
+    .combination-table .combination-student-table th:first-child,
+    .combination-table .combination-student-table td:first-child {
+      width: 145px;
+    }
+
+    .combination-table .combination-student-table td:first-child {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .combination-table .combination-student-table .student-name-list {
+      font-weight: 400;
+      white-space: normal;
+    }
+
+    .combination-table .combination-total {
+      text-align: center;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -306,7 +515,7 @@
       padding: 8px;
       border: 1px solid var(--border);
       text-align: center;
-      color: var(--text);
+      color: black;
       vertical-align: middle;
     }
     
@@ -361,47 +570,6 @@
         border: 1px solid #fee2e2;
     }
 
-    .comparison-toolbar {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(150px, 1fr)) auto;
-      gap: 10px;
-      align-items: end;
-      margin-bottom: 1.25rem;
-      padding: 14px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fff;
-    }
-
-    .comparison-toolbar label {
-      display: block;
-      margin-bottom: 4px;
-      color: #475569;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
-
-    .comparison-toolbar select,
-    .comparison-toolbar button {
-      width: 100%;
-      min-height: 36px;
-      padding: 7px 9px;
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      background: #fff;
-      color: var(--text);
-      font-size: 12px;
-    }
-
-    .comparison-toolbar button {
-      border-color: var(--primary);
-      background: var(--primary);
-      color: #fff;
-      cursor: pointer;
-      font-weight: 700;
-    }
-
     .comparison-table {
       min-width: 760px;
       font-size: 10px;
@@ -426,14 +594,80 @@
 
     .legacy-comparison { display: none; }
 
+    .analytics-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(3px);
+    }
+
+    .analytics-loader[hidden] { display: none; }
+
+    .analytics-loader-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      max-width: 430px;
+      padding: 24px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+    }
+
+    .analytics-loader-spinner {
+      flex: 0 0 40px;
+      width: 40px;
+      height: 40px;
+      border: 4px solid #dbeafe;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: analytics-spin 0.8s linear infinite;
+    }
+
+    .analytics-loader-title {
+      margin: 0 0 4px;
+      color: #0f172a;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .analytics-loader-message {
+      margin: 0;
+      color: #475569;
+      font-size: 0.9rem;
+    }
+
+    @keyframes analytics-spin {
+      to { transform: rotate(360deg); }
+    }
+
     @media (max-width: 800px) {
-      .comparison-toolbar { grid-template-columns: 1fr 1fr; }
+      .top-toolbar {
+        padding: 14px 16px;
+      }
+
+    }
+
+    @media (max-width: 520px) {
+      .toolbar-brand {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .main-content {
+        padding: 14px;
+      }
     }
 
     @media print {
       body { background: none; padding: 0; display: block; }
       .dashboard-container { display: block; }
-      .sidebar { display: none; }
+      .top-toolbar { display: none; }
       .main-content { padding: 0; height: auto; overflow: visible; }
       .action-buttons, .no-print { display: none !important; }
       .page { 
@@ -457,75 +691,134 @@
 </head>
 <body>
 
-<div class="dashboard-container">
-  <!-- Sidebar with Profile and Filters -->
-  <div class="sidebar no-print">
-      <div class="profile-section">
-          <div class="profile-img">
-             <!-- Placeholder for user image or initial -->
-             <span>🎓</span>
-          </div>
-          <div class="profile-name">School Admin</div>
-          <div class="profile-detail">UEBS AES System</div>
-          <div class="profile-detail">Academic Year: <%= academicYear %></div>
-      </div>
-
-      <div class="sidebar-filters">
-          <div class="selector-title">Report Configuration</div>
-           <div class="form-group">
-              <label>Subject</label>
-              <select name="subject" id="subject">
-                <option value="">Choose subject</option>
-                <% uniqueSubjects = new Set(subjects.map((subject)=>subject.newsubject)) %>
-                <%uniqueSubjects.forEach((subject)=>{%>
-                  <option value="<%=subject%>"><%=subject%></option>
-                <%})%>
-              </select>
-            </div>
-          <div class="form-group">
-            <label>Class</label>
-            <select name="classSection" id="classSection">
-                <% uniqueClasses = [...new Set(studentClassdata.map((data)=>(data.studentClass)))] %>
-                <option value="" selected disabled>Choose Class</option>
-                <% uniqueClasses.forEach((data)=>{%>
-                <option value="<%=data%>"><%=data%></option>
-                <%})%>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Section</label>
-            <select name="section" id="section">
-                <option value="" selected disabled>Choose Section</option>
-                <% studentClassdata.forEach((data)=>{ %>
-                    <option value="<%=data.section%>"><%=data.section%></option>
-                <% }) %>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Terminal</label>
-            <select name="terminals" id="terminal">
-                <option value="" selected disabled>Choose Terminal</option>
-                <%marksheetSetups[0].terminals.forEach((terminal)=>{%>
-                <option value="<%=terminal.name%>"><%=terminal.name%></option>
-                <% }) %>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Academic Year</label>
-            <select name="academicYear" id="academicYear">
-                    <option value="" selected disabled>Choose Academic Year</option>
-                    <% currentYear = Number(marksheetSetups[0].academicYear) %>;
-                    <% for (let i = 0; i < 5; i++) { %>
-                        <option value="<%= currentYear - i %>"><%= currentYear - i %></option>
-                    <% } %>
-            </select>
-          </div>
-          
-          <button class="sidebar-btn" onclick="loadform()">Generate Report</button>
-          <button type="button" class="sidebar-btn sidebar-btn--excel no-print" onclick="exportAnalyticsToExcel()">Export to Excel</button>
-          <button class="sidebar-btn" style="background: #ff9a60;" onclick="window.print()">Print Report</button>
-      </div>
+<div class="analytics-loader" id="analyticsLoader" role="status" aria-live="assertive" aria-atomic="true" hidden>
+  <div class="analytics-loader-card">
+    <div class="analytics-loader-spinner" aria-hidden="true"></div>
+    <div>
+      <h2 class="analytics-loader-title">Generating analytics</h2>
+      <p class="analytics-loader-message">Filtering records and preparing report tables. Please wait.</p>
+    </div>
   </div>
+</div>
+
+<div class="dashboard-container">
+  <header class="top-toolbar no-print">
+    <div class="top-toolbar-inner">
+      <div class="sidebar-filters">
+        <div class="form-group subject-filter">
+          <label for="subject">Subject</label>
+          <select name="subject" id="subject">
+            <option value="">All Subjects</option>
+            <% const uniqueSubjects = new Set(subjects.map(item => item.newsubject)) %>
+            <% uniqueSubjects.forEach(subjectOption => { %>
+              <option value="<%= subjectOption %>" <%= selectedSubject === subjectOption ? 'selected' : '' %>><%= subjectOption %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="form-group class-filter">
+          <label id="classPickerLabel">Classes</label>
+          <details class="class-picker">
+            <summary class="class-picker-summary" aria-labelledby="classPickerLabel">
+              <span id="classSelectionSummary">Choose classes</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div class="class-picker-options">
+              <% const uniqueClasses = [...new Set(studentClassdata.map(item => String(item.studentClass || '').trim()).filter(Boolean))] %>
+              <% uniqueClasses.forEach(classOption => { %>
+                <label class="class-picker-option">
+                  <input type="checkbox" name="studentClasses" value="<%= classOption %>" <%= selectedClasses.includes(classOption) ? 'checked' : '' %>>
+                  <span><%= classOption %></span>
+                </label>
+              <% }) %>
+            </div>
+          </details>
+        </div>
+        <div class="form-group section-filter">
+          <label for="section">Section</label>
+          <select name="section" id="section">
+            <option value="">All Sections</option>
+            <% [...new Set(studentClassdata.map(item => item.section).filter(Boolean))].forEach(sectionOption => { %>
+              <option value="<%= sectionOption %>" <%= selectedSection === sectionOption ? 'selected' : '' %>><%= sectionOption %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="form-group year-filter">
+          <label for="academicYear">Academic Year</label>
+          <select name="academicYear" id="academicYear" required>
+            <option value="">Choose Year</option>
+            <% const currentYear = Number(marksheetSetups[0].academicYear) %>
+            <% for (let i = 0; i < 5; i++) { %>
+              <option value="<%= currentYear - i %>" <%= selectedAcademicYear === String(currentYear - i) ? 'selected' : '' %>><%= currentYear - i %></option>
+            <% } %>
+          </select>
+        </div>
+        <div class="form-group section-mode-filter">
+          <label>Section Display</label>
+          <div class="section-mode-options" role="radiogroup" aria-label="Section display">
+            <label class="section-mode-option">
+              <input type="radio" name="sectionMode" value="all" <%= sectionMode !== 'with-section' ? 'checked' : '' %>>
+              <span>Without sections</span>
+            </label>
+            <label class="section-mode-option">
+              <input type="radio" name="sectionMode" value="with-section" <%= sectionMode === 'with-section' ? 'checked' : '' %>>
+              <span>With sections</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group terminal-filter">
+          <label id="terminalPickerLabel">Compare Terminals</label>
+          <details class="terminal-picker">
+            <summary class="class-picker-summary" aria-labelledby="terminalPickerLabel">
+              <span id="terminalSelectionSummary">Select terminals</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div class="class-picker-options terminal-picker-options">
+              <div class="terminal-options">
+                <% marksheetSetups[0].terminals.forEach(terminalOption => { %>
+                  <label class="terminal-option">
+                    <input type="checkbox" name="comparisonTerminals" value="<%= terminalOption.name %>"
+                      <%= selectedComparisonTerminals.includes(terminalOption.name) ? 'checked' : '' %>>
+                    <span><%= terminalOption.name %></span>
+                  </label>
+                <% }) %>
+              </div>
+            </div>
+          </details>
+        </div>
+        <div class="form-group column-filter">
+          <label id="columnPickerLabel">Visible Columns</label>
+          <details class="column-picker">
+            <summary class="class-picker-summary" aria-labelledby="columnPickerLabel">
+              <span id="columnSelectionSummary">All columns visible</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div class="class-picker-options column-picker-options">
+              <% const analyticsColumnOptions = [
+                ['subject', 'Subject'],
+                ['total', 'Total'],
+                ['pass', 'Pass'],
+                ['passPercent', 'Pass %'],
+                ['fail', 'Fail'],
+                ['failPercent', 'Fail %'],
+                ['average', 'Average']
+              ]; %>
+              <% analyticsColumnOptions.forEach(([columnValue, columnLabel]) => { %>
+                <label class="class-picker-option">
+                  <input type="checkbox" name="visibleColumns" value="<%= columnValue %>" <%= selectedColumns.includes(columnValue) ? 'checked' : '' %>>
+                  <span><%= columnLabel %></span>
+                </label>
+              <% }) %>
+            </div>
+          </details>
+        </div>
+        <div class="toolbar-actions">
+          <button class="sidebar-btn" type="button" onclick="loadform()">Generate</button>
+          <button type="button" class="sidebar-btn sidebar-btn--excel" onclick="exportAnalyticsToExcel()">Export</button>
+          <button type="button" class="sidebar-btn sidebar-btn--print" onclick="window.print()">Print</button>
+        </div>
+      </div>
+    </div>
+  </header>
 
   <!-- Main Content Area -->
   <div class="main-content">
@@ -580,7 +873,7 @@
         html += '<table>';
         Array.from(table.rows).forEach((row) => {
           html += '<tr>';
-          Array.from(row.cells).forEach((cell) => {
+          Array.from(row.cells).filter(cell => cell.style.display !== 'none').forEach((cell) => {
             const tag = cell.tagName.toLowerCase() === 'th' ? 'th' : 'td';
             const colspan = cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '';
             const rowspan = cell.rowSpan > 1 ? ` rowspan="${cell.rowSpan}"` : '';
@@ -603,101 +896,118 @@
     function loadform()
     {
         const selectedSubject = document.getElementById('subject').value;
-        const classSection = document.getElementById('classSection').value
-        const studentClass = document.getElementById('classSection').value;
+        const selectedClasses = Array.from(document.querySelectorAll('input[name="studentClasses"]:checked'))
+          .map(input => input.value);
         const section = document.getElementById('section').value;
+          const sectionMode = document.querySelector('input[name="sectionMode"]:checked').value;
         const academicYear = document.getElementById('academicYear').value;
-        const terminal = document.getElementById('terminal').value
+        const selectedTerminals = Array.from(document.querySelectorAll('input[name="comparisonTerminals"]:checked'))
+          .map(input => input.value);
+        const selectedColumns = Array.from(document.querySelectorAll('input[name="visibleColumns"]:checked'))
+          .map(input => input.value);
 
-        window.location.href=(`/analytics?studentClass=${studentClass}&section=${section}&subject=${selectedSubject}&terminal=${terminal}&academicYear=${academicYear}`)
-      
+        if (!academicYear) {
+          window.alert('Please select an academic year.');
+          return;
+        }
+        if (!selectedTerminals.length) {
+          window.alert('Please select at least one terminal to compare.');
+          return;
+        }
+
+        const params = new URLSearchParams({ academicYear });
+        selectedTerminals.forEach(terminalName => params.append('comparisonTerminals', terminalName));
+        params.set('columnSelectionApplied', '1');
+        selectedColumns.forEach(columnName => params.append('visibleColumns', columnName));
+        params.set('classSelectionApplied', '1');
+        selectedClasses.forEach(className => params.append('studentClasses', className));
+        if (section) params.set('section', section);
+        params.set('sectionMode', sectionMode);
+        if (selectedSubject) params.set('subject', selectedSubject);
+
+        document.getElementById('analyticsLoader').hidden = false;
+        window.location.href = `/analytics?${params.toString()}`;
     }
 
-    function applyComparisonFilters() {
-      const params = new URLSearchParams(window.location.search);
-      const classValue = document.getElementById('comparisonClass').value;
-      const sectionModeValue = document.getElementById('comparisonSectionMode').value;
-      const sectionValue = document.getElementById('comparisonSection').value;
-      const subjectValue = document.getElementById('comparisonSubject').value;
+    function updateClassSelectionSummary() {
+      const classCheckboxes = Array.from(document.querySelectorAll('input[name="studentClasses"]'));
+      const selectedCount = classCheckboxes.filter(input => input.checked).length;
+      const summary = document.getElementById('classSelectionSummary');
+      if (!summary) return;
+      summary.textContent = selectedCount === classCheckboxes.length
+        ? `All classes (${selectedCount})`
+        : `${selectedCount} of ${classCheckboxes.length} classes selected`;
+    }
 
-      if (classValue) params.set('studentClass', classValue); else params.delete('studentClass');
-      if (sectionModeValue === 'with-section') {
-        params.set('sectionMode', 'with-section');
-        if (sectionValue) params.set('section', sectionValue); else params.delete('section');
-      } else {
-        params.set('sectionMode', 'all');
-        params.delete('section');
+    document.querySelectorAll('input[name="studentClasses"]').forEach(input => {
+      input.addEventListener('change', updateClassSelectionSummary);
+    });
+    updateClassSelectionSummary();
+
+    function updateTerminalSelectionSummary() {
+      const selectedNames = Array.from(document.querySelectorAll('input[name="comparisonTerminals"]:checked'))
+        .map(input => input.value);
+      const summary = document.getElementById('terminalSelectionSummary');
+      if (!summary) return;
+      summary.textContent = selectedNames.length === 0
+        ? 'Select terminals'
+        : selectedNames.length === 1
+          ? `${selectedNames[0]} selected`
+          : `${selectedNames.length} terminals selected`;
+    }
+
+    document.querySelectorAll('input[name="comparisonTerminals"]').forEach(input => {
+      input.addEventListener('change', updateTerminalSelectionSummary);
+    });
+    updateTerminalSelectionSummary();
+
+    function updateVisibleComparisonColumns() {
+      const selectedColumns = new Set(Array.from(document.querySelectorAll('input[name="visibleColumns"]:checked'))
+        .map(input => input.value));
+      const summary = document.getElementById('columnSelectionSummary');
+      const allColumnOptions = document.querySelectorAll('input[name="visibleColumns"]');
+      if (summary) {
+        summary.textContent = selectedColumns.size === allColumnOptions.length
+          ? 'All columns visible'
+          : selectedColumns.size === 0
+            ? 'No columns visible'
+            : `${selectedColumns.size} columns visible`;
       }
-      if (subjectValue) params.set('subject', subjectValue); else params.delete('subject');
-      window.location.href = window.location.pathname + '?' + params.toString();
+
+      document.querySelectorAll('.comparison-table [data-column-key]').forEach(cell => {
+        cell.style.display = selectedColumns.has(cell.dataset.columnKey) ? '' : 'none';
+      });
+
+      const visibleMetricCount = ['total', 'pass', 'passPercent', 'fail', 'failPercent', 'average']
+        .filter(columnName => selectedColumns.has(columnName)).length;
+      document.querySelectorAll('.comparison-table .terminal-heading').forEach(header => {
+        header.colSpan = Math.max(visibleMetricCount, 1);
+        header.style.display = visibleMetricCount ? '' : 'none';
+      });
     }
+
+    document.querySelectorAll('input[name="visibleColumns"]').forEach(input => {
+      input.addEventListener('change', updateVisibleComparisonColumns);
+    });
+    document.addEventListener('DOMContentLoaded', updateVisibleComparisonColumns);
+
   </script>
 
   <%
-    const toNum = (value, fallback = 0) => {
-      const numeric = Number(value);
-      return Number.isFinite(numeric) ? numeric : fallback;
-    };
-
     const fixed2 = (value, fallback = '-') => {
       const numeric = Number(value);
       return Number.isFinite(numeric) ? numeric.toFixed(2) : fallback;
     };
-
-    const pct = (numerator, denominator) => {
-      const den = toNum(denominator, 0);
-      if (!den) return '0.00';
-      const result = (toNum(numerator, 0) / den) * 100;
-      return fixed2(result, '0.00');
-    };
-
-    const groupBy = (items, getKey) => items.reduce((acc, item) => {
-      const key = getKey(item);
-      if (!acc[key]) acc[key] = [];
-      acc[key].push(item);
-      return acc;
-    }, {});
   %>
 
-  <div class="comparison-toolbar no-print">
-    <div>
-      <label for="comparisonClass">Class</label>
-      <select id="comparisonClass">
-        <option value="">All Classes</option>
-        <% [...new Map((comparisonData || []).map(item => [item.classKey, item.className])).entries()].forEach(([classKey, className]) => { %>
-          <option value="<%= classKey %>" <%= String(selectedClass || 'all').toLowerCase() === String(classKey).toLowerCase() ? 'selected' : '' %>><%= className %></option>
-        <% }) %>
-      </select>
+  <% if (!hasAnalyticsFilters) { %>
+  <div class="page">
+    <div class="no-data">
+      <h1 class="report-title">Choose report filters</h1>
+      <p>Select one or more terminals and an academic year, then choose Generate Report to load analytics.</p>
     </div>
-    <div>
-      <label for="comparisonSectionMode">Sections</label>
-      <select id="comparisonSectionMode">
-        <option value="all" <%= sectionMode === 'all' ? 'selected' : '' %>>Without Section (Combined)</option>
-        <option value="with-section" <%= sectionMode === 'with-section' ? 'selected' : '' %>>With Sections</option>
-      </select>
-    </div>
-    <div>
-      <label for="comparisonSection">Section</label>
-      <select id="comparisonSection">
-        <option value="">All Sections</option>
-        <% (comparisonSections || []).forEach(sectionName => { %>
-          <option value="<%= sectionName %>" <%= sectionMode === 'with-section' && selectedSection === sectionName ? 'selected' : '' %>><%= sectionName %></option>
-        <% }) %>
-      </select>
-    </div>
-    <div>
-      <label for="comparisonSubject">Subject</label>
-      <select id="comparisonSubject">
-        <option value="">All Subjects</option>
-        <% [...new Set((comparisonData || []).flatMap(item => item.subjects || []))].sort().forEach(subjectName => { %>
-          <option value="<%= subjectName %>" <%= selectedSubject === subjectName ? 'selected' : '' %>><%= subjectName %></option>
-        <% }) %>
-      </select>
-    </div>
-    <button type="button" onclick="applyComparisonFilters()">Generate</button>
-    <button type="button" style="background-color: #259374;color: white;" class="sidebar-btn sidebar-btn--excel no-print" onclick="exportAnalyticsToExcel()">Export to Excel</button>
   </div>
-
+  <% } else { %>
   <div class="page">
     <div class="report-header">
       <div>
@@ -711,20 +1021,40 @@
         <table class="comparison-table">
           <thead>
             <tr>
-              <th rowspan="2">Subject</th>
+              <th rowspan="2" data-column-key="subject">Subject</th>
               <% comparisonTerminals.forEach(terminalName => { %><th class="terminal-heading" colspan="6"><%= terminalName %></th><% }) %>
             </tr>
             <tr>
-              <% comparisonTerminals.forEach(() => { %><th>Total</th><th>Pass</th><th>Pass%</th><th>Fail</th><th>Fail%</th><th>Avg</th><% }) %>
+              <% comparisonTerminals.forEach(() => { %>
+                <th data-column-key="total">Total</th>
+                <th data-column-key="pass">Pass</th>
+                <th data-column-key="passPercent">Pass%</th>
+                <th data-column-key="fail">Fail</th>
+                <th data-column-key="failPercent">Fail%</th>
+                <th data-column-key="average">Avg</th>
+              <% }) %>
             </tr>
           </thead>
           <tbody>
             <% group.subjects.filter(subjectName => !selectedSubject || selectedSubject === 'all' || selectedSubject === subjectName).forEach(subjectName => { %>
               <tr>
-                <td class="subject-cell"><%= subjectName %></td>
+                <td class="subject-cell" data-column-key="subject"><%= subjectName %></td>
                 <% comparisonTerminals.forEach(terminalName => { const row = group.terminals[terminalName]?.[subjectName]; %>
-                  <% if (row) { %><td><%= row.totalStudents %></td><td><%= row.pass %></td><td><%= fixed2(row.passPercent) %>%</td><td><%= row.fail %></td><td><%= fixed2(row.failPercent) %>%</td><td><%= fixed2(row.avg) %></td>
-                  <% } else { %><td colspan="6">-</td><% } %>
+                  <% if (row) { %>
+                    <td data-column-key="total"><%= row.totalStudents %></td>
+                    <td data-column-key="pass"><%= row.pass %></td>
+                    <td data-column-key="passPercent"><%= fixed2(row.passPercent) %>%</td>
+                    <td data-column-key="fail"><%= row.fail %></td>
+                    <td data-column-key="failPercent"><%= fixed2(row.failPercent) %>%</td>
+                    <td data-column-key="average"><%= fixed2(row.avg) %></td>
+                  <% } else { %>
+                    <td data-column-key="total">-</td>
+                    <td data-column-key="pass">-</td>
+                    <td data-column-key="passPercent">-</td>
+                    <td data-column-key="fail">-</td>
+                    <td data-column-key="failPercent">-</td>
+                    <td data-column-key="average">-</td>
+                  <% } %>
                 <% }) %>
               </tr>
             <% }) %>
@@ -734,6 +1064,8 @@
     <% }) %>
   </div>
 
+  <% // The current comparison report above replaces these legacy, hidden report pages. %>
+  <% if (false) { %>
   <div class="page legacy-comparison">
     <div class="report-header">
       <div>
@@ -934,43 +1266,9 @@
 
 
   </div>
+  <% } %>
   
   <br>
-
-<div class="page">
- <h1><Center>Student Wise Comparision Report</Center></h1><hr>
-</div>
-<div class="page">
-  <center><h1>Subject Wise Fail Student Name</h1> <br>
-  <h4><i> This report is useful for HOD and Subject Teacher</h4></i></center> <br>
-
-  
-  <% Object.entries(persubjectFailStudentNameStructure).forEach(([academicYear, terminalData]) => { %>
-      <% Object.entries(terminalData).forEach(([terminal, subjectData]) => { %>
-          <% Object.entries(subjectData).forEach(([subject, students]) => { %>
-                  <center><%= subject %></center>
-                  <table cellspacing="0" border="1" style="width:100%; margin-bottom:20px;">
-                    <tr>
-                      <th>Student Name</th>
-                      <th>Class-Section</th>
-                      <th>Marks Obtained</th>
-                      <th>Terminal</th>
-                    </tr>
-                    <% students.forEach((student) => { %>
-                      <tr>
-                        <td><%= student.name %></td>
-                        <td><%= student.studentClass %>-<%= student.section %></td>
-                        <td><%= student.theorymarks %></td>
-                        <td><%= terminal %></td>
-                      </tr>
-                    <% }) %>
-                  </table>
-              <% }) %>
-          <% }) %>
-      <% }) %>
-
-
-</div> <br>
 <div class="page">
   <center><h1>Class-Section Wise Fail Student Name per Fail Count</h1> <br>
   <h4><i> This report is useful Class teacher to identify slow learner Student with number of subject fails </h4></i></center> <br>
@@ -1013,12 +1311,31 @@
 
 </div><br>
 <div class="page">
-  <center><h1>Subject Wise Terminal Failure Combinations</h1></center>
-  <br>
+  <div class="report-header">
+    <div>
+      <h1 class="report-title">Subject Wise Terminal Failure Combinations</h1>
+      <p class="report-subtitle">Students grouped by subject and failed terminal combination</p>
+    </div>
+  </div>
 
   <% 
     const groupedBySubject = {};
     const termOrder = { 'FIRST': 1, 'SECOND': 2, 'THIRD': 3, 'FINAL': 4 };
+    const classOrderAliases = { '1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', '10': 'ten' };
+    const normalizeClassOrderKey = value => {
+      const key = String(value || '').trim().toLowerCase();
+      return classOrderAliases[key] || key;
+    };
+    const classOrderByName = new Map();
+    studentClassdata.forEach(classRow => {
+      const classKey = normalizeClassOrderKey(classRow.studentClass);
+      const rawClassOrder = classRow.classorder;
+      const classOrder = rawClassOrder === null || rawClassOrder === undefined || rawClassOrder === '' ? NaN : Number(rawClassOrder);
+      if (classKey && Number.isFinite(classOrder) && (!classOrderByName.has(classKey) || classOrder < classOrderByName.get(classKey))) {
+        classOrderByName.set(classKey, classOrder);
+      }
+    });
+    const getClassOrder = className => classOrderByName.get(normalizeClassOrderKey(className)) ?? Number.MAX_SAFE_INTEGER;
     
     if (typeof combinationsofFailStudentAccrossTerminals !== 'undefined' && combinationsofFailStudentAccrossTerminals) {
       combinationsofFailStudentAccrossTerminals.forEach(item => {
@@ -1030,8 +1347,6 @@
 
           const combinationKey = terminals.join(' & ');
           const count = terminals.length;
-          const name = item._id.name;
-
           if (!groupedBySubject[subject]) {
               groupedBySubject[subject] = {};
           }
@@ -1041,40 +1356,71 @@
           if (!groupedBySubject[subject][count][combinationKey]) {
               groupedBySubject[subject][count][combinationKey] = [];
           }
-          groupedBySubject[subject][count][combinationKey].push(name);
+          groupedBySubject[subject][count][combinationKey].push({
+            name: item._id.name,
+            studentClass: item._id.studentClass,
+            section: item._id.section
+          });
       });
     }
   %>
 
-  <% Object.keys(groupedBySubject).sort().forEach(subject => { %>
-    <div class="subject-block" style="margin-bottom: 3rem; page-break-inside: avoid;">
-      <h2 style="text-align: center; background: #e2e8f0; padding: 0.5rem; margin-bottom: 1rem; border-radius: 4px;"><%= subject %></h2>
-      
-      <% [1, 2, 3, 4].forEach(count => { %>
-        <% if (groupedBySubject[subject][count]) { %>
-          <div class="combination-row" style="display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-bottom: 1rem;">
-            <% Object.entries(groupedBySubject[subject][count]).forEach(([combo, names]) => { %>
-              <div class="combination-card" style="border: 1px solid #ccc; padding: 1rem; min-width: 250px; flex: 1; background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                <h3 style="font-size: 1rem; border-bottom: 2px solid #2563eb; padding-bottom: 0.5rem; margin-bottom: 0.5rem; text-align: center; color: #1e293b;">
-                  <%= combo %>
-                </h3>
-                <ul style="list-style-type: none; padding: 0; margin: 0;">
-                  <% names.sort().forEach(name => { %>
-                    <li style="padding: 0.25rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; text-align: center;"><%= name %></li>
-                  <% }) %>
-                </ul>
-                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #64748b; text-align: center; font-weight: bold;">
-                  Total: <%= names.length %>
-                </div>
-              </div>
+  <% if (Object.keys(groupedBySubject).length) { %>
+    <div class="table-container table-container--wide">
+      <table class="combination-table">
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th>Failed Terminals</th>
+            <th>Terminal Count</th>
+            <th>Students</th>
+            <th>Total Students</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% Object.keys(groupedBySubject).sort((a, b) => a.localeCompare(b)).forEach(subject => { %>
+            <% Object.keys(groupedBySubject[subject]).map(Number).sort((a, b) => a - b).forEach(count => { %>
+              <% Object.entries(groupedBySubject[subject][count] || {}).sort(([a], [b]) => a.localeCompare(b)).forEach(([combo, names]) => { %>
+                <tr>
+                  <td><%= subject %></td>
+                  <td><%= combo %></td>
+                  <td><%= count %></td>
+                  <td class="combination-students">
+                    <% const studentsByClassSection = new Map(); %>
+                    <% names.forEach(student => { %>
+                      <% const className = String(student.studentClass || 'Unknown').trim(); %>
+                      <% const sectionName = String(student.section || 'Unassigned').trim(); %>
+                      <% const classSectionKey = JSON.stringify([className, sectionName]); %>
+                      <% if (!studentsByClassSection.has(classSectionKey)) studentsByClassSection.set(classSectionKey, { className, sectionName, names: [] }); %>
+                      <% studentsByClassSection.get(classSectionKey).names.push(student.name); %>
+                    <% }) %>
+                    <% const sortedClassSections = [...studentsByClassSection.values()].sort((a, b) => getClassOrder(a.className) - getClassOrder(b.className) || a.className.localeCompare(b.className, undefined, { numeric: true, sensitivity: 'base' }) || a.sectionName.localeCompare(b.sectionName, undefined, { numeric: true, sensitivity: 'base' })); %>
+                    <table class="combination-student-table">
+                      <thead><tr><th>Class (Section)</th><th>Names</th></tr></thead>
+                      <tbody>
+                        <% sortedClassSections.forEach(classSection => { %>
+                          <tr>
+                            <td><%= classSection.className %> (<%= classSection.sectionName %>)</td>
+                            <td class="student-name-list"><%= [...classSection.names].sort((a, b) => a.localeCompare(b)).join(', ') %></td>
+                          </tr>
+                        <% }) %>
+                      </tbody>
+                    </table>
+                  </td>
+                  <td class="combination-total"><%= names.length %></td>
+                </tr>
+              <% }) %>
             <% }) %>
-          </div>
-        <% } %>
-      <% }) %>
+          <% }) %>
+        </tbody>
+      </table>
     </div>
-  <% }) %>
+  <% } else { %>
+    <p class="no-data">No terminal failure combinations found.</p>
+  <% } %>
 
  </div>
+  <% } %>
  </div> <!-- End Main Content -->
 </div> <!-- End Dashboard Container -->
 </body>
