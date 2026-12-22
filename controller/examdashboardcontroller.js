@@ -8,6 +8,7 @@ const mongoose = require("mongoose");
 const bodyParser = require("body-parser");
 const { rootDir } = require("../utils/path");
 const { getOptionalSubjectRoster } = require("../utils/optionalSubjectAnalytics");
+const { hasPassedComparisonTheory, resolveComparisonPassMarks } = require("../utils/examComparisonAnalytics");
 const { studentSchema } = require("../model/schema");
 const { studentrecordschema } = require("../model/adminschema");
 const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema");
@@ -1022,6 +1023,12 @@ exports.analytics = async (req, res, next) => {
       four: ['Four', 'four', '4'], five: ['Five', 'five', '5'], six: ['Six', 'six', '6'],
       seven: ['Seven', 'seven', '7'], eight: ['Eight', 'eight', '8'], nine: ['Nine', 'nine', '9'], ten: ['Ten', 'ten', '10']
     };
+    const comparisonClassKey = (value) => {
+      const key = String(value || '').trim().toLowerCase().replace(/^(class|grade)\s+/, '');
+      return Object.keys(classAliases).find(alias =>
+        alias === key || classAliases[alias].some(name => String(name).toLowerCase() === key)
+      ) || key;
+    };
     const selectedClassValues = [...new Set(selectedClasses.flatMap(className => {
       const classKey = String(className).trim().toLowerCase();
       return classAliases[classKey] || [className];
@@ -1042,7 +1049,7 @@ exports.analytics = async (req, res, next) => {
     const activeStudentScope = { ...matchStage };
     delete activeStudentScope.subject;
     const scopedExamMarks = await model.find(activeStudentScope)
-      .select('_id reg name roll studentClass section terminal academicYear subject theorymarks passMarks')
+      .select('_id reg name roll studentClass section terminal academicYear subject theorymarks passMarks status')
       .lean();
     const getComparableTheoryMarks = (record) => {
       const theoryMarks = Number(record?.theorymarks);
@@ -1098,9 +1105,78 @@ exports.analytics = async (req, res, next) => {
       .map(record => record._id);
     matchStage._id = { $in: activeRecordIds };
 
+    const comparisonSubjectConfigs = new Map();
+    subjects.forEach(config => {
+      const configKey = JSON.stringify([
+        comparisonClassKey(config.forClass),
+        normalizeSubjectName(config.newsubject)
+      ]);
+      const currentConfig = comparisonSubjectConfigs.get(configKey);
+      if (!currentConfig || !(Number(currentConfig.passingMarks) > 0)) {
+        comparisonSubjectConfigs.set(configKey, config);
+      }
+    });
+
+    const activeRecordIdSet = new Set(activeRecordIds.map(String));
+    const comparisonGroupsBySubject = new Map();
+    const subjectsMissingPassMarks = new Set();
+    uniqueExamMarks.forEach(record => {
+      if (!activeRecordIdSet.has(String(record._id))) return;
+      if (subject && String(record.subject ?? '') !== String(subject)) return;
+
+      const configKey = JSON.stringify([
+        comparisonClassKey(record.studentClass),
+        normalizeSubjectName(record.subject)
+      ]);
+      const subjectConfig = comparisonSubjectConfigs.get(configKey);
+      const passMarks = resolveComparisonPassMarks(record, subjectConfig);
+      const theoryMarks = getComparableTheoryMarks(record);
+      const key = JSON.stringify([
+        record.subject,
+        record.terminal,
+        record.academicYear,
+        record.studentClass,
+        record.section
+      ]);
+      let group = comparisonGroupsBySubject.get(key);
+      if (!group) {
+        group = {
+          _id: {
+            subject: record.subject,
+            terminal: record.terminal,
+            academicYear: record.academicYear,
+            studentClass: record.studentClass,
+            section: record.section
+          },
+          totalStudents: 0,
+          passtheory: 0,
+          avgMarks: 0
+        };
+        comparisonGroupsBySubject.set(key, group);
+      }
+
+      group.totalStudents += 1;
+      group.avgMarks += theoryMarks;
+      if (passMarks === null) {
+        subjectsMissingPassMarks.add(`${record.studentClass} / ${record.subject}`);
+      } else if (hasPassedComparisonTheory(record, theoryMarks, passMarks)) {
+        group.passtheory += 1;
+      }
+    });
+    const terminalComparison = [...comparisonGroupsBySubject.values()].map(group => ({
+      ...group,
+      failtheory: group.totalStudents - group.passtheory,
+      avgMarks: group.totalStudents ? group.avgMarks / group.totalStudents : 0
+    }));
+    if (subjectsMissingPassMarks.size) {
+      console.warn(
+        '[analytics] No positive theory pass mark found for:',
+        [...subjectsMissingPassMarks].join(', ')
+      );
+    }
+
     const [
       failcountpersection,
-      terminalComparison,
       combinationsofFailStudentAccrossTerminals,
       optionalAssignments
     ] = await Promise.all([
@@ -1158,21 +1234,6 @@ exports.analytics = async (req, res, next) => {
         { $match: matchStage },
         {
           $group: {
-            _id: { subject: "$subject", terminal: "$terminal", academicYear: "$academicYear", studentClass: "$studentClass", section: "$section" },
-            totalStudents: { $sum: 1 },
-            passtheory: { $sum: { $cond: [{ $gte: ["$theorymarks", "$passMarks"] }, 1, 0] } },
-            failtheory: { $sum: { $cond: [{ $lt: ["$theorymarks", "$passMarks"] }, 1, 0] } },
-            passpractical: { $sum: { $cond: [{ $gte: ["$practicalmarks", "$passMarks"] }, 1, 0] } },
-            failpractical: { $sum: { $cond: [{ $lt: ["$practicalmarks", "$passMarks"] }, 1, 0] } },
-            avgMarks: { $avg: "$theorymarks" }
-          }
-        },
-        { $sort: { "_id.subject": 1, "_id.terminal": 1, "_id.academicYear": 1 } }
-      ]).exec(),
-      model.aggregate([
-        { $match: matchStage },
-        {
-          $group: {
             _id: {
               reg: "$reg",
               name: "$name",
@@ -1219,12 +1280,6 @@ failcountpersection.forEach((item)=>{
       const key = String(value || '').trim().toLowerCase();
       const names = { nursery: 'Nursery', lkg: 'LKG', ukg: 'UKG', one: 'One', two: 'Two', three: 'Three', four: 'Four', five: 'Five', six: 'Six', seven: 'Seven', eight: 'Eight', nine: 'Nine', ten: 'Ten' };
       return names[key] || names[Object.keys(names).find(name => comparisonClassOrder[name] === comparisonClassOrder[key])] || value;
-    };
-    const comparisonClassKey = (value) => {
-      const key = String(value || '').trim().toLowerCase().replace(/^(class|grade)\s+/, '');
-      return Object.keys(classAliases).find(alias =>
-        alias === key || classAliases[alias].some(name => String(name).toLowerCase() === key)
-      ) || key;
     };
     const optionalSubjectsByClass = new Map();
     const optionalSubjectsByName = new Map();
@@ -1319,10 +1374,8 @@ failcountpersection.forEach((item)=>{
             ]);
             const record = optionalMarksByTerminalClassSectionSubjectStudent.get(recordKey);
             const marks = record ? getComparableTheoryMarks(record) : 0;
-            const passMarks = record && Number.isFinite(Number(record.passMarks))
-              ? Number(record.passMarks)
-              : Number(config.passingMarks) || 0;
-            if (record && marks >= passMarks) pass++;
+            const passMarks = resolveComparisonPassMarks(record, config);
+            if (record && passMarks !== null && hasPassedComparisonTheory(record, marks, passMarks)) pass++;
             totalMarks += marks;
           });
           const totalStudents = assignedStudents.length;
