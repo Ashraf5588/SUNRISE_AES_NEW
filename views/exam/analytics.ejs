@@ -77,6 +77,33 @@
       font-size: 0.9rem;
     }
 
+    .analytics-top-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .analytics-top-nav a {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      color: #334155;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .analytics-top-nav a:hover,
+    .analytics-top-nav a[aria-current="page"] {
+      border-color: #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
     .sidebar-filters {
       display: flex;
       flex-wrap: nowrap;
@@ -295,21 +322,41 @@
       background: #475569;
     }
 
+    .sidebar-btn--icon {
+      display: inline-flex;
+      width: 40px;
+      min-width: 40px;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+    }
+
+    .sidebar-btn--icon svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .sidebar-btn:focus-visible,
+    .analytics-top-nav a:focus-visible {
+      outline: 3px solid #93c5fd;
+      outline-offset: 2px;
+    }
+
     .main-content {
       width: 100%;
-      padding: 2rem;
+      padding: 1rem;
       overflow: visible;
     }
     
     /* Report Page - Adjusted for Dashboard */
     .page {
       width: 100%;
-      max-width: 1200px;
+      max-width: none;
       min-height: auto;
-      margin: 0 auto 2rem;
+      margin: 0 0 2rem;
       background: #fff;
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-      padding: 2rem;
+      padding: 1.5rem;
       border-radius: 12px;
     }
     
@@ -361,7 +408,7 @@
       padding: 0;
       border: 0;
       color: #0f172a;
-      font-size: 15px;
+      font-size: 20px;
       text-align: center;
     }
     
@@ -589,19 +636,30 @@
     }
 
     .comparison-table {
-      min-width: 760px;
-      font-size: 10px;
+      width: 100%;
+      min-width: 100%;
+      font-size: 15px;
     }
 
     .comparison-table th,
     .comparison-table td {
-      padding: 6px 7px;
+      padding: 10px 9px;
       white-space: nowrap;
+    }
+
+    .comparison-table th {
+      font-size: 14px;
+    }
+
+    .comparison-table tbody td {
+      color: #000;
+      font-size: 15px;
     }
 
     .comparison-table .subject-cell {
       text-align: left;
       font-weight: 700;
+      font-size: 15px;
       background: #f8fafc;
     }
 
@@ -644,7 +702,7 @@
     .subject-chart-caption {
       margin-top: 5px;
       color: #000;
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 700;
     }
 
@@ -664,15 +722,15 @@
       align-items: center;
       gap: 5px;
       color: #000;
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 600;
       white-space: nowrap;
     }
 
     .subject-chart-legend-swatch {
-      width: 10px;
-      height: 10px;
-      flex: 0 0 10px;
+      width: 12px;
+      height: 12px;
+      flex: 0 0 12px;
       border-radius: 2px;
     }
 
@@ -683,7 +741,7 @@
 
     .subject-chart-canvas {
       display: block;
-      height: 184px;
+      height: 250px;
     }
 
     .legacy-comparison { display: none; }
@@ -758,7 +816,12 @@
       }
 
       .main-content {
-        padding: 14px;
+        padding: 8px;
+      }
+
+      .page {
+        padding: 12px;
+        border-radius: 8px;
       }
     }
 
@@ -802,6 +865,17 @@
 <div class="dashboard-container">
   <header class="top-toolbar no-print">
     <div class="top-toolbar-inner">
+      <nav class="analytics-top-nav" aria-label="Analytics navigation">
+        <a href="/">Home</a>
+        <a href="/exammanagement">Dashboard</a>
+        <a href="/gradecounter">Grade Count</a>
+        <a href="/analytics" aria-current="page">Analytics</a>
+        <a href="/subjectwiseanalysis">Subject Analysis</a>
+        <a href="/subjectwisefail">Fail Analysis</a>
+        <a href="/schoolanalysis">School Analysis</a>
+        <a href="/quantamanalysis">Marks Distribution</a>
+        <a href="/teacheranalysis">Teacher Analysis</a>
+      </nav>
       <div class="sidebar-filters">
         <div class="form-group subject-filter">
           <label for="subject">Subject</label>
@@ -914,9 +988,21 @@
           <span>Show graph</span>
         </label>
         <div class="toolbar-actions">
-          <button class="sidebar-btn" type="button" onclick="loadform()">Generate</button>
-          <button type="button" class="sidebar-btn sidebar-btn--excel" onclick="exportAnalyticsToExcel()">Export</button>
-          <button type="button" class="sidebar-btn sidebar-btn--print" onclick="window.print()">Print</button>
+          <button class="sidebar-btn" type="button" onclick="loadform()">Load</button>
+          <button type="button" class="sidebar-btn sidebar-btn--excel sidebar-btn--icon" onclick="exportAnalyticsToExcel()" aria-label="Export analytics to Excel" title="Export to Excel">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M13 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-6v-2h6V6h-6z"/>
+              <path fill="currentColor" d="M14 8h5v2h-5zm0 4h5v2h-5zm0 4h5v2h-5z"/>
+              <path fill="currentColor" d="M2 6.5 12.5 4v16L2 17.5z"/>
+              <path fill="#059669" d="m5 9 2.2 3L5 15h2l1.2-1.8L9.5 15h2l-2.2-3L11.5 9h-2l-1.3 1.8L7 9z"/>
+            </svg>
+          </button>
+          <button type="button" class="sidebar-btn sidebar-btn--print sidebar-btn--icon" onclick="window.print()" aria-label="Print report" title="Print report">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/>
+              <path d="M7 14h10v7H7zM17 11h.01"/>
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -1108,18 +1194,20 @@
       const data = JSON.parse(dataElement.textContent);
       const subjects = data.subjects;
       const terminals = data.terminals;
-      const height = 184;
-      const left = 42;
+      const height = 250;
+      const left = 54;
       const right = 8;
-      const top = 16;
-      const bottom = 48;
+      const top = 24;
+      const bottom = 64;
       const availableWidth = chart.clientWidth || 620;
       const teachers = data.teachers || [];
-      context.font = '8px Inter, sans-serif';
+      context.font = '11px Inter, sans-serif';
       const teacherLabelWidths = teachers.map(teacherName =>
         context.measureText(`(${teacherName || 'Unassigned'})`).width + 12
       );
-      const categoryMinimumWidth = Math.max(76, terminals.length * 56, ...teacherLabelWidths);
+      context.font = '13px Inter, sans-serif';
+      const subjectLabelWidths = subjects.map(subject => context.measureText(subject).width + 16);
+      const categoryMinimumWidth = Math.max(100, terminals.length * 74, ...teacherLabelWidths, ...subjectLabelWidths);
       const width = Math.max(availableWidth, left + right + subjects.length * categoryMinimumWidth);
       const plotWidth = width - left - right;
       const plotHeight = height - top - bottom;
@@ -1133,7 +1221,7 @@
 
       const draw = progress => {
         context.clearRect(0, 0, width, height);
-        context.font = '9px Inter, sans-serif';
+        context.font = '12px Inter, sans-serif';
         context.textBaseline = 'middle';
         context.textAlign = 'right';
 
@@ -1154,12 +1242,12 @@
         context.rotate(-Math.PI / 2);
         context.textAlign = 'center';
         context.fillStyle = '#000';
-        context.font = '9px Inter, sans-serif';
+        context.font = '12px Inter, sans-serif';
         context.fillText('Pass percentage', 0, 0);
         context.restore();
 
         const categoryWidth = subjects.length ? plotWidth / subjects.length : plotWidth;
-        const barWidth = Math.max(2, Math.min(34, categoryWidth / (terminals.length + 1) * 0.9));
+        const barWidth = Math.max(2, Math.min(40, categoryWidth / (terminals.length + 1) * 0.92));
         subjects.forEach((subject, subjectIndex) => {
           const groupWidth = barWidth * terminals.length;
           const groupStart = left + categoryWidth * subjectIndex + (categoryWidth - groupWidth) / 2;
@@ -1172,30 +1260,29 @@
             context.fillStyle = subjectChartColors[terminalIndex % subjectChartColors.length];
             context.fillRect(x, y, Math.max(1, barWidth - 1), barHeight);
             context.fillStyle = '#000';
-            context.font = '8px Inter, sans-serif';
+            context.font = '11px Inter, sans-serif';
             context.textAlign = 'center';
             context.textBaseline = 'bottom';
             context.fillText(`${value.toFixed(2)}%`, x + barWidth / 2, y - 2);
           });
 
           context.fillStyle = '#000';
-          context.font = '9px Inter, sans-serif';
+          context.font = '13px Inter, sans-serif';
           context.textAlign = 'center';
           context.textBaseline = 'middle';
-          const label = subject.length > 11 ? `${subject.slice(0, 10)}…` : subject;
           const subjectCenter = left + categoryWidth * (subjectIndex + 0.5);
-          context.fillText(label, subjectCenter, top + plotHeight + 13);
+          context.fillText(subject, subjectCenter, top + plotHeight + 15);
 
-          context.font = '8px Inter, sans-serif';
+          context.font = '11px Inter, sans-serif';
           const teacherName = teachers[subjectIndex] || 'Unassigned';
-          context.fillText(`(${teacherName})`, subjectCenter, top + plotHeight + 26);
+          context.fillText(`(${teacherName})`, subjectCenter, top + plotHeight + 33);
         });
 
         context.fillStyle = '#000';
-        context.font = '9px Inter, sans-serif';
+        context.font = '12px Inter, sans-serif';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
-        context.fillText('Subject', left + plotWidth / 2, height - 5);
+        context.fillText('Subject', left + plotWidth / 2, height - 8);
       };
 
       if (!animate) {
