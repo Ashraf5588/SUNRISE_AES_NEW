@@ -82,7 +82,10 @@
       align-items: center;
       gap: 6px;
       overflow-x: auto;
-      padding-bottom: 2px;
+      padding: 4px;
+      border: 1px solid #e8edf4;
+      border-radius: 10px;
+      background: #f8fafc;
     }
 
     .analytics-top-nav a {
@@ -1194,20 +1197,18 @@
       const data = JSON.parse(dataElement.textContent);
       const subjects = data.subjects;
       const terminals = data.terminals;
-      const height = 250;
       const left = 54;
       const right = 8;
       const top = 24;
-      const bottom = 64;
       const availableWidth = chart.clientWidth || 620;
-      const teachers = data.teachers || [];
-      context.font = '11px Inter, sans-serif';
-      const teacherLabelWidths = teachers.map(teacherName =>
-        context.measureText(`(${teacherName || 'Unassigned'})`).width + 12
-      );
+      const teachers = Array.isArray(data.teachers) ? data.teachers : [];
+      const maxTeacherRows = Math.max(1, ...teachers.map(names => Array.isArray(names) ? names.length : 0));
+      const extraTeacherHeight = (maxTeacherRows - 1) * 14;
+      const height = 250 + extraTeacherHeight;
+      const bottom = 64 + extraTeacherHeight;
       context.font = '13px Inter, sans-serif';
       const subjectLabelWidths = subjects.map(subject => context.measureText(subject).width + 16);
-      const categoryMinimumWidth = Math.max(100, terminals.length * 74, ...teacherLabelWidths, ...subjectLabelWidths);
+      const categoryMinimumWidth = Math.max(110, terminals.length * 60, ...subjectLabelWidths);
       const width = Math.max(availableWidth, left + right + subjects.length * categoryMinimumWidth);
       const plotWidth = width - left - right;
       const plotHeight = height - top - bottom;
@@ -1247,7 +1248,7 @@
         context.restore();
 
         const categoryWidth = subjects.length ? plotWidth / subjects.length : plotWidth;
-        const barWidth = Math.max(2, Math.min(40, categoryWidth / (terminals.length + 1) * 0.92));
+        const barWidth = Math.max(2, Math.min(36, categoryWidth / (terminals.length + 1) * 0.92));
         subjects.forEach((subject, subjectIndex) => {
           const groupWidth = barWidth * terminals.length;
           const groupStart = left + categoryWidth * subjectIndex + (categoryWidth - groupWidth) / 2;
@@ -1260,10 +1261,10 @@
             context.fillStyle = subjectChartColors[terminalIndex % subjectChartColors.length];
             context.fillRect(x, y, Math.max(1, barWidth - 1), barHeight);
             context.fillStyle = '#000';
-            context.font = '11px Inter, sans-serif';
+            context.font = '10px Inter, sans-serif';
             context.textAlign = 'center';
             context.textBaseline = 'bottom';
-            context.fillText(`${value.toFixed(2)}%`, x + barWidth / 2, y - 2);
+            context.fillText(`${value.toFixed(2)}%`, x + barWidth / 2, y - 2, Math.max(2, barWidth - 1));
           });
 
           context.fillStyle = '#000';
@@ -1274,8 +1275,17 @@
           context.fillText(subject, subjectCenter, top + plotHeight + 15);
 
           context.font = '11px Inter, sans-serif';
-          const teacherName = teachers[subjectIndex] || 'Unassigned';
-          context.fillText(`(${teacherName})`, subjectCenter, top + plotHeight + 33);
+          context.textBaseline = 'middle';
+          const subjectTeachers = Array.isArray(teachers[subjectIndex]) ? teachers[subjectIndex] : [];
+          const teacherNames = subjectTeachers.length ? subjectTeachers : ['Unassigned'];
+          teacherNames.forEach((teacherName, teacherIndex) => {
+            context.fillText(
+              teacherName,
+              subjectCenter,
+              top + plotHeight + 30 + teacherIndex * 14,
+              Math.max(40, categoryWidth - 8)
+            );
+          });
         });
 
         context.fillStyle = '#000';
@@ -1348,9 +1358,7 @@
         const chartSubjects = group.subjects.filter(subjectName => !selectedSubject || selectedSubject === 'all' || selectedSubject === subjectName);
         const chartData = {
           subjects: chartSubjects,
-          teachers: chartSubjects.map(subjectName =>
-            (group.subjectTeachers?.[subjectName] || []).join(', ')
-          ),
+          teachers: chartSubjects.map(subjectName => group.subjectTeachers?.[subjectName] || []),
           terminals: comparisonTerminals.map(terminalName => ({
             name: terminalName,
             values: chartSubjects.map(subjectName => {
