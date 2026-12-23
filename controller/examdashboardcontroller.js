@@ -8,7 +8,11 @@ const mongoose = require("mongoose");
 const bodyParser = require("body-parser");
 const { rootDir } = require("../utils/path");
 const { getOptionalSubjectRoster } = require("../utils/optionalSubjectAnalytics");
-const { hasPassedComparisonTheory, resolveComparisonPassMarks } = require("../utils/examComparisonAnalytics");
+const {
+  hasPassedComparisonTheory,
+  isComparisonAbsent,
+  resolveComparisonPassMarks
+} = require("../utils/examComparisonAnalytics");
 const {
   buildTeacherSubjectAssignmentIndex,
   getTeacherNamesForSubject
@@ -1127,6 +1131,7 @@ exports.analytics = async (req, res, next) => {
     uniqueExamMarks.forEach(record => {
       if (!activeRecordIdSet.has(String(record._id))) return;
       if (subject && String(record.subject ?? '') !== String(subject)) return;
+      if (isComparisonAbsent(record)) return;
 
       const configKey = JSON.stringify([
         comparisonClassKey(record.studentClass),
@@ -1366,6 +1371,7 @@ failcountpersection.forEach((item)=>{
         group.subjects.add(config.name);
         Object.entries(group.terminals).forEach(([terminalName, terminalSubjects]) => {
           let pass = 0;
+          let totalStudents = 0;
           let totalMarks = 0;
           assignedStudents.forEach(student => {
             const studentSection = normalizeSubjectName(student.section);
@@ -1377,12 +1383,13 @@ failcountpersection.forEach((item)=>{
               student.reg
             ]);
             const record = optionalMarksByTerminalClassSectionSubjectStudent.get(recordKey);
+            if (record && isComparisonAbsent(record)) return;
+            totalStudents += 1;
             const marks = record ? getComparableTheoryMarks(record) : 0;
             const passMarks = resolveComparisonPassMarks(record, config);
             if (record && passMarks !== null && hasPassedComparisonTheory(record, marks, passMarks)) pass++;
             totalMarks += marks;
           });
-          const totalStudents = assignedStudents.length;
           terminalSubjects[config.name] = {
             totalStudents,
             pass,

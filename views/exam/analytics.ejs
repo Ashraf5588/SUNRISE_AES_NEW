@@ -415,6 +415,25 @@
       text-align: center;
     }
     
+    .terminal-pass-summary {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 0 14px;
+    }
+
+    .terminal-pass-summary-item {
+      padding: 7px 12px;
+      border: 1px solid #dbeafe;
+      border-radius: 999px;
+      background: #f8fafc;
+      color: #000;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
     /* Insight Box */
     .insight-box {
         background-color: #f8fafc;
@@ -1356,6 +1375,20 @@
         <div class="section-header">Class <%= group.className %> | <%= group.section %> | Academic Year: <%= group.academicYear %></div>
       <%
         const chartSubjects = group.subjects.filter(subjectName => !selectedSubject || selectedSubject === 'all' || selectedSubject === subjectName);
+        const terminalPassSummaries = comparisonTerminals.map(terminalName => {
+          let totalPass = 0;
+          let totalStudents = 0;
+          chartSubjects.forEach(subjectName => {
+            const row = group.terminals[terminalName]?.[subjectName];
+            if (!row) return;
+            totalPass += Number(row.pass) || 0;
+            totalStudents += Number(row.totalStudents) || 0;
+          });
+          return {
+            name: terminalName,
+            passPercent: totalStudents ? (totalPass / totalStudents) * 100 : null
+          };
+        });
         const chartData = {
           subjects: chartSubjects,
           teachers: chartSubjects.map(subjectName => group.subjectTeachers?.[subjectName] || []),
@@ -1368,6 +1401,14 @@
           }))
         };
       %>
+      <div class="terminal-pass-summary" role="group" aria-label="Pass percentage by selected terminal">
+        <% terminalPassSummaries.forEach(summary => { %>
+          <span class="terminal-pass-summary-item">
+            <strong><%= summary.name %>:</strong>
+            <%= summary.passPercent === null ? 'N/A' : `${summary.passPercent.toFixed(2)}% pass` %>
+          </span>
+        <% }) %>
+      </div>
       <figure class="subject-comparison-chart" hidden>
         <div class="subject-chart-legend" aria-label="Terminal legend">
           <% comparisonTerminals.forEach((terminalName, terminalIndex) => { %>

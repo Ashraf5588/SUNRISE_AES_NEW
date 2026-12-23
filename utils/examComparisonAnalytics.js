@@ -8,12 +8,14 @@ function resolveComparisonPassMarks(record, subjectConfig) {
     : null;
 }
 
-function hasPassedComparisonTheory(record, theoryMarks, passMarks) {
+function isComparisonAbsent(record) {
   const rawTheoryMarks = Number(record?.theorymarks);
-  const isAbsent = String(record?.status || '').trim().toUpperCase() === 'ABSENT'
+  return String(record?.status || '').trim().toUpperCase() === 'ABSENT'
     || (Number.isFinite(rawTheoryMarks) && Math.abs(rawTheoryMarks - 0.000001) < 0.0000001);
+}
 
-  return !isAbsent
+function hasPassedComparisonTheory(record, theoryMarks, passMarks) {
+  return !isComparisonAbsent(record)
     && Number.isFinite(theoryMarks)
     && Number.isFinite(passMarks)
     && theoryMarks >= passMarks;
@@ -21,5 +23,6 @@ function hasPassedComparisonTheory(record, theoryMarks, passMarks) {
 
 module.exports = {
   hasPassedComparisonTheory,
+  isComparisonAbsent,
   resolveComparisonPassMarks
 };
