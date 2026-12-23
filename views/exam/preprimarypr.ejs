@@ -763,9 +763,7 @@
     // ========== BACKEND LOGIC ==========
     // Subjects that should NOT have worksheets
     const NO_WORKSHEET_SUBJECTS = ['ORAL', 'HYGIENE', 'ECA','HYGINE'];
-    if (studentClass && studentClass.toUpperCase() === 'LKG') {
-      NO_WORKSHEET_SUBJECTS.push('THEME');
-    }
+   
 
     // ========== SUBJECT DISPLAY ORDER AND NAME MAPPING ==========
     // Define the display order - change numbers to reorder subjects
@@ -1060,7 +1058,7 @@
         // Calculate final GP
         let finalGP = 0;
         if (isNoWorksheet) {
-          // For ORAL, HYGIENE, THEME - final GP = theory marks
+          // For ORAL, HYGIENE - final GP = theory marks
           finalGP = theoryMarksValue;
         } else if (worksheetMarks.length > 0) {
           // Regular subjects with worksheets
