@@ -743,6 +743,7 @@
       <button onclick="loadform()">Load Marksheet</button>
     </div>
   </div>
+  <input type="hidden" id="currentFormat" value="<%= format || 'theorypractical' %>">
 
   <script>
     function loadform()
@@ -753,8 +754,10 @@
         const section = classSection.split("-")[1];
         const academicYear = document.getElementById('academicYear').value;
         const terminal = document.getElementById('terminal').value
+        const selectedFormat = document.getElementById('currentFormat').value || 'theorypractical';
+        const query = new URLSearchParams({ studentClass, section, format: selectedFormat, terminal, academicYear });
 
-        window.location.href=(`/generatemarksheet?studentClass=${studentClass}&section=${section}&format=${"practicalonly"}&terminal=${terminal}&academicYear=${academicYear}`)
+        window.location.href = `/generatemarksheet?${query.toString()}`;
       
     }
   </script>
