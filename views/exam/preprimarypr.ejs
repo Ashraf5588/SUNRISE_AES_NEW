@@ -1106,12 +1106,16 @@
   <div class="summary">
     <div>Total Credit Hours: <%= totalCredit %></div>
     <div>
-      <% 
-        // Get attendance from Nepali subject
+      <%
         const nepaliSubject = data.subjects.find(sub => sub.subject === 'NEPALI');
-        const studentAttendance = nepaliSubject ? nepaliSubject.attendance : 0;
+        const attendanceSubject = nepaliSubject || data.subjects[0];
+        const yearSetup = (marksheetSetups || []).find(setup => String(setup.academicYear) === String(academicYear));
+        const attendanceTerminalSetup = yearSetup?.terminals?.find(item => String(item.name || '').trim().toUpperCase() === String(terminal || '').trim().toUpperCase());
+        const attendanceWorkingDays = Math.max(Number(attendanceTerminalSetup?.workingDays) || 0, 0);
+        const studentAttendance = Math.min(Math.max(Number(attendanceSubject?.attendance) || 0, 0), attendanceWorkingDays);
+        const issuedDate = attendanceTerminalSetup?.resultpublishdate || 'N/A';
       %>
-      <span class="info-label">Attendance:</span> <span class="info-value"><%= studentAttendance %>/69</span>
+      <span class="info-label">Attendance:</span> <span class="info-value"><%= studentAttendance %>/<%= attendanceWorkingDays || 'N/A' %></span>
     </div>
   </div>
 
@@ -1254,7 +1258,7 @@
          
         </div>
       
-      <center> <p style="margin-top: 5px;"> <b>Issued Date:</b> 2083-4-31</p></center>
+      <center> <p style="margin-top: 5px;"> <b>Issued Date:</b> <%= issuedDate %></p></center>
   </div>
 </div>
 

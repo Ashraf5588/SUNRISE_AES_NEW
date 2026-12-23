@@ -908,10 +908,10 @@
             %>
 
             <%
-              const terminalData = marksheetSetups[0].terminals.find(t => t.name === terminal);
-              
-              const workingDays = terminalData ? terminalData.workingDays : 0;
-              const publishdate = terminalData ? terminalData.resultpublishdate : '';
+              const yearSetup = (marksheetSetups || []).find(setup => String(setup.academicYear) === String(academicYear));
+              const terminalData = yearSetup?.terminals?.find(t => String(t.name || '').trim().toUpperCase() === String(terminal || '').trim().toUpperCase());
+              const workingDays = Math.max(Number(terminalData?.workingDays) || 0, 0);
+              const publishdate = terminalData?.resultpublishdate || 'N/A';
             %>
 
 

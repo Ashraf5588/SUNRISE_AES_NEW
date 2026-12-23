@@ -5,6 +5,7 @@ const express = require("express");
 const bs = require("../utils/bikramSambat");
 const app = express();
 const mongoose = require("mongoose");
+const TotalAttendance = mongoose.models.attendanceTotal || require("../model/totalattendanceSchema");
 const bodyParser = require("body-parser");
 const { rootDir } = require("../utils/path");
 const { getOptionalSubjectRoster } = require("../utils/optionalSubjectAnalytics");
@@ -189,38 +190,21 @@ function getCurrentBSDate() {
 }
 
 async function getManualAttendanceData(studentClass, section, academicYear, terminal) {
-  const model = getSlipModel();
-  const rows = await model.find({
+  const rows = await TotalAttendance.find({
     studentClass: String(studentClass || '').trim(),
-    section: String(section || '').trim(),
+    section: String(section || '').trim().toUpperCase(),
     academicYear: String(academicYear || '').trim(),
-    terminal: String(terminal || '').trim(),
-  }).select('reg attendance').lean();
+    terminal: String(terminal || '').trim().toUpperCase(),
+  }).select('reg presentDays totalDays').lean();
 
-  const selectedAttendance = new Map();
-
-  rows.forEach((row) => {
-    const reg = String(row?.reg || '').trim();
-    if (!reg) return;
-
-    const attendanceValue = Number(row.attendance);
-    if (!Number.isFinite(attendanceValue)) return;
-
-    const current = selectedAttendance.get(reg);
-    const hasCurrentValue = current !== undefined && current !== null;
-    const shouldReplace = !hasCurrentValue || (current === 0 && attendanceValue !== 0);
-
-    if (shouldReplace) {
-      selectedAttendance.set(reg, attendanceValue);
-    }
-  });
-
-  return [...selectedAttendance.entries()].map(([reg, attendance]) => ({
-    reg,
-    attendance,
-    totalWorkingDaysUptoToday: 0,
-    terminal: String(terminal || '').trim(),
-  }));
+  return rows
+    .filter((row) => String(row?.reg || '').trim())
+    .map((row) => ({
+      reg: String(row.reg).trim(),
+      attendance: Number(row.presentDays) || 0,
+      totalWorkingDaysUptoToday: Number(row.totalDays) || 0,
+      terminal: String(terminal || '').trim(),
+    }));
 }
 
 async function getAttendanceDataFromApi(studentClass, section, academicYear, terminal) {
@@ -452,17 +436,20 @@ exports.generateMarksheet = async (req, res, next) => {
       ? await getManualAttendanceData(studentClass, section, academicYear, terminal)
       : await getAttendanceDataFromApi(studentClass, section, academicYear, terminal);
     const attendanceMap = new Map(attendanceData.map(item => [String(item.reg).trim(), item]));
-    const terminalWorkingDays = Number(marksheetSetups
-      .find((setup) => String(setup.academicYear) === String(academicYear))
-      ?.terminals?.find((item) => normalizeText(item.name) === normalizeText(terminal))
-      ?.workingDays) || 0;
-    const attendanceWorkingDays = terminalWorkingDays || attendanceData?.[0]?.totalWorkingDaysUptoToday || 0;
+    const selectedYearSetup = marksheetSetups.find((setup) => String(setup.academicYear) === String(academicYear));
+    const selectedTerminalSetup = selectedYearSetup?.terminals?.find(
+      (item) => normalizeText(item.name) === normalizeText(terminal)
+    );
+    const terminalWorkingDays = Math.max(Number(selectedTerminalSetup?.workingDays) || 0, 0);
+    const attendanceWorkingDays = terminalWorkingDays;
 
     studentWisedata.forEach((student) => {
       const reg = String(student._id || '').trim();
       const record = attendanceMap.get(reg);
-      const rawAttendanceValue = record?.attendance ?? (student.subjects?.[0]?.attendance ?? 0);
-      const attendanceValue = Math.min(Math.max(Number(rawAttendanceValue) || 0, 0), attendanceWorkingDays || Number.MAX_SAFE_INTEGER);
+      const rawAttendanceValue = classSetup?.attendanceSource === 'manual'
+        ? (record?.attendance ?? 0)
+        : (record?.attendance ?? (student.subjects?.[0]?.attendance ?? 0));
+      const attendanceValue = Math.min(Math.max(Number(rawAttendanceValue) || 0, 0), attendanceWorkingDays);
       student.subjects = student.subjects.map((sub) => ({ ...sub, attendance: attendanceValue }));
     });
 
