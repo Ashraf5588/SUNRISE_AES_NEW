@@ -291,7 +291,8 @@
       .no-print,
       .ledger-school-header,
       .ledger-container > hr,
-      table tfoot {
+      #ledgerTable > tfoot,
+      #ledgerTable > tfoot * {
         display: none !important;
       }
 
@@ -477,7 +478,7 @@
     <hr class="no-print">
     
     <div class="ledger-header-info">
-      <h2>Class <%= studentClass %> - <%= section %> | <%= uniqueSubjects.join(', ') %> | <%= terminal %> | Academic Year: <%= academicYear %></h2>
+      <h2>Class <%= studentClass %> - <%= section %>| <%= terminal %> | Academic Year: <%= academicYear %></h2>
     </div>
 
     <div class="table-wrapper">
@@ -584,7 +585,7 @@
           <% } %>
         </tbody>
 
-        <tfoot>
+        <tfoot class="no-print">
           <% if (hasSubjects && uniqueSubjects.length > 0) { %>
           <tr>
             <th colspan="2" style="text-align:right; font-weight:bold;">Section Highest:</th>
