@@ -383,31 +383,25 @@
         <% }) %>
       <% }) %>
 
-<% totalPracticalproject = (((((totalObtainedAllPractical/20)*20) + (((totalObtainedAllProject)/12)*16))) / lessonData[0].units.length) %>
+<% totalPracticalproject = (((((totalObtainedAllPractical/20)*20) + (((totalObtainedAllProject)/16)*16))) / lessonData[0].units.length) %>
  
-           <td><%= (((((totalObtainedAllPractical/20)*20) + (((totalObtainedAllProject)/12)*16))) / lessonData[0].units.length).toFixed(2) %></td>
+           <td><%= (((((totalObtainedAllPractical/20)*20) + (((totalObtainedAllProject)/16)*16))) / lessonData[0].units.length).toFixed(2) %></td>
 
            <td><%= student.terminalMarks %></td>
            <% totalPractical = (student.attendanceMarks+student.participationMarks+
-           ((((totalObtainedAllPractical/20)*20)) + (((totalObtainedAllProject)/12)*16)) / lessonData[0].units.length
+           ((((totalObtainedAllPractical/20)*20)) + (((totalObtainedAllProject)/16)*16)) / lessonData[0].units.length
            +student.attendanceMarks+student.terminalMarks)/50*100 %>
            <td><%=(student.attendanceMarks+student.participationMarks+
             (((((totalObtainedAllPractical/20 )*20)) 
-            + (((totalObtainedAllProject)/12)*16)) / lessonData[0].units.length)+student.attendanceMarks+student.terminalMarks).toFixed(2) %></td>
+            + (((totalObtainedAllProject)/16)*16)) / lessonData[0].units.length)+student.attendanceMarks+student.terminalMarks).toFixed(2) %></td>
            <td> 
             <% totalPractical = ((student.attendanceMarks+student.participationMarks+
             (((((totalObtainedAllPractical/20)*20)) 
-            + (((totalObtainedAllProject)/12)*16)) / lessonData[0].units.length)+student.attendanceMarks+student.terminalMarks)/50*100)
+            + (((totalObtainedAllProject)/16)*16)) / lessonData[0].units.length)+student.attendanceMarks+student.terminalMarks)/50*100)
            %>
             <% if (totalPractical >= 90 && totalPractical <= 100) { %>
   A+
   <% let grade = "A+" %>
-<% } else if (totalPractical >= 85 && totalPractical < 90) { %>
-  A
-  <% let grade = "A" %>
-<% } else if (totalPractical >= 80 && totalPractical < 85) { %>
-  B+ <% let grade = "B+" %>
-<% } else if (totalPractical >= 70 && totalPractical < 80) { %>
   B<% let grade = "B" %>
 <% } else if (totalPractical >= 60 && totalPractical < 70) { %>
   C+ <% let grade = "C+" %>
