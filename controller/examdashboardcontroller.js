@@ -2074,11 +2074,13 @@ exports.ledger = async (req, res, next) => {
       
       const creditHourData = await newsubject.find({}).lean();
       const creditHourMap = {};
+      const normalizeLedgerKey = (value) => String(value ?? '').trim().toUpperCase();
       creditHourData.forEach(item => {
-        const key = `${item.newsubject}_${item.forClass}`;
+        const key = `${normalizeLedgerKey(item.newsubject)}_${normalizeLedgerKey(item.forClass)}`;
         creditHourMap[key] = {
           theoryCredit: item.theoryCreditHour || 0,
           practicalCredit: item.practicalCreditHour || 0,
+          passMarks: item.passingMarks,
           forClass: item.forClass
         };
       });
@@ -2184,7 +2186,7 @@ exports.ledger = async (req, res, next) => {
             
             practicalGP = worksheetCount > 0 ? (totalWorksheetGP / worksheetCount) : 0;
             
-            const compositeKey = `${subjectName}_${studentClass}`;
+            const compositeKey = `${normalizeLedgerKey(subjectName)}_${normalizeLedgerKey(studentClass)}`;
             const credits = creditHourMap[compositeKey] || { theoryCredit: 0, practicalCredit: 0 };
             const theoryCredit = credits.theoryCredit || 0;
             const practicalCredit = credits.practicalCredit || 0;
@@ -2214,7 +2216,7 @@ exports.ledger = async (req, res, next) => {
             else theoryDisplay = 'NG';
           }
 
-          const compositeKey = `${subjectName}_${studentClass}`;
+          const compositeKey = `${normalizeLedgerKey(subjectName)}_${normalizeLedgerKey(studentClass)}`;
           const credits = creditHourMap[compositeKey] || { theoryCredit: 0, practicalCredit: 0 };
           const theoryCredit = credits.theoryCredit || 0;
           const practicalCredit = credits.practicalCredit || 0;
@@ -2228,7 +2230,7 @@ exports.ledger = async (req, res, next) => {
             practicalGP: Math.round(practicalGP * 100) / 100,
             finalGP: roundedFinalGP,
             theoryMarks: theoryMarks,
-            passMarks: subject.passMarks,
+            passMarks: credits.passMarks ?? subject.passMarks,
             practicalMarks: practicalMarks,
             worksheetGrades: hasWorksheets ? worksheetGrades : [],
             totalWorksheet: hasWorksheets ? totalWorksheet : 0,
