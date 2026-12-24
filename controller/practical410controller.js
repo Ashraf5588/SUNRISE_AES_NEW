@@ -90,6 +90,22 @@ const getPracticalProjectModel = (subject, studentClass, section, year) => {
   return mongoose.model(`Practicalproject_${subject}_${studentClass}_${section}_${year}`, practicalprojectSchema, `Practicalproject_${subject}_${studentClass}_${section}_${year}`);
 };
 
+async function getScienceReportData(model, studentClass, section, subject, terminalName) {
+  const practicalFilter = { studentClass, subject, terminalName };
+  let sciencepracticaldata = await model.find({ ...practicalFilter, section }).lean();
+  if (!sciencepracticaldata.length) {
+    sciencepracticaldata = await model.find(practicalFilter).lean();
+  }
+
+  const lessonFilter = { studentClass, subject, terminal: terminalName };
+  let lessonData = await ScienceModel.find({ ...lessonFilter, section }).lean();
+  if (!lessonData.length) {
+    lessonData = await ScienceModel.find(lessonFilter).lean();
+  }
+
+  return { sciencepracticaldata, lessonData };
+}
+
 exports.projectWorkCounter = async (req, res) => {
   try {
     const setups = await marksheetSetup.find({}).lean();
@@ -1013,9 +1029,10 @@ console.log(marksheetSetting)
     { 
       const marksheetSetting = await marksheetSetup.find();
       const academicYear = marksheetSetting[0].academicYear;
-       const model = getPracticalProjectModel(subject, studentClass, section,  academicYear);
-        const sciencepracticaldata = await model.find({studentClass:studentClass,terminalName:terminal,subject:subject});
-     const lessonData = await ScienceModel.find({studentClass:studentClass,terminal:terminal,subject:subject});
+      const model = getPracticalProjectModel(subject, studentClass, section, academicYear);
+      const { sciencepracticaldata, lessonData } = await getScienceReportData(
+        model, studentClass, section, subject, terminal
+      );
 
     
      console.log("projectdata",sciencepracticaldata);
@@ -2037,6 +2054,7 @@ const model = getSubjectSlipModelForPractical(subject, studentClass, section, te
   }
 }
 exports.internalReport = async (req, res) => {
+  try {
   const {studentClass, section, subject, terminal} = req.query;
 
   if(subject==="SCIENCE")
@@ -2089,9 +2107,10 @@ console.log(marksheetSetting)
     { 
     const marksheetSetting = await marksheetSetup.find();
       const academicYear = marksheetSetting[0].academicYear;
-       const model = getPracticalProjectModel(subject, studentClass, section, academicYear);
-        const sciencepracticaldata = await model.find({studentClass:studentClass,terminalName:terminal,subject:subject});
-     const lessonData = await ScienceModel.find({studentClass:studentClass,terminal:terminal,subject:subject});
+      const model = getPracticalProjectModel(subject, studentClass, section, academicYear);
+      const { sciencepracticaldata, lessonData } = await getScienceReportData(
+        model, studentClass, section, subject, terminal
+      );
       res.render("theme/scienceinternalReport", {...await getSidenavData(req), editing: false, studentClass, section, subject, sciencepracticaldata, lessonData,terminal,marksheetSetting});
     }
   }
@@ -2323,10 +2342,11 @@ console.log(marksheetSetting)
       res.render("theme/elseInternalReport", {...await getSidenavData(req), editing: false, studentClass, section, subject, sciencepracticaldata, lessonData,terminal,marksheetSetting});
     }
   }
-
+  } catch (error) {
+    console.error('Error loading internal report:', error);
+    return res.status(500).send('Unable to load the internal report.');
   }
-
-  
+}
 
 exports.getPracticalData = async (req, res, next) => 
 {
@@ -2361,9 +2381,6 @@ if(roll && reg)
   {
     res.status(500).json({error:"Internal server error",details: err.message});
   }
-
-
-
 }
 
 exports.projectrubrikscreate = async (req, res, next) => {

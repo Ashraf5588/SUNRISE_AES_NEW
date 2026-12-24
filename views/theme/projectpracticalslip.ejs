@@ -339,7 +339,16 @@
           </tr>
         </thead>
         <tbody>
-  <% sciencepracticaldata.forEach((student, index) => { %>
+  <% const lessonUnitCount = (lessonData || []).find(lesson => Array.isArray(lesson.units) && lesson.units.length)?.units.length || 0; %>
+  <% if (!sciencepracticaldata || sciencepracticaldata.length === 0) { %>
+    <tr><td colspan="9">No practical project records found for this section and terminal.</td></tr>
+  <% } %>
+  <% (sciencepracticaldata || []).forEach((student, index) => { %>
+       <%
+         const attendanceMarks = Number(student.attendanceMarks) || 0;
+         const participationMarks = Number(student.participationMarks) || 0;
+         const terminalMarks = Number(student.terminalMarks) || 0;
+       %>
        <% let totalGivenAllPractical = 0; %>
       <% let totalGivenAllProject = 0; %>
       <% let totalObtainedAllPractical = 0; %>
@@ -353,7 +362,7 @@
             <td class="student-name"><%= student.name %></td>
             <td><%= student.studentClass %></td>
             <td><%= student.section %></td>
-            <td><%= student.attendanceMarks + student.participationMarks %></td>
+            <td><%= attendanceMarks + participationMarks %></td>
             <!-- Hidden inputs -->
 
 
@@ -363,8 +372,8 @@
    
 
 
-      <% lessonData.forEach((lesson) => { %>
-        <% lesson.units.forEach((unit, uIndex) => { 
+      <% (lessonData || []).forEach((lesson) => { %>
+        <% (lesson.units || []).forEach((unit, uIndex) => {
           // Find corresponding unit in student data safely
           const studentUnit = student.unit?.find(u => u.unitName === unit.unitName) || { practicals: [], projectWorks: [] };
 
@@ -389,36 +398,36 @@
       <% }) %>
 
 <%if(studentClass>8 || studentClass=="Nine" || studentClass=="Ten" || studentClass=="TEN" || studentClass=="9" || studentClass=="10" || studentClass=="nine" || studentClass=="ten" ){%>
-<% totalPracticalproject = (((((totalObtainedAllPractical/10)*10) + (((totalObtainedAllProject)/6)*6))) / lessonData[0].units.length) %>
+<% totalPracticalproject = lessonUnitCount ? (((((totalObtainedAllPractical/10)*10) + (((totalObtainedAllProject)/6)*6))) / lessonUnitCount) : 0 %>
 <%}else{%>
-  <% totalPracticalproject = (((((totalObtainedAllPractical/10)*20) + (((totalObtainedAllProject)/8)*16))) / lessonData[0].units.length) %>
+  <% totalPracticalproject = lessonUnitCount ? (((((totalObtainedAllPractical/10)*20) + (((totalObtainedAllProject)/8)*16))) / lessonUnitCount) : 0 %>
 <%}%>
 
            <td><%= totalPracticalproject.toFixed(2) %></td>
 
-           <td><%= student.terminalMarks.toFixed(2) %></td>
+           <td><%= terminalMarks.toFixed(2) %></td>
 
  <% if(studentClass>8 || studentClass=="Nine" || studentClass=="Ten" || studentClass=="TEN" || studentClass=="9" || studentClass=="10" || studentClass=="nine" || studentClass=="ten" ){%>
-           <% totalPractical = (student.attendanceMarks+student.participationMarks+ totalPracticalproject
-           +student.terminalMarks)/25*100 %>
+           <% totalPractical = (attendanceMarks + participationMarks + totalPracticalproject
+           +terminalMarks)/25*100 %>
             <% }else{%>
-                   <% totalPractical = (student.attendanceMarks+student.participationMarks+ totalPracticalproject
-           +student.terminalMarks)/50*100 %>
+                   <% totalPractical = (attendanceMarks + participationMarks + totalPracticalproject
+           +terminalMarks)/50*100 %>
             <% }%>
 
-            <td class="total-marks"><%= (student.attendanceMarks + student.participationMarks +
-              totalPracticalproject + student.terminalMarks).toFixed(2) %></td>
+            <td class="total-marks"><%= (attendanceMarks + participationMarks +
+              totalPracticalproject + terminalMarks).toFixed(2) %></td>
 
 
 
 
             <td class="grade">
               <% if(studentClass>8 || studentClass=="Nine" || studentClass=="Ten" || studentClass=="TEN" || studentClass=="9" || studentClass=="10" || studentClass=="nine" || studentClass=="ten" ){%>
-              <% totalPractical = ((student.attendanceMarks + student.participationMarks +
-               totalPracticalproject + student.terminalMarks)/25*100) %>
+              <% totalPractical = ((attendanceMarks + participationMarks +
+               totalPracticalproject + terminalMarks)/25*100) %>
                <%}else{%>
-                <% totalPractical = ((student.attendanceMarks + student.participationMarks +
-               totalPracticalproject + student.terminalMarks)/50*100) %>
+                <% totalPractical = ((attendanceMarks + participationMarks +
+               totalPracticalproject + terminalMarks)/50*100) %>
                <%}%>
                  
               %>
@@ -445,10 +454,10 @@
           <input type="hidden" name="slip[<%= index %>][name]" value="<%= student.name %>">
           <input type="hidden" name="slip[<%= index %>][studentClass]" value="<%= student.studentClass %>">
           <input type="hidden" name="slip[<%= index %>][section]" value="<%= student.section %>">
-          <input type="hidden" name="slip[<%= index %>][attendanceParticipation]" value="<%= student.attendanceMarks + student.participationMarks %>">
+          <input type="hidden" name="slip[<%= index %>][attendanceParticipation]" value="<%= attendanceMarks + participationMarks %>">
           <input type="hidden" name="slip[<%= index %>][practicalProject]" value="<%= totalPracticalproject %>">
-          <input type="hidden" name="slip[<%= index %>][terminal]" value="<%= student.terminalMarks %>">
-          <input type="hidden" name="slip[<%= index %>][total]" value="<%= ((totalPracticalproject + student.terminalMarks) + student.attendanceMarks) %>">
+          <input type="hidden" name="slip[<%= index %>][terminal]" value="<%= terminalMarks %>">
+          <input type="hidden" name="slip[<%= index %>][total]" value="<%= totalPracticalproject + terminalMarks + attendanceMarks %>">
         <% }) %>
         </tbody>
       </table>

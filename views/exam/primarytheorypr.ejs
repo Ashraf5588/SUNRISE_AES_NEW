@@ -582,18 +582,22 @@
       .sheet {
         box-shadow: none;
         margin: 0;
-        padding: 8mm;
+        padding: 4mm;
         width: 210mm;
         height: 297mm;
+        max-height: 297mm;
         page-break-after: always;
         page-break-inside: avoid;
         max-width: 210mm;
+        overflow: hidden;
       }
 
       .border-frame {
-        height: calc(100% - 2mm);
+        height: 100%;
+        min-height: 0;
         border: 3px double #000;
-        padding: 12px;
+        padding: 6px;
+        overflow: hidden;
       }
 
       .sheet:last-child {
@@ -605,29 +609,141 @@
       }
 
       .school-name {
-        font-size: 28px;
+        margin-bottom: 2px;
+        font-size: 20px;
+      }
+
+      .header {
+        gap: 8px;
+        padding-bottom: 5px;
+        margin-bottom: 5px;
+      }
+
+      .logo {
+        width: 64px;
+        height: 64px;
+        flex-basis: 64px;
+      }
+
+      .school-meta {
+        font-size: 9px;
+        line-height: 1.1;
+      }
+
+      .report-title {
+        margin-top: 4px;
+        padding: 3px 10px;
+        font-size: 12px;
+        line-height: 1.1;
+      }
+
+      .report-title div:last-child {
+        margin-top: 2px !important;
+        font-size: 12px !important;
       }
 
       table {
-        font-size: 14px;
+        margin-top: 5px;
+        font-size: 9px;
       }
 
       table th, table td {
-        padding: 4px 5px;
+        padding: 2px 3px;
+        border-width: 1px;
+        font-size: 9px;
+        line-height: 1.1;
+      }
+
+      table th {
+        font-size: 9px;
       }
 
       .student-info {
-        font-size: 18px;
-        padding: 8px;
+        gap: 3px 8px;
+        margin-top: 4px;
+        padding: 5px;
+        font-size: 10px;
+        line-height: 1.15;
+      }
+
+      .info-label {
+        min-width: 0;
       }
 
       .summary {
-        font-size: 11px;
-        padding: 8px;
+        margin-top: 5px;
+        padding: 4px;
+        border-width: 1px;
+        font-size: 10px;
+        line-height: 1.15;
+      }
+
+      .remark-box {
+        flex: none;
+        max-height: none;
+        min-height: 0;
+        margin-top: 5px;
+        padding: 4px;
+        font-size: 10px;
+        line-height: 1.15;
+      }
+
+      .grading-scale {
+        margin-top: 4px;
+        font-size: 10px;
+      }
+
+      .grading-scale table {
+        margin-top: 0;
+      }
+
+      .grading-scale table th,
+      .grading-scale table td {
+        padding: 1px 3px;
+        font-size: 9px;
+        line-height: 1.05;
+      }
+
+      .sign-row {
+        align-items: flex-end;
+        gap: 8px;
+        margin-top: 4px;
+        padding: 0 6px;
+      }
+
+      .sign {
+        height: 44px;
+        min-height: 0;
+        gap: 2px;
+      }
+
+      .sign .sign-img,
+      .sign .sign-placeholder {
+        max-width: 68px;
+        max-height: 20px;
+      }
+
+      .sign .sign-placeholder {
+        width: 58px;
+        height: 20px;
       }
 
       .sign .line {
-        font-size: 11px;
+        padding-top: 2px;
+        font-size: 9px;
+        line-height: 1;
+      }
+
+      .marksheet-notes {
+        margin-top: 3px;
+        font-size: 8px;
+        line-height: 1.05;
+      }
+
+      .issued-date {
+        margin-top: -8px !important;
+        font-size: 8px;
+        line-height: 1;
       }
 
       .form-selector-panel {
@@ -1287,13 +1403,13 @@
         </div>
       </div>
 
-      <div style="display: flex;justify-content: space-between;"> 
+      <div class="marksheet-notes" style="display: flex;justify-content: space-between;">
         <div>Note: Ab = absent</div>
         <div>W - withheld</div>
        
       </div>
       
-      <center> <p style="margin-top: -5px;"> <b>Issued Date:</b> <%= issuedDate %></p></center>
+      <center> <p class="issued-date" style="margin-top: -5px;"> <b>Issued Date:</b> <%= issuedDate %></p></center>
     </div>
   </div>
 

@@ -13,7 +13,11 @@
        <%- include('../partials/mainnav') %>
   <h1>Practical Project Record</h1>
 
-  <% sciencepracticaldata.forEach((student, index) => { %>
+  <% const lessonUnitCount = (lessonData || []).find(lesson => Array.isArray(lesson.units) && lesson.units.length)?.units.length || 0; %>
+  <% if (!sciencepracticaldata || sciencepracticaldata.length === 0) { %>
+    <p>No practical project records found for this section and terminal.</p>
+  <% } %>
+  <% (sciencepracticaldata || []).forEach((student, index) => { %>
     <h2>Student Name: <%= student.name %> | Roll: <%= student.roll %></h2>
     <p>Class: <%= student.studentClass %> | Section: <%= student.section %></p>
 
@@ -42,8 +46,8 @@
       <% let totalDoneAllProject = 0; %>
 
 
-      <% lessonData.forEach((lesson) => { %>
-        <% lesson.units.forEach((unit, uIndex) => { 
+      <% (lessonData || []).forEach((lesson) => { %>
+        <% (lesson.units || []).forEach((unit, uIndex) => {
           // Find corresponding unit in student data safely
           const studentUnit = student.unit?.find(u => u.unitName === unit.unitName) || { practicals: [], projectWorks: [] };
 
@@ -56,7 +60,6 @@
           const totalProjectGiven = unit.projectworks?.length || 0;
           const totalProjectDone = studentUnit.projectWorks?.length || 0;
           const obtainedProjectMarks = studentUnit.projectWorks?.reduce((sum, p) => sum + (p.projectMarks || 0), 0);
-        %>
         %>
 <% totalGivenAllPractical += totalPracticalGiven; %>
 <% totalGivenAllProject += totalProjectGiven; %>
@@ -96,10 +99,10 @@
           <td>Average</td>
           <td></td>
           <td></td>
-          <td><%= (((totalObtainedAllPractical)/10)*20) / lessonData[0].units.length %></td>
+          <td><%= lessonUnitCount ? (((totalObtainedAllPractical / 10) * 20) / lessonUnitCount) : 'N/A' %></td>
           <td></td>
           <td></td>
-          <td><%= ((totalObtainedAllProject)/8)*16 / lessonData[0].units.length %></td>
+          <td><%= lessonUnitCount ? (((totalObtainedAllProject / 8) * 16) / lessonUnitCount) : 'N/A' %></td>
         </tr>
     </table>
     <br><br>
