@@ -365,12 +365,12 @@ input[type="number"] {
           const isNepaliEnglishSubject = ['NEPALI', 'ENGLISH'].includes(String(subject || '').toUpperCase());
 
           if (isClassFourToEight && isNepaliEnglishSubject) {
-            practicalInput.dataset.max = '36';
+            practicalInput.dataset.max = '36';/2
             practicalInput.setAttribute('max', '36');
           }
 
           // Calculate practical marks with multiplier
-          const practicalMarks = ((item.totalObtainedAllPractical || 0) + (item.totalObtainedAllProject || 0)) * multiplier;
+          const practicalMarks = (((item.totalObtainedAllPractical || 0)/item.totalGivenAllPractical || 1) + ((item.totalObtainedAllProject || 0)/item.totalGivenAllProject || 1)) * multiplier;
 
           // Set the value
           practicalInput.value = practicalMarks.toFixed(2);
