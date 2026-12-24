@@ -249,6 +249,10 @@
           <option value="classwise" <%= ledgerType !== 'teacherwise' ? 'selected' : '' %>>Class-wise</option>
           <option value="teacherwise" <%= ledgerType === 'teacherwise' ? 'selected' : '' %>>Teacher-wise</option>
         </select>
+        <select id="marksViewType" aria-label="Marks view">
+          <option value="theorypractical" selected>Theory &amp; Practical</option>
+          <option value="theoryonly">Theory Only</option>
+        </select>
         
         <select name="classSection" id="classSection">
           <option selected disabled>Choose Class & Section</option>
@@ -572,9 +576,14 @@
 
     function loadform() {
         const ledgerType = document.getElementById('ledgerType').value;
+        const marksViewType = document.getElementById('marksViewType').value;
         const academicYear = document.getElementById('academicYear').value;
         const terminal = document.getElementById('terminal').value;
         if (ledgerType === 'teacherwise') {
+          if (marksViewType === 'theoryonly') {
+            alert("Theory-only view is available for class-wise ledgers.");
+            return;
+          }
           if (!terminal || !academicYear) { alert("Please select Terminal and Academic Year"); return; }
           window.location.href = `/ledger?ledgerType=teacherwise&terminal=${encodeURIComponent(terminal)}&academicYear=${encodeURIComponent(academicYear)}`;
           return;
@@ -584,7 +593,15 @@
         const studentClass = classSection.split("-")[0];
         const section = classSection.split("-")[1];
 
-        window.location.href=(`/ledger?ledgerType=classwise&studentClass=${encodeURIComponent(studentClass)}&section=${encodeURIComponent(section)}&terminal=${encodeURIComponent(terminal)}&academicYear=${encodeURIComponent(academicYear)}`)
+        const params = new URLSearchParams({
+          ledgerType: 'classwise',
+          studentClass,
+          section,
+          terminal,
+          academicYear
+        });
+        if (marksViewType === 'theoryonly') params.set('view', 'theoryonly');
+        window.location.href = `/ledger?${params.toString()}`;
     }
     
     // Set initial values for selectors safely

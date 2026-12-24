@@ -1571,6 +1571,8 @@ exports.ledger = async (req, res, next) => {
       String(item.terminalType || '').trim().toUpperCase() === 'TEST'
     ) || matchingTerminals[0];
     const isTestTerminal = String(selectedTerminal?.terminalType || '').trim().toUpperCase() === 'TEST';
+    const requestedLedgerView = String(req.query.view || req.query.ledgerType || '').trim().toLowerCase();
+    const isTheoryOnlyView = !isTestTerminal && requestedLedgerView === 'theoryonly';
     const testFullMarks = Number(selectedTerminal?.fullMarks ?? 50);
     const testPassMarks = Number(selectedTerminal?.passMarks ?? 9);
 
@@ -1811,6 +1813,8 @@ exports.ledger = async (req, res, next) => {
     const configuredLedgerType = LEDGER_VIEW_BY_TYPE[classSetup?.ledgerType] ? classSetup.ledgerType : 'auto';
     const ledgerView = isTestTerminal
       ? './exam/testLedger'
+      : isTheoryOnlyView
+      ? './exam/ledgertheoryonly'
       : LEDGER_VIEW_BY_TYPE[configuredLedgerType]
       || (isPrePrimary
         ? LEDGER_VIEW_BY_TYPE.preprimary
@@ -2839,6 +2843,66 @@ exports.ledger = async (req, res, next) => {
         totalStudents: values.length
       };
     });
+
+    if (isTheoryOnlyView) {
+      ledgerData.forEach((student) => {
+        const subjectEntries = Object.entries(student.subjectMap || {}).map(([subjectName, subjectData]) => {
+          const config = subjectMarksMap.get(normalizeSubjectName(subjectName)) || {};
+          const rawMarks = subjectData.theorymarks ?? subjectData.theoryMarks ?? subjectData.theoryGP ?? 0;
+          const isAbsent = subjectData.isAb || isAbValue(rawMarks);
+          const theoryMarks = Number(rawMarks) || 0;
+          const configuredFullMarks = Number(config.theory ?? subjectData.theoryfullmarks ?? subjectData.theoryFullMarks);
+          const theoryFullMarks = Number.isFinite(configuredFullMarks) && configuredFullMarks > 0
+            ? configuredFullMarks
+            : 100;
+          const theoryGP = isAbsent ? 0 : getGP((theoryMarks / theoryFullMarks) * 100);
+          const theoryCredit = Number(config.theoryCreditHour ?? subjectData.theoryCreditHour ?? subjectData.theoryCredit) || 0;
+          const subjectGP = theoryCredit > 0
+            ? (theoryGP * theoryCredit) / theoryCredit
+            : theoryGP;
+          const passMarks = Number(config.passingMarks ?? subjectData.passMarks);
+
+          student.subjectMap[subjectName] = {
+            ...subjectData,
+            theoryMarks,
+            theoryFullMarks,
+            theoryGP,
+            theoryCredit,
+            passMarks: Number.isFinite(passMarks) ? passMarks : subjectData.passMarks,
+            finalGP: subjectGP,
+            isAb: isAbsent
+          };
+
+          return {
+            subjectGP,
+            theoryCredit,
+            theoryMarks,
+            passMarks,
+            hasPassMarks: Number.isFinite(passMarks)
+          };
+        });
+        const totalTheoryCredits = subjectEntries.reduce((total, entry) =>
+          total + (entry.theoryCredit > 0 ? entry.theoryCredit : 0), 0);
+        const weightedTheoryGP = subjectEntries.reduce((total, entry) =>
+          total + (entry.theoryCredit > 0 ? entry.subjectGP * entry.theoryCredit : 0), 0);
+        student.gpa = totalTheoryCredits > 0
+          ? Math.round((weightedTheoryGP / totalTheoryCredits) * 100) / 100
+          : subjectEntries.length
+            ? Math.round((subjectEntries.reduce((total, entry) => total + entry.subjectGP, 0) / subjectEntries.length) * 100) / 100
+            : 0;
+        student.failcount = subjectEntries.filter((entry) =>
+          entry.hasPassMarks
+            ? entry.theoryMarks < entry.passMarks
+            : entry.subjectGP < 1.6
+        ).length;
+      });
+
+      [...ledgerData].sort((a, b) => Number(b.gpa) - Number(a.gpa)).forEach((student, index, sorted) => {
+        student.rank = index > 0 && Number(student.gpa) === Number(sorted[index - 1].gpa)
+          ? sorted[index - 1].rank
+          : index + 1;
+      });
+    }
 
     return res.render(ledgerView, {
       fullUrl: req.protocol + '://' + req.get('host') + req.originalUrl,
