@@ -49,6 +49,33 @@ const usermodel = mongoose.model("users", teacherSchema, "users");
 const OptionalSubStudent = mongoose.models.optionalSubStudent
   || mongoose.model("optionalSubStudent", optionalSubStudentSchema, "optionalstudents");
 const normalizeSubjectName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const buildSubjectMarksMap = (subjects) => new Map(
+  subjects.map((item) => [normalizeSubjectName(item.newsubject || item.subject), item])
+    .filter(([name]) => name)
+);
+const applyConfiguredSubjectMarks = (subject, subjectMarksMap) => {
+  const config = subjectMarksMap.get(normalizeSubjectName(subject.subject));
+  if (!config) return subject;
+
+  const configuredValues = {};
+  if (config.theory !== undefined && config.theory !== null && Number.isFinite(Number(config.theory))) {
+    configuredValues.theoryfullmarks = Number(config.theory);
+  }
+  if (config.practical !== undefined && config.practical !== null && Number.isFinite(Number(config.practical))) {
+    configuredValues.practicalfullmarks = Number(config.practical);
+  }
+  if (config.passingMarks !== undefined && config.passingMarks !== null && Number.isFinite(Number(config.passingMarks))) {
+    configuredValues.passMarks = Number(config.passingMarks);
+  }
+  return { ...subject, ...configuredValues };
+};
+const applyConfiguredSubjectMarksToStudents = (students, subjectMarksMap) => {
+  students.forEach((student) => {
+    student.subjects = (student.subjects || []).map((subject) =>
+      applyConfiguredSubjectMarks(subject, subjectMarksMap)
+    );
+  });
+};
 const applyOptionalSubjectAssignments = (students, optionalSubjectNames, assignments) => {
   const optionalNameSet = new Set(optionalSubjectNames.map(normalizeSubjectName));
   const assignmentMap = new Map(assignments.map((item) => [
@@ -327,6 +354,13 @@ exports.generateMarksheet = async (req, res, next) => {
     const { studentClass, section, terminal, academicYear, format } = req.query;
     const studentClassdata = await studentClassModel.find({}).lean();
     const allTerminals = await terminalModel.find({}).lean();
+    const matchingTerminals = allTerminals.filter((item) =>
+      String(item.terminal || '').trim().toLowerCase() === String(terminal || '').trim().toLowerCase()
+    );
+    const selectedTerminal = matchingTerminals.find((item) =>
+      String(item.terminalType || '').trim().toUpperCase() === 'TEST'
+    ) || matchingTerminals[0];
+    const isSelectedTerminalTest = String(selectedTerminal?.terminalType || '').trim().toUpperCase() === 'TEST';
     const isTestFormat = String(format || '').trim().toLowerCase() === 'test';
     const testTerminals = allTerminals.filter((item) => String(item.terminalType || '').trim().toUpperCase() === 'TEST');
     const terminals = isTestFormat ? testTerminals : allTerminals;
@@ -364,6 +398,7 @@ exports.generateMarksheet = async (req, res, next) => {
     }
 
     creditHourData = await newsubject.find({ forClass: studentClass }).lean();
+    const subjectMarksMap = buildSubjectMarksMap(creditHourData);
     console.log("credit hour data", creditHourData);
 
     const model = getSlipModel();
@@ -414,6 +449,10 @@ exports.generateMarksheet = async (req, res, next) => {
         $sort: { roll: 1 }
       },
     ]);
+
+    if (!isSelectedTerminalTest) {
+      applyConfiguredSubjectMarksToStudents(studentWisedata, subjectMarksMap);
+    }
 
     const [optionalSubjectRecords, optionalAssignments] = await Promise.all([
       newsubject.find({ forClass: studentClass, subjectType: 'optional' })
@@ -608,6 +647,14 @@ exports.generateMarksheetStudent = async (req, res, next) => {
     const studentClassdata = await studentClassModel.find({}).lean();
     const terminals = await terminalModel.find({}).lean();
     const creditHourData = await newsubject.find({ forClass: studentClass }).lean();
+    const subjectMarksMap = buildSubjectMarksMap(creditHourData);
+    const matchingTerminals = terminals.filter((item) =>
+      String(item.terminal || '').trim().toLowerCase() === String(terminal || '').trim().toLowerCase()
+    );
+    const selectedTerminal = matchingTerminals.find((item) =>
+      String(item.terminalType || '').trim().toUpperCase() === 'TEST'
+    ) || matchingTerminals[0];
+    const isSelectedTerminalTest = String(selectedTerminal?.terminalType || '').trim().toUpperCase() === 'TEST';
        const marksheetSetups = await marksheetSetup.find({}).lean();
     const classSetup = await studentClassModel.findOne({
       studentClass: { $regex: `^${String(studentClass || '').trim()}$`, $options: 'i' }
@@ -672,6 +719,10 @@ exports.generateMarksheetStudent = async (req, res, next) => {
   },
 
 ])
+
+  if (!isSelectedTerminalTest) {
+    applyConfiguredSubjectMarksToStudents(studentWisedata, subjectMarksMap);
+  }
 
   const [optionalSubjectRecords, optionalAssignments] = await Promise.all([
     newsubject.find({ forClass: studentClass, subjectType: 'optional' })
@@ -1556,7 +1607,7 @@ exports.ledger = async (req, res, next) => {
       ))];
       const subjectConfigs = allClassNames.length
         ? await newsubject.find({ forClass: { $in: allClassNames } })
-          .select('newsubject forClass theoryCreditHour practicalCreditHour')
+          .select('newsubject forClass theory theoryCreditHour practical practicalCreditHour passingMarks')
           .lean()
         : [];
       const classSections = new Map();
@@ -1645,8 +1696,12 @@ exports.ledger = async (req, res, next) => {
         const isPrePrimary = ['UKG', 'LKG', 'NURSERY'].includes(normalizedClass);
         const isPrimary = ['1', 'ONE', 'I', '2', 'TWO', 'II', '3', 'THREE', 'III'].includes(normalizedClass);
         const rawTheory = Number(record.theorymarks) || 0;
-        const theoryFull = isTestTerminal ? testFullMarks : Number(record.theoryfullmarks) || 0;
-        const practicalFull = Number(record.practicalfullmarks) || 0;
+        const theoryFull = isTestTerminal
+          ? testFullMarks
+          : Number(subject.config.theory ?? record.theoryfullmarks) || 0;
+        const practicalFull = isTestTerminal
+          ? Number(record.practicalfullmarks) || 0
+          : Number(subject.config.practical ?? record.practicalfullmarks) || 0;
         const practicalMarks = Number(record.totalpracticalmarks ?? record.practicalmarks) || 0;
         const isAb = isAbsent(record.theorymarks) || String(record.status || '').toLowerCase() === 'absent';
         const grades = Array.isArray(record.worksheetGrades) ? record.worksheetGrades : [];
@@ -1707,6 +1762,9 @@ exports.ledger = async (req, res, next) => {
               theoryMarks,
               practicalMarks,
               totalMarks: Number(record.totalmarks ?? (theoryMarks + practicalMarks)),
+              passMarks: isTestTerminal
+                ? testPassMarks
+                : Number(subject.config.passingMarks ?? record.passMarks) || 0,
               gp: calculateSubjectGP(record, group, subject)
             }];
           }))
@@ -1729,7 +1787,7 @@ exports.ledger = async (req, res, next) => {
     }
 
     const classSubjectRecords = await newsubject.find({ forClass: studentClass })
-      .select('newsubject displayorder subjectType')
+      .select('newsubject displayorder subjectType theory practical passingMarks theoryCreditHour practicalCreditHour')
       .lean();
     classSubjectRecords.sort((a, b) => {
       const orderA = a.displayorder === null || a.displayorder === undefined
@@ -1743,6 +1801,7 @@ exports.ledger = async (req, res, next) => {
     const classSubjects = [...new Set(
       classSubjectRecords.map((item) => String(item.newsubject || '').trim()).filter(Boolean)
     )];
+    const subjectMarksMap = buildSubjectMarksMap(classSubjectRecords);
     const optionalSubjectNames = [...new Set(
       classSubjectRecords
         .filter((item) => String(item.subjectType || '').toLowerCase() === 'optional')
@@ -1906,7 +1965,7 @@ exports.ledger = async (req, res, next) => {
         }
         
         const student = studentMap.get(reg);
-        student.subjects.push({
+        student.subjects.push(applyConfiguredSubjectMarks({
           subject: record.subject,
           theorymarks: record.theorymarks,
           practicalmarks: record.practicalmarks,
@@ -1916,7 +1975,7 @@ exports.ledger = async (req, res, next) => {
           worksheetGrades: record.worksheetGrades || [],
           totalWorksheet: record.totalWorksheet || 0,
           attendance: record.attendance || 0
-        });
+        }, subjectMarksMap));
         
         student.rawSubjects[record.subject] = {
           theorymarks: record.theorymarks,
@@ -2015,6 +2074,7 @@ exports.ledger = async (req, res, next) => {
             finalGP: roundedFinalGP,
             worksheetGrades: hasWorksheets ? worksheetGrades : [],
             totalWorksheet: hasWorksheets ? totalWorksheet : 0,
+            passMarks: subject.passMarks,
             hasWorksheets: hasWorksheets,
             isAb: isAb,
             worksheetCount: worksheetCount,
@@ -2134,6 +2194,9 @@ exports.ledger = async (req, res, next) => {
       ]);
 
       ledgerData = rawData.map((student) => {
+        student.subjects = student.subjects.map((subject) =>
+          applyConfiguredSubjectMarks(subject, subjectMarksMap)
+        );
         const subjectMap = {};
         let totalWeightedGP = 0;
         let totalCredits = 0;
@@ -2446,6 +2509,15 @@ exports.ledger = async (req, res, next) => {
 
       // Process regular data - set hasWorksheets flag and preserve Ab values
       ledgerData.forEach((student) => {
+        if (!isTestTerminal) {
+          student.subjects = student.subjects.map((subject) =>
+            applyConfiguredSubjectMarks(subject, subjectMarksMap)
+          );
+          student.failcount = student.subjects.filter((subject) =>
+            Number(subject.theorymarks) < Number(subject.passMarks)
+          ).length;
+        }
+
         const rosterRecord = rosterByReg.get(String(student._id || '').trim());
         if (!String(student.name || '').trim()) {
           student.name = rosterRecord?.name || student.name;
@@ -2654,12 +2726,17 @@ exports.ledger = async (req, res, next) => {
           section: section,
           subject: subject
         };
+        const configuredPassMarks = subjectMarksMap.get(normalizeSubjectName(subject))?.passingMarks;
 
         const result = await model.aggregate([
           { $match: matchQuery },
           {
             $set: {
-              passMarks: isTestTerminal ? { $literal: testPassMarks } : "$passMarks"
+              passMarks: isTestTerminal
+                ? { $literal: testPassMarks }
+                : configuredPassMarks !== undefined && configuredPassMarks !== null
+                  ? { $literal: Number(configuredPassMarks) }
+                  : "$passMarks"
             }
           },
           {
