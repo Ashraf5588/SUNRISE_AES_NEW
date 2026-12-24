@@ -461,9 +461,21 @@
                 <% uniqueSubjects.forEach((sub) => { 
                   const subjectData = data.subjectMap && data.subjectMap[sub];
                   const wsCount = subjectInfo[sub].worksheetCount || 0;
+                  const theoryMarks = Number(subjectData && subjectData.theoryMarks);
+                  const passMarks = Number(subjectData && subjectData.passMarks);
+                  const isTheoryFail = subjectData && (
+                    subjectData.isAb ||
+                    (subjectData.theoryMarks !== undefined &&
+                      subjectData.theoryMarks !== null &&
+                      subjectData.passMarks !== undefined &&
+                      subjectData.passMarks !== null &&
+                      Number.isFinite(theoryMarks) &&
+                      Number.isFinite(passMarks) &&
+                      theoryMarks < passMarks)
+                  );
                 %>
                   <!-- Theory Marks -->
-                  <td class="subject-column subject-<%= uniqueSubjects.indexOf(sub) %> col-type-th <%= (subjectData && subjectData.theoryGP !== undefined && subjectData.theoryGP === 0) ? 'status-fail' : '' %>" data-subject="<%= sub %>" data-coltype="th">
+                  <td class="subject-column subject-<%= uniqueSubjects.indexOf(sub) %> col-type-th <%= isTheoryFail ? 'status-fail' : '' %>" data-subject="<%= sub %>" data-coltype="th">
                     <%= (subjectData && subjectData.theoryMarks !== undefined && subjectData.theoryMarks !== null) ? subjectData.theoryMarks : '-' %>
                   </td>
                   

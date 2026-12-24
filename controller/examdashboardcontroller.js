@@ -2228,6 +2228,7 @@ exports.ledger = async (req, res, next) => {
             practicalGP: Math.round(practicalGP * 100) / 100,
             finalGP: roundedFinalGP,
             theoryMarks: theoryMarks,
+            passMarks: subject.passMarks,
             practicalMarks: practicalMarks,
             worksheetGrades: hasWorksheets ? worksheetGrades : [],
             totalWorksheet: hasWorksheets ? totalWorksheet : 0,
