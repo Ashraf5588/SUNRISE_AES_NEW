@@ -351,11 +351,23 @@ input[type="number"] {
       multiplier = 2;
     }
 
+    const averageMarks = (obtained, given) => {
+      const obtainedMarks = Number(obtained);
+      const givenCount = Number(given);
+      return Number.isFinite(obtainedMarks) && Number.isFinite(givenCount) && givenCount > 0
+        ? obtainedMarks / givenCount
+        : 0;
+    };
 
     if (typeof marksData === 'object' && marksData !== null && !Array.isArray(marksData)) {
       Object.keys(marksData).forEach((reg) => {
         const item = marksData[reg];
         console.log(`Processing reg: ${reg}`, item);
+
+        const practicalMarks = (
+          averageMarks(item.totalObtainedAllPractical, item.totalGivenAllPractical) +
+          averageMarks(item.totalObtainedAllProject, item.totalGivenAllProject)
+        ) * multiplier;
 
         // Use the specific ID for the practical marks input
         const practicalInput = document.getElementById(`practicalmarks_${reg}`);
@@ -368,9 +380,6 @@ input[type="number"] {
             practicalInput.dataset.max = '36';
             practicalInput.setAttribute('max', '36');
           }
-
-          // Calculate practical marks with multiplier
-          const practicalMarks = (((item.totalObtainedAllPractical || 0)/item.totalGivenAllPractical || 1) + ((item.totalObtainedAllProject || 0)/item.totalGivenAllProject || 1)) * multiplier;
 
           // Set the value
           practicalInput.value = practicalMarks.toFixed(2);
@@ -401,7 +410,6 @@ input[type="number"] {
           // Try alternative selector
           const altInput = document.querySelector(`input[name="practicalmarks[${reg}]"]`);
           if (altInput) {
-            const practicalMarks = ((item.totalObtainedAllPractical || 0) + (item.totalObtainedAllProject || 0)) * multiplier;
             altInput.value = practicalMarks.toFixed(2);
             altInput.dispatchEvent(new Event('input', { bubbles: true }));
             console.log(`Found by name selector, set to: ${practicalMarks.toFixed(2)}`);
