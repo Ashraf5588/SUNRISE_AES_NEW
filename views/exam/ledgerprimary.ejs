@@ -274,9 +274,76 @@
     }
 
     @media print {
-      .no-print { display: none; }
-      .ledger-container { box-shadow: none; padding: 0; }
-      .hidden-column { display: none !important; }
+      @page {
+        size: A4 landscape;
+        margin: 6mm;
+      }
+
+      body {
+        background: #fff !important;
+        color: #000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+
+      .no-print,
+      .ledger-school-header,
+      .ledger-container > hr,
+      table tfoot {
+        display: none !important;
+      }
+
+      .ledger-container {
+        box-shadow: none;
+        border: 0;
+        border-radius: 0;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+      }
+
+      .ledger-header-info {
+        margin: 0 0 4mm;
+        padding: 0;
+        border: 0;
+        text-align: center;
+      }
+
+      .ledger-header-info h2 {
+        color: #000 !important;
+        font-size: 11pt;
+        line-height: 1.15;
+        margin: 0;
+      }
+
+      .table-wrapper {
+        overflow: visible;
+      }
+
+      table {
+        width: 100%;
+        min-width: 0;
+        table-layout: auto;
+        font-size: 6.5pt;
+      }
+
+      table thead th,
+      table tbody td {
+        padding: 2px 3px;
+        white-space: normal;
+      }
+
+      table thead {
+        display: table-header-group;
+      }
+
+      table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
       .fixed-column {
         position: static;
       }
@@ -400,18 +467,17 @@
       <button type="button" onclick="exportToExcel()" class="btn-excel">Export to Excel</button>
     </div>
     
-    <div class="ledger-school-header">
+    <div class="ledger-school-header no-print">
       <img src="/image.png" alt="School Logo" class="school-logo">
       <div class="school-info">
         <h1><%= marksheetSetups && marksheetSetups.length > 0 ? marksheetSetups[0].schoolName : 'School Name' %></h1>
         <h3><%= marksheetSetups && marksheetSetups.length > 0 ? marksheetSetups[0].address : '' %> | <%= marksheetSetups && marksheetSetups.length > 0 ? marksheetSetups[0].phone : '' %> | <%= marksheetSetups && marksheetSetups.length > 0 ? marksheetSetups[0].email : '' %></h3>
       </div>
     </div>
-    <hr>
+    <hr class="no-print">
     
     <div class="ledger-header-info">
-      <h2>Student Ledger - Primary (Class <%= studentClass %>)</h2>
-      <p><strong>Class:</strong> <%= studentClass %> - <%= section %> &nbsp;|&nbsp; <strong>Terminal:</strong> <%= terminal %> &nbsp;|&nbsp; <strong>Year:</strong> <%= academicYear %></p>
+      <h2>Class <%= studentClass %> - <%= section %> | <%= uniqueSubjects.join(', ') %> | <%= terminal %> | Academic Year: <%= academicYear %></h2>
     </div>
 
     <div class="table-wrapper">
