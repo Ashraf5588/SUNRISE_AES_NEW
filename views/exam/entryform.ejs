@@ -374,6 +374,10 @@ input[type="number"] {
         else if (subject === "SOCIAL" || subject === "HAMRO HETAUDA" || subject === "LOCAL") {
           practicalMarks =(item.totalObtainedAllPractical) * multiplier;
         }
+        if(subject =="HEALTH")
+        {
+           practicalMarks =(item.totalObtainedAllPractical+item.totalObtainedAllProject) * multiplier;
+        }
          else {
           practicalMarks = averageMarks(
             Number(item.totalObtainedAllPractical) + Number(item.totalObtainedAllProject),
