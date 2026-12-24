@@ -1194,26 +1194,35 @@ exports.getPracticalSlipData = async (req, res, next) => {
       let totalDoneAllProject = 0;
       let totalPracticalproject = 0;
       let totalPractical = 0;
+      const isMathematicsSubject = ["MATHEMATICS", "O.MATH", "OPT.MATH"].includes(normalizeText(subject).toUpperCase());
 
       lessonData.forEach((lesson) => {
         lesson.units.forEach((unit) => {
-          const studentUnit = student.unit?.find(u => u.unitName === unit.unitName) || { practicals: [], projectWorks: [] };
-
           const totalPracticalGiven = unit.practicals?.length || 0;
-          const totalPracticalDone = studentUnit.practicals?.length || 0;
-          const obtainedPracticalMarks = studentUnit.practicals?.reduce((sum, p) => sum + (p.practicalMarks || 0), 0);
-
-          const totalProjectGiven = unit.projectworks?.length || 0;
-          const totalProjectDone = studentUnit.projectWorks?.length || 0;
-          const obtainedProjectMarks = studentUnit.projectWorks?.reduce((sum, p) => sum + (p.projectMarks || 0), 0);
+          const totalProjectGiven = isMathematicsSubject
+            ? totalPracticalGiven
+            : (unit.projectworks?.length || 0);
 
           totalGivenAllPractical += totalPracticalGiven;
           totalGivenAllProject += totalProjectGiven;
-          totalObtainedAllPractical += obtainedPracticalMarks;
-          totalObtainedAllProject += obtainedProjectMarks;
-          totalDoneAllPractical += totalPracticalDone;
-          totalDoneAllProject += totalProjectDone;
         });
+      });
+
+      const savedUnits = Array.isArray(student.unit) ? student.unit : [];
+      savedUnits.forEach((unit) => {
+        const practicals = Array.isArray(unit.practicals) ? unit.practicals : [];
+        const projectWorks = Array.isArray(unit.projectWorks) ? unit.projectWorks : [];
+
+        totalDoneAllPractical += practicals.length;
+        totalDoneAllProject += projectWorks.length;
+        totalObtainedAllPractical += practicals.reduce(
+          (sum, practical) => sum + (Number(practical.practicalMarks) || 0),
+          0
+        );
+        totalObtainedAllProject += projectWorks.reduce(
+          (sum, project) => sum + (Number(project.projectMarks) || 0),
+          0
+        );
       });
 
       const isHigherClass = studentClass > 8 || ["Nine", "Ten", "TEN", "9", "10", "nine", "ten"].includes(String(studentClass).toLowerCase());
