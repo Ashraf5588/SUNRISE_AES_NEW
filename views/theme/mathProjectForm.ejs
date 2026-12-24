@@ -1172,6 +1172,53 @@ document.querySelectorAll(".marks-radio").forEach(radio => {
   </script>
 <!-- Project total calculation -->
 <script>
+function normalizeProjectCriterionText(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function restoreProjectRadioSelections(projectRadios, criteria) {
+  const radios = Array.from(projectRadios);
+  const radioGroups = new Map();
+  radios.forEach(radio => {
+    if (!radioGroups.has(radio.name)) radioGroups.set(radio.name, []);
+    radioGroups.get(radio.name).push(radio);
+  });
+  const groupNames = Array.from(radioGroups.keys());
+
+  criteria.forEach((criterion, criteriaIdx) => {
+    const mark = normalizeProjectCriterionText(criterion.projectIndicatorMarks);
+    const indicator = normalizeProjectCriterionText(criterion.projectIndicator);
+    const assessmentBasis = normalizeProjectCriterionText(criterion.projectAdhar);
+    const hasCriterionIdentity = indicator || assessmentBasis;
+    const savedIndex = criterion.projectCriteriaIndex;
+    const fallbackIndex = savedIndex !== undefined && savedIndex !== null && Number.isInteger(Number(savedIndex))
+      ? Number(savedIndex)
+      : criteriaIdx;
+    const fallbackGroup = groupNames[fallbackIndex];
+    const candidateRadios = hasCriterionIdentity
+      ? radios
+      : (radioGroups.get(fallbackGroup) || radios);
+
+    const matchingRadio = candidateRadios.find(radio => {
+      const [radioMark, radioIndicator, radioAssessmentBasis] = String(radio.value || '')
+        .split('||')
+        .map(normalizeProjectCriterionText);
+      return radioMark === mark &&
+        (!indicator || radioIndicator === indicator) &&
+        (!assessmentBasis || radioAssessmentBasis === assessmentBasis);
+    });
+
+    if (matchingRadio) matchingRadio.checked = true;
+  });
+}
+
+function sumProjectRadioMarks(radios) {
+  return Array.from(radios).reduce((sum, radio) => {
+    const marks = Number.parseFloat(String(radio.value).split('||')[0].trim());
+    return sum + (Number.isFinite(marks) ? marks : 0);
+  }, 0);
+}
+
 document.querySelectorAll(".marks-radio-project").forEach(radio => {
   radio.addEventListener("change", e => {
     let group = e.target.dataset.project;   // e.g. "0-1"
@@ -1179,9 +1226,7 @@ document.querySelectorAll(".marks-radio-project").forEach(radio => {
 
     // सबै radio जसमा data-practical = यो group छ, र checked
     let checked = document.querySelectorAll(`input[data-project="${group}"]:checked`);
-    let total = Array.from(checked).reduce((sum, r) => sum + parseInt(r.value), 0);
-
-    totalInput.value = total;
+    totalInput.value = sumProjectRadioMarks(checked);
   });
 });
   </script>
@@ -1296,40 +1341,13 @@ if(unit.projectWorks && Array.isArray(unit.projectWorks)) {
     if (project.criteria && Array.isArray(project.criteria)) {
       // Get all radios for this project
       let allRadios = document.querySelectorAll(`input[data-project="${unitIdx}-${projectIdx}"]`);
-      
-      // Group radios by their name attribute
-      let radioGroups = {};
-      allRadios.forEach(radio => {
-        if (!radioGroups[radio.name]) {
-          radioGroups[radio.name] = [];
-        }
-        radioGroups[radio.name].push(radio);
-      });
-      
-      // Match criteria with radio groups (in order)
-      let groupNames = Object.keys(radioGroups);
-      project.criteria.forEach((c, criteriaIdx) => {
-        if (criteriaIdx < groupNames.length) {
-          let mark = c.projectIndicatorMarks.toString().trim();
-          let radiosInGroup = radioGroups[groupNames[criteriaIdx]];
-          
-          // Find and check the matching radio in this specific group
-          let matchingRadio = radiosInGroup.find(radio => 
-            radio.value.split('||')[0].trim() === mark
-          );
-          
-          if (matchingRadio) {
-            matchingRadio.checked = true;
-          }
-        }
-      });
+      restoreProjectRadioSelections(allRadios, project.criteria);
     }
 
     // Update total
     let totalInput = document.getElementById(`project-total-${unitIdx}-${projectIdx}`);
     let checked = document.querySelectorAll(`input[data-project="${unitIdx}-${projectIdx}"]:checked`);
-    let total = Array.from(checked).reduce((sum, r) => sum + parseInt(r.value), 0);
-    totalInput.value = total;
+    totalInput.value = sumProjectRadioMarks(checked);
 
     // Load Project Images
     const previewDiv = document.getElementById(`imagePreview_${unitIdx}_${projectIdx}`);

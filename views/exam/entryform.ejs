@@ -364,10 +364,21 @@ input[type="number"] {
         const item = marksData[reg];
         console.log(`Processing reg: ${reg}`, item);
 
-        const practicalMarks = (
+        if(subject=="SCIENCE")
+      {
+const practicalMarks = (
           averageMarks(item.totalObtainedAllPractical, item.totalGivenAllPractical) +
           averageMarks(item.totalObtainedAllProject, item.totalGivenAllProject)
         ) * multiplier;
+      }
+      else
+      {
+        const practicalMarks = (
+          averageMarks((item.totalObtainedAllPractical+item.totalObtainedAllProject), item.totalGivenAllPractical) 
+        ) * multiplier;
+        
+      }
+        
 
         // Use the specific ID for the practical marks input
         const practicalInput = document.getElementById(`practicalmarks_${reg}`);
