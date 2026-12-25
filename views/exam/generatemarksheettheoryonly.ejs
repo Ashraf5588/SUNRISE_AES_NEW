@@ -217,7 +217,7 @@
     .student-info {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      margin-top: 10px;
+      margin-top: -5px;
       gap: 8px;
       font-size: 16px;
       border: 1px solid #000;
@@ -278,7 +278,9 @@
 
     .summary {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
+      gap: 8px 16px;
       margin-top: 12px;
       font-weight: 700;
       border: 2px solid #000;
@@ -286,31 +288,10 @@
       font-size: 13px;
     }
 
-    .remark-box {
-      margin-top: 12px;
-      padding: 10px;
-      border: 1px solid #000;
-      background: #fff;
-      min-height: 40px;
-      flex: 1;
-    }
-
-    .notes-row {
-      display: flex;
-      gap: 10px;
-      margin-top: 8px;
-      align-items: stretch;
-    }
-
-    .notes-row .remark-box {
-      margin-top: 0;
-      flex: 1;
-    }
-
     .issued-box {
       flex: 0 0 180px;
-      border: 1px solid #000;
-      border-radius: 4px;
+      
+     
       background: #fff;
       padding: 10px;
       font-size: 13px;
@@ -595,10 +576,6 @@
 
       table th, table td {
         padding: 3px 4px;
-      }
-
-      .notes-row {
-        flex-direction: column;
       }
 
       .issued-box {
@@ -1004,20 +981,11 @@
             const issuedDate = attendanceTerminalSetup?.resultpublishdate || 'N/A';
           %>
           <div><span class="info-label">Attendance:</span> <span class="info-value"><%= studentAttendance %>/<%= attendanceWorkingDays || 'N/A' %></span></div>
-          
-        </div>
-
-        <!-- REMARKS -->
-        <div class="notes-row">
-          <div class="remark-box">
-            <b>Remarks:</b>
-            <% 
-              let gpaForRemark = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
-              let overallRemark = getOverallRemark(gpaForRemark, hasActualNG);
-            %>
-            <%= overallRemark %>
-          </div>
-         
+          <%
+            let gpaForRemark = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
+            let overallRemark = getOverallRemark(gpaForRemark, hasActualNG);
+          %>
+          <div><b>Remarks:</b> <%= overallRemark %></div>
         </div>
 
         <!-- SIGNATURES -->
