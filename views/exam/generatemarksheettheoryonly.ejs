@@ -207,10 +207,10 @@
       color: #000;
       margin-top: 10px;
       text-transform: uppercase;
-      font-size: 20px;
+      font-size: 25px;
       border: 1px solid #000;
       display: inline-block;
-      padding: 5px 15px;
+      padding: 5px 24px;
       border-radius: 20px;
     }
 
@@ -899,7 +899,6 @@
             <% 
               let totalCredit = 0;
               let totalGradePoints = 0;
-              let totalAttendance = 0;
               let hasActualNG = false;
               let hasAbsent = false;
             %>
@@ -943,10 +942,6 @@
                   totalGradePoints += thGP * theoryCreditHour;
                 }
                 
-                // Store attendance if available
-                if (sub.attendance) {
-                  totalAttendance = sub.attendance;
-                }
               %>
 
               <tr>
@@ -990,7 +985,20 @@
         <!-- SUMMARY -->
         <div class="summary">
           <div>Total Credit Hours: <%= totalCredit %></div>
-          <div><span class="info-label">Attendance:</span> <span class="info-value"><%= totalAttendance || 'N/A' %></span></div>
+          <%
+            const attendanceSubject = data.subjects.find(sub => sub.subject === 'NEPALI') || data.subjects[0];
+            const yearSetup = (marksheetSetups || []).find(setup => String(setup.academicYear) === String(academicYear));
+            const attendanceTerminalSetup = yearSetup?.terminals?.find(
+              item => String(item.name || '').trim().toUpperCase() === String(terminal || '').trim().toUpperCase()
+            );
+            const attendanceWorkingDays = Math.max(Number(attendanceTerminalSetup?.workingDays) || 0, 0);
+            const studentAttendance = Math.min(
+              Math.max(Number(attendanceSubject?.attendance) || 0, 0),
+              attendanceWorkingDays
+            );
+            const issuedDate = attendanceTerminalSetup?.resultpublishdate || 'N/A';
+          %>
+          <div><span class="info-label">Attendance:</span> <span class="info-value"><%= studentAttendance %>/<%= attendanceWorkingDays || 'N/A' %></span></div>
           
         </div>
 
@@ -1041,7 +1049,7 @@
               <td>Below 35% : NG</td>
             </tr>
           </table>
-           <div class="issued-box"><b>Issued Date:</b>&nbsp;2083-04-31</div>
+           <div class="issued-box"><b>Issued Date:</b>&nbsp;<%= issuedDate %></div>
         </div>
       </div>
     </div>
@@ -1137,7 +1145,7 @@
                           .subject { text-align: left; }
                           .header { text-align: center; }
                           .school-name { font-size: 24px; font-weight: bold; }
-                          .report-title { font-size: 18px; font-weight: bold; }
+                          .report-title { font-size: 20px; font-weight: bold; }
                           .student-info { margin: 10px 0; }
                           .summary { margin: 10px 0; font-weight: bold; }
                         </style>
