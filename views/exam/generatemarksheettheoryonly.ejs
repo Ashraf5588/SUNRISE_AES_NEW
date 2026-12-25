@@ -891,7 +891,7 @@
               <th class="col-theorymarks" style="width:15%">Obtained Th Marks</th>
               <th>Grade Point</th>
               <th class="col-grade" style="width:12%">Grade</th>
-              <th class="col-finalgrade" style="width:12%">Final Grade</th>
+              
               <th class="col-remarks" style="width:19%">Remarks</th>
             </tr>
           </thead>
@@ -901,12 +901,14 @@
               let totalGradePoints = 0;
               let totalAttendance = 0;
               let hasActualNG = false;
+              let hasAbsent = false;
             %>
 
             <% sortedSubjects.forEach((sub, index) => { 
               // Get display name for subject
               const displaySubjectName = getDisplaySubjectName(sub.subject);
               const isAbsent = String(sub.status || '').trim().toUpperCase() === 'ABSENT';
+              if (isAbsent) hasAbsent = true;
             %>
               <% 
                 let thP = (sub.theorymarks / sub.theoryfullmarks) * 100;
@@ -954,7 +956,7 @@
                 <td class="col-theorymarks"><%= isAbsent ? 'Ab' : sub.theorymarks %> <%= !isAbsent && sub.theorymarks < sub.passMarks ? '*' : '' %></td>
                 <td class="col-gp"><%= isAbsent ? '-' : thGP.toFixed(2) %></td>
                 <td class="col-grade"><%= isAbsent ? '-' : finalGrade %></td>
-                <td class="col-finalgrade"><%= isAbsent ? '-' : finalGrade %></td>
+                
                 <td class="col-remarks"><%= isAbsent ? '-' : getSubjectRemark(finalGrade) %></td>
               </tr>
             <% }) %>
@@ -966,7 +968,11 @@
             <% 
               let gpaForDisplay = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
               gpaForDisplay = roundToTwo(gpaForDisplay);
-              if (hasActualNG) { 
+              if (hasAbsent) {
+            %>
+            Absent
+            <%
+              } else if (hasActualNG) {
             %>
          -
             <% 

@@ -910,6 +910,7 @@
               let totalGradePoints = 0;
               let totalAttendance = 0;
               let hasActualNG = false;
+              let hasAbsent = false;
             %>
 
             <%
@@ -924,6 +925,7 @@
               // Get display name for subject
               const displaySubjectName = getDisplaySubjectName(sub.subject);
               const isAbsent = String(sub.status || '').trim().toUpperCase() === 'ABSENT';
+              if (isAbsent) hasAbsent = true;
               
               // Check if student has passed
               let isPassed = true;
@@ -1007,7 +1009,11 @@
             <% 
               let gpaForDisplay = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
               gpaForDisplay = roundToTwo(gpaForDisplay);
-              if (hasActualNG) { 
+              if (hasAbsent) {
+            %>
+            Absent
+            <%
+              } else if (hasActualNG) {
             %>
            -
             <% 

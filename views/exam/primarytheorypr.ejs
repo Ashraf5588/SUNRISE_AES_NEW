@@ -564,9 +564,14 @@
     /* Print Styles */
     @media print {
       body, html {
+        width: 210mm;
+        height: auto;
+        min-height: 0;
         background: #fff;
         margin: 0;
         padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
 
       .no-print {
@@ -574,7 +579,8 @@
       }
 
       .sheets-container {
-        max-width: 100%;
+        width: 210mm;
+        max-width: 210mm;
         padding: 0;
         margin: 0;
       }
@@ -584,170 +590,28 @@
         flex-direction: column;
         box-shadow: none;
         margin: 0;
-        padding: 4mm;
+        padding: 10mm;
         width: 210mm;
         height: 297mm;
+        min-height: 297mm;
         max-height: 297mm;
+        max-width: 210mm;
+        overflow: visible;
         page-break-after: always;
         page-break-inside: avoid;
-        max-width: 210mm;
-        overflow: hidden;
       }
 
       .border-frame {
         flex: 1;
+        width: 100%;
         height: auto;
         min-height: 0;
         border: 3px double #000;
-        padding: 6px;
-        justify-content: space-between;
-        gap: 4mm;
+        padding: 15px;
       }
 
       .sheet:last-child {
         page-break-after: auto;
-      }
-
-      .sheet .watermark {
-        opacity: 0.06;
-      }
-
-      .school-name {
-        margin-bottom: 2px;
-        font-size: 23px;
-      }
-
-      .header {
-        gap: 8px;
-        padding-bottom: 5px;
-        margin-bottom: 5px;
-      }
-
-      .logo {
-        width: 64px;
-        height: 64px;
-        flex-basis: 64px;
-      }
-
-      .school-meta {
-        font-size: 9px;
-        line-height: 1.1;
-      }
-
-      .report-title {
-        margin-top: 4px;
-        padding: 3px 10px;
-        font-size: 12px;
-        line-height: 1.1;
-      }
-
-      .report-title div:last-child {
-        margin-top: 2px !important;
-        font-size: 12px !important;
-      }
-
-      table {
-        margin-top: 5px;
-        font-size: 11px;
-      }
-
-      table th, table td {
-        padding: 4px 5px;
-        border-width: 1px;
-        font-size: 11px;
-        line-height: 1.1;
-      }
-
-      table th {
-        font-size: 11px;
-      }
-
-      .student-info {
-        gap: 3px 8px;
-        margin-top: 8px;
-        padding: 8px;
-        font-size: 12px;
-        line-height: 1.2;
-      }
-
-      .info-label {
-        min-width: 0;
-      }
-
-      .summary {
-        margin-top: 8px;
-        padding: 7px;
-        border-width: 1px;
-        font-size: 12px;
-        line-height: 1.2;
-      }
-
-      .remark-box {
-        flex: none;
-        max-height: none;
-        min-height: 0;
-        margin-top: 8px;
-        padding: 7px;
-        font-size: 12px;
-        line-height: 1.2;
-      }
-
-      .grading-scale {
-        margin-top: 8px;
-        font-size: 11px;
-      }
-
-      .grading-scale table {
-        margin-top: 0;
-      }
-
-      .grading-scale table th,
-      .grading-scale table td {
-        padding: 3px 5px;
-        font-size: 10px;
-        line-height: 1.15;
-      }
-
-      .sign-row {
-        align-items: flex-end;
-        gap: 12px;
-        margin-top: 8px;
-        padding: 0 10px;
-      }
-
-      .sign {
-        height: 60px;
-        min-height: 0;
-        gap: 4px;
-      }
-
-      .sign .sign-img,
-      .sign .sign-placeholder {
-        max-width: 80px;
-        max-height: 30px;
-      }
-
-      .sign .sign-placeholder {
-        width: 70px;
-        height: 30px;
-      }
-
-      .sign .line {
-        padding-top: 4px;
-        font-size: 11px;
-        line-height: 1.1;
-      }
-
-      .marksheet-notes {
-        margin-top: 6px;
-        font-size: 10px;
-        line-height: 1.15;
-      }
-
-      .issued-date {
-        margin-top: 2px !important;
-        font-size: 10px;
-        line-height: 1.1;
       }
 
       .form-selector-panel {
@@ -1138,6 +1002,7 @@
         let m;
         let totalGradePoints = 0;
         let hasActualNG = false; // Track only actual NG grades
+        let hasAbsent = false;
         %>
 
         <% sortedSubjects.forEach((sub, index) => { 
@@ -1145,6 +1010,7 @@
           const displaySubjectName = getDisplaySubjectName(sub.subject);
           // Check if student is Absent
           const isAbsent = isAb(sub.theorymarks);
+          if (isAbsent) hasAbsent = true;
         %>
 
         <% 
@@ -1242,7 +1108,11 @@
                   let gpaForDisplay = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
                   // Round GPA to 2 decimal places
                   gpaForDisplay = roundToTwo(gpaForDisplay);
-                  if (hasActualNG) { 
+                  if (hasAbsent) {
+                %>
+                Absent
+                <%
+                  } else if (hasActualNG) {
                 %>
                 NG
                 <% 
