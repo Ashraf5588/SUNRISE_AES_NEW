@@ -219,7 +219,7 @@
       grid-template-columns: 1fr 1fr;
       margin-top: 10px;
       gap: 8px;
-      font-size: 14px;
+      font-size: 16px;
       border: 1px solid #000;
       padding: 10px;
     }
@@ -228,13 +228,18 @@
       font-weight: 700;
       color: #000;
       min-width: 120px;
-      font-size: 16px;
+      font-size: 17px;
     }
 
     .info-value {
       font-weight: 600;
       color: #000;
-      font-size: 16px;
+      font-size: 17px;
+    }
+
+    .student-name {
+      font-size: 18px;
+      font-weight: 700;
     }
 
     table {
@@ -875,7 +880,7 @@
 
         <!-- Student Info -->
         <div class="student-info">
-          <div><span class="info-label">Student Name:</span> <span class="info-value"><%= data.name %></span></div>
+          <div><span class="info-label">Student Name:</span> <span class="info-value student-name"><%= data.name %></span></div>
           <div><span class="info-label">Roll No:</span> <span class="info-value"><%= data.roll %></span></div>
           <div><span class="info-label">Class:</span> <span class="info-value"><%= studentClass %></span></div>
           <div><span class="info-label">Section:</span> <span class="info-value"><%= section %></span></div>
@@ -888,7 +893,7 @@
               <th style="width:5%">S.N</th>
               <th style="width:25%">Subject</th>
               <th style="width:12%">Credit Hour</th>
-              <th class="col-theorymarks" style="width:15%">Obtained Th Marks</th>
+              <th class="col-theorymarks" style="width:15%">Theory Marks</th>
               <th>Grade Point</th>
               <th class="col-grade" style="width:12%">Grade</th>
               
