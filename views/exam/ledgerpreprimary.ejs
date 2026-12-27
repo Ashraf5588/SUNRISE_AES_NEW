@@ -276,11 +276,111 @@
     }
 
     @media print {
-      .no-print { display: none; }
-      .ledger-container { box-shadow: none; padding: 0; }
-      .hidden-column { display: none !important; }
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+
+      html,
+      body {
+        width: 100%;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        color: #000;
+      }
+
+      .no-print,
+      .exam-sidenav,
+      .exam-sidenav-mobile-toggle,
+      .exam-sidenav-backdrop,
+      .ledger-school-header,
+      hr {
+        display: none !important;
+      }
+
+      .ledger-container {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        border-radius: 0;
+        box-shadow: none;
+        overflow: visible;
+      }
+
+      .ledger-header-info {
+        margin: 0 0 5mm;
+        padding: 0;
+        border: 0;
+        text-align: center;
+      }
+
+      .ledger-header-info h2 {
+        display: none;
+      }
+
+      .ledger-header-info p {
+        margin: 0;
+        color: #000;
+        font-size: 10pt;
+        font-weight: 700;
+        text-align: center;
+      }
+
+      .table-wrapper {
+        width: 100%;
+        overflow: visible;
+      }
+
+      table {
+        width: 100% !important;
+        min-width: 0 !important;
+        table-layout: fixed;
+        font-size: 6.5pt;
+        page-break-inside: avoid;
+      }
+
+      table thead th,
+      table tbody td,
+      table tfoot th,
+      table tfoot td {
+        padding: 2px 3px;
+        border: 1px solid #000;
+        background: #fff !important;
+        color: #000 !important;
+        box-shadow: none;
+        text-align: center;
+        vertical-align: middle;
+        white-space: normal;
+      }
+
+      table thead {
+        display: table-header-group;
+      }
+
+      table tbody tr,
+      table tfoot tr {
+        page-break-inside: avoid;
+      }
+
+      .hidden-column,
       .fixed-column {
         position: static;
+      }
+
+      .hidden-column {
+        display: none !important;
+      }
+
+      .status-fail,
+      .status-pass,
+      .status-ng,
+      .status-ab,
+      .text-ab {
+        background: #fff !important;
+        color: #000 !important;
+        font-weight: normal;
       }
     }
 
