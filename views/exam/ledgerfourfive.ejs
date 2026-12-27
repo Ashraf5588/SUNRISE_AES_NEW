@@ -553,11 +553,18 @@
                 <% const subjectData = data.subjectMap[sub]; %>
                 <% if(subjectData){ 
                   const practicalMarks = Number(subjectData.practicalmarks) || 0;
-                  let theoryMarks = subjectData.theorymarks || 0;
+                  const rawTheoryMarks = subjectData.theorymarks ?? subjectData.theoryMarks ?? 0;
+                  const normalizedTheoryMarks = String(rawTheoryMarks).trim().toLowerCase();
+                  const isAbsent = subjectData.isAb === true
+                    || String(subjectData.status || '').trim().toLowerCase() === 'absent'
+                    || normalizedTheoryMarks === 'ab'
+                    || normalizedTheoryMarks === 'absent'
+                    || normalizedTheoryMarks === '0.000001';
+                  const theoryMarks = isAbsent ? 'Ab' : rawTheoryMarks;
                   let passMarks = subjectData.passMarks || 0;
                   
-                  const totalMarks = (theoryMarks || 0) + (practicalMarks || 0);
-                  const isFail = theoryMarks !== null && theoryMarks !== undefined && theoryMarks < passMarks;
+                  const totalMarks = (isAbsent ? 0 : Number(theoryMarks) || 0) + (practicalMarks || 0);
+                  const isFail = !isAbsent && theoryMarks !== null && theoryMarks !== undefined && Number(theoryMarks) < passMarks;
                 %>
                 <td class="subject-<%= index %> col-th <%= isFail ? 'status-fail' : '' %>"><%= theoryMarks !== null && theoryMarks !== undefined ? theoryMarks : '-' %></td>
                 <td class="subject-<%= index %> col-pr"><%= practicalMarks !== null && practicalMarks !== undefined ? practicalMarks : '-' %></td>
