@@ -124,7 +124,7 @@
 
     .sidebar-footer .sidebar-link { color: #aebdd2; }
 
-    .dashboard-main { min-height: 100vh; margin-left: 264px; }
+    .dashboard-main { min-height: 100vh; }
 
     .dashboard-container {
       width: min(100%, 1500px);
@@ -463,22 +463,7 @@
     </div>
   </div>
   <div class="dashboard-shell" id="dashboardShell">
-    <aside class="dashboard-sidebar" id="dashboardSidebar" aria-label="Exam dashboard navigation">
-      <a class="sidebar-brand" href="/" aria-label="Sunrise AES home">
-        <img src="/image.png" alt="">
-        <span class="brand-copy"><strong></strong><small>Exam Management</small></span>
-      </a>
-      <div class="sidebar-label">Workspace</div>
-      <nav class="sidebar-nav">
-        <a class="sidebar-link active" href="#overview" aria-current="page"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Overview</span></a>
-        <a class="sidebar-link" href="#exam"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Exam</span></a>
-        <a class="sidebar-link" href="#reports"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Report &amp; Analysis</span></a>
-        <a class="sidebar-link" href="#configuration"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>System Configuration</span></a>
-      </nav>
-      <div class="sidebar-footer">
-        <a class="sidebar-link" href="/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Main Dashboard</span></a>
-      </div>
-    </aside>
+    <%- include('../partials/examsidenav', { currentPage: typeof currentPage !== 'undefined' ? currentPage : 'exammanagement' }) %>
     <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
     <main class="dashboard-main">
       <div class="mobile-topbar">
@@ -496,6 +481,7 @@
         <p class="dashboard-subtitle">Manage marks, generate student reports, and configure examination workflows from one place.</p>
       </div>
       <div class="header-actions">
+        <a class="header-action" href="/"><i class="fa-solid fa-house" aria-hidden="true"></i> Home</a>
         <a class="header-action" href="/examform"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Marks</a>
         <a class="header-action primary" href="/ledger"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Generate Ledger</a>
       </div>

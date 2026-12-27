@@ -1,0 +1,92 @@
+<link rel="stylesheet" href="/exam-sidenav.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<aside class="exam-sidenav" id="examSidenav" aria-label="Exam management navigation">
+  <div class="exam-sidenav-top">
+    <button class="exam-sidenav-collapse" type="button" id="examSidenavCollapse" aria-label="Collapse exam navigation" aria-expanded="true">
+      <i class="fa-solid fa-angles-left" aria-hidden="true"></i>
+      <span>Collapse</span>
+    </button>
+  </div>
+  <a class="exam-sidenav-brand" href="/" aria-label="Sunrise AES home">
+    <img src="/image.png" alt="">
+    <span class="exam-sidenav-brand-copy">
+      <small>Exam Management</small>
+    </span>
+  </a>
+
+  <div class="exam-sidenav-label">Workspace</div>
+  <nav class="exam-sidenav-nav">
+    <a class="exam-sidenav-link <%= typeof currentPage !== 'undefined' && currentPage === 'exammanagement' ? 'active' : '' %>" href="/exammanagement" title="Exam dashboard">
+      <i class="fa-solid fa-house" aria-hidden="true"></i>
+      <span>Exam Dashboard</span>
+    </a>
+    <a class="exam-sidenav-link" href="/formatchoose" title="Generate marksheet">
+      <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+      <span>Generate Marksheet</span>
+    </a>
+    <a class="exam-sidenav-link" href="/ledger" title="Student ledger">
+      <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+      <span>Student Ledger</span>
+    </a>
+    <a class="exam-sidenav-link" href="/entry-counter" title="Entry counter">
+      <i class="fa-solid fa-list-check" aria-hidden="true"></i>
+      <span>Entry Counter</span>
+    </a>
+    <a class="exam-sidenav-link" href="/analytics" title="Exam analytics">
+      <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
+      <span>Exam Analytics</span>
+    </a>
+    <a class="exam-sidenav-link" href="/admin/entrypagesetup" title="Entry form setup">
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+      <span>Entry Form Setup</span>
+    </a>
+  </nav>
+
+  <div class="exam-sidenav-footer">
+    <a class="exam-sidenav-link" href="/" title="Go to home">
+      <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+      <span>Go to Home</span>
+    </a>
+  </div>
+</aside>
+<div class="exam-sidenav-backdrop" id="examSidenavBackdrop" aria-hidden="true"></div>
+<button class="exam-sidenav-mobile-toggle" type="button" id="examSidenavMobileToggle" aria-label="Open exam navigation" aria-expanded="false">
+  <i class="fa-solid fa-bars" aria-hidden="true"></i>
+</button>
+<script>
+  (function () {
+    var body = document.body;
+    var sidenav = document.getElementById('examSidenav');
+    var collapse = document.getElementById('examSidenavCollapse');
+    var mobileToggle = document.getElementById('examSidenavMobileToggle');
+    var backdrop = document.getElementById('examSidenavBackdrop');
+
+    body.classList.add('exam-sidenav-page');
+    if (localStorage.getItem('examSidenavCollapsed') === 'true') {
+      body.classList.add('exam-sidenav-collapsed');
+      collapse.setAttribute('aria-expanded', 'false');
+      collapse.setAttribute('aria-label', 'Expand exam navigation');
+      collapse.innerHTML = '<i class="fa-solid fa-angles-right" aria-hidden="true"></i><span>Expand</span>';
+    }
+
+    function updateCollapse() {
+      var collapsed = body.classList.toggle('exam-sidenav-collapsed');
+      localStorage.setItem('examSidenavCollapsed', collapsed ? 'true' : 'false');
+      collapse.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      collapse.setAttribute('aria-label', collapsed ? 'Expand exam navigation' : 'Collapse exam navigation');
+      collapse.innerHTML = '<i class="fa-solid fa-angles-' + (collapsed ? 'right' : 'left') + '" aria-hidden="true"></i><span>' + (collapsed ? 'Expand' : 'Collapse') + '</span>';
+    }
+
+    function closeMobile() {
+      body.classList.remove('exam-sidenav-mobile-open');
+      if (mobileToggle) mobileToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    if (collapse) collapse.addEventListener('click', updateCollapse);
+    if (mobileToggle) mobileToggle.addEventListener('click', function () {
+      var open = body.classList.toggle('exam-sidenav-mobile-open');
+      mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    if (backdrop) backdrop.addEventListener('click', closeMobile);
+  }());
+</script>

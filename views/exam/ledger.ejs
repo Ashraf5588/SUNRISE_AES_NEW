@@ -239,7 +239,9 @@
     }
   </style>
 </head>
-<body>
+<body class="ledger-page">
+  <%- include('../partials/examsidenav', { currentPage: 'exammanagement' }) %>
+  <div class="ledger-page-content">
   <!-- Selector Panel -->
   <div class="form-selector-panel no-print">
     <div class="form-selector-container">
@@ -255,22 +257,22 @@
         </select>
         
         <select name="classSection" id="classSection">
-          <option selected disabled>Choose Class & Section</option>
+          <option value="" disabled <%= !studentClass || !section ? 'selected' : '' %>>Choose Class & Section</option>
           <% studentClassdata.forEach((data)=>{%>
-            <option value="<%=data.studentClass%>-<%=data.section%>"><%=data.studentClass%> - <%=data.section%></option>
+            <option value="<%=data.studentClass%>-<%=data.section%>" <%= String(data.studentClass || '').trim().toLowerCase() === String(studentClass || '').trim().toLowerCase() && String(data.section || '').trim().toLowerCase() === String(section || '').trim().toLowerCase() ? 'selected' : '' %>><%=data.studentClass%> - <%=data.section%></option>
           <%})%>
         </select>
         <select name="terminals" id="terminal">
-          <option value="" selected disabled>Choose Terminal</option>
-          <% terminals.forEach((terminal)=>{%>
-            <option value="<%=terminal.terminal%>"><%=terminal.terminal%></option>
+          <option value="" disabled <%= !terminal ? 'selected' : '' %>>Choose Terminal</option>
+          <% terminals.forEach((terminalOption)=>{%>
+            <option value="<%=terminalOption.terminal%>" <%= String(terminalOption.terminal || '').trim().toLowerCase() === String(terminal || '').trim().toLowerCase() ? 'selected' : '' %>><%=terminalOption.terminal%></option>
           <% }) %>
         </select>
         <select name="academicYear" id="academicYear">
-          <option value="" selected disabled>Choose Academic Year</option>
+          <option value="" disabled <%= !academicYear ? 'selected' : '' %>>Choose Academic Year</option>
           <% currentYear = Number(marksheetSetups[0].academicYear) %>;
             <% for (let i = 0; i < 5; i++) { %>
-              <option value="<%= currentYear - i %>"><%= currentYear - i %></option>
+              <option value="<%= currentYear - i %>" <%= String(currentYear - i) === String(academicYear || '') ? 'selected' : '' %>><%= currentYear - i %></option>
             <% } %>
         </select>
       </div>
@@ -486,6 +488,7 @@
   </div>
 
   <!-- Scripts -->
+  </div>
   <script>
     document.addEventListener('DOMContentLoaded', function() {
       function refreshSubjectHeaders() {
