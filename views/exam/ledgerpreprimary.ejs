@@ -339,17 +339,11 @@
         width: 100% !important;
         min-width: 0 !important;
         table-layout: fixed;
-        font-size: 5.2pt;
+        font-size: 7.2pt;
         page-break-inside: auto;
         break-inside: auto;
         break-before: avoid;
         page-break-before: avoid;
-      }
-
-      table thead th,
-      table tbody td {
-        padding: 1px 2px;
-        line-height: 1.05;
       }
 
       table tfoot {
@@ -363,7 +357,7 @@
 
       table th:nth-child(2),
       table td.fixed-column-name {
-        width: 16%;
+        width: 18%;
         white-space: normal !important;
         overflow-wrap: anywhere;
         word-break: normal;
@@ -374,7 +368,7 @@
       table tbody td,
       table tfoot th,
       table tfoot td {
-        padding: 2px 3px;
+        padding: 3px 2px;
         border: 1px solid #000;
         background: #fff !important;
         color: #000 !important;
@@ -382,6 +376,18 @@
         text-align: center;
         vertical-align: middle;
         white-space: normal;
+      }
+
+      table thead th {
+        height: 8mm;
+        padding: 2mm 1mm;
+        line-height: 1.15;
+      }
+
+      table tbody td {
+        height: 7mm;
+        padding: 2mm 1mm;
+        line-height: 1.15;
       }
 
       table thead {
