@@ -314,6 +314,8 @@
         padding: 0;
         border: 0;
         text-align: center;
+        break-after: avoid;
+        page-break-after: avoid;
       }
 
       .ledger-header-info h2 {
@@ -337,8 +339,35 @@
         width: 100% !important;
         min-width: 0 !important;
         table-layout: fixed;
-        font-size: 6.5pt;
-        page-break-inside: avoid;
+        font-size: 5.2pt;
+        page-break-inside: auto;
+        break-inside: auto;
+        break-before: avoid;
+        page-break-before: avoid;
+      }
+
+      table thead th,
+      table tbody td {
+        padding: 1px 2px;
+        line-height: 1.05;
+      }
+
+      table tfoot {
+        display: none !important;
+      }
+
+      table th:first-child,
+      table td.fixed-column-roll {
+        width: 6%;
+      }
+
+      table th:nth-child(2),
+      table td.fixed-column-name {
+        width: 16%;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+        word-break: normal;
+        text-align: left !important;
       }
 
       table thead th,
@@ -361,12 +390,16 @@
 
       table tbody tr,
       table tfoot tr {
-        page-break-inside: avoid;
+        page-break-inside: auto;
+        break-inside: auto;
       }
 
       .hidden-column,
       .fixed-column {
         position: static;
+        left: auto;
+        right: auto;
+        z-index: auto;
       }
 
       .hidden-column {
