@@ -252,6 +252,8 @@
         padding: 0;
         margin: 0;
         font-size: 10px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
 
       .ledger-container {
@@ -279,8 +281,19 @@
       table#ledgerTable thead th,
       table#ledgerTable tbody td {
         padding: 3px 2px;
-        color:#000000 !important;
         border: 1px solid #ccc;
+      }
+
+      table#ledgerTable thead th {
+        background-color: #153b71 !important;
+        color: #fff !important;
+        border-color: #153b71 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      table#ledgerTable tbody td {
+        color: #000 !important;
       }
 
       /* Keep school header, but shrink a bit */

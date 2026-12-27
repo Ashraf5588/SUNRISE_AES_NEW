@@ -362,7 +362,7 @@
               const practicalMarks = subjectData.practicalmarks ?? subjectData.practicalMarks ?? 0;
               const totalMarks = Number(subjectData.totalmarks ?? subjectData.totalMarks ?? (Number(theoryMarks) + Number(practicalMarks)));
             %>
-            <td class="subject-<%= index %> col-th <%= theoryMarks < subjectData.passMarks ? 'status-fail' : '' %>"><%= theoryMarks %></td>
+            <td class="subject-<%= index %> col-th <%= !subjectData.isAb && theoryMarks < subjectData.passMarks ? 'status-fail' : '' %>"><%= subjectData.isAb ? 'Ab' : theoryMarks %></td>
             <td class="subject-<%= index %> col-pr"><%= practicalMarks %></td>
             <td class="subject-<%= index %> col-tot"><%= totalMarks.toFixed(2) %></td>
             <td class="subject-<%= index %> col-gp"><%= subjectData.isAb ? 'Ab' : Number(subjectData.finalGP ?? 0).toFixed(2) %></td>
