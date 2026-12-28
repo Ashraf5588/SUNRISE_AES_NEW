@@ -5,7 +5,8 @@ const studentSchema = new mongoose.Schema({
   "name": { type: String, required: false },
   "totalMarks": { type: Number, required: false },
 
-  "roll": { type: String, required: false,unique:true },
+  "roll": { type: String, required: false },
+  "questionSet": { type: String, enum: ['A', 'B', 'C', 'D'], default: null },
   "studentClass": { type: String, required: false },
 
   "section": { type: String, required: false },
@@ -8630,5 +8631,7 @@ const studentSchema = new mongoose.Schema({
 
 
 });
+
+studentSchema.index({ roll: 1, questionSet: 1 }, { unique: true, name: 'roll_questionSet_unique' });
 
 module.exports = {studentSchema};

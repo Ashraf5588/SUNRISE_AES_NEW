@@ -245,7 +245,38 @@
         studentClassdata: studentClassdata,
         terminals: terminals 
     }) %>
-      <div class="container">
+    <% if (hasQuestionSets && !selectedQuestionSet) { %>
+        <div class="container my-4">
+            <div class="card p-4 mx-auto" style="max-width: 520px;">
+                <h2 class="h4 mb-3">Choose Question Set</h2>
+                <form method="get" action="/forms/<%= subjectname %>/<%= studentClass %>/<%= section %>/<%= terminal %>">
+                    <label for="questionSetChoice" class="form-label">Select the set for this assessment</label>
+                    <select id="questionSetChoice" name="questionSet" class="form-select" required>
+                        <option value="" selected disabled>Choose a set</option>
+                        <% questionSetOptions.forEach(setName => { %>
+                            <option value="<%= setName %>"><%= setName === 'none' ? 'No set' : `Set ${setName}` %></option>
+                        <% }) %>
+                    </select>
+                    <button type="submit" class="btn btn-primary mt-3">Continue</button>
+                </form>
+            </div>
+        </div>
+    <% } %>
+    <% if (hasQuestionSets && selectedQuestionSet) { %>
+        <div class="container my-3">
+            <form method="get" action="/forms/<%= subjectname %>/<%= studentClass %>/<%= section %>/<%= terminal %>" class="d-flex align-items-center gap-2" style="max-width: 420px;">
+                <label for="activeQuestionSet" class="form-label mb-0">Question set</label>
+                <select id="activeQuestionSet" name="questionSet" class="form-select" onchange="this.form.submit()">
+                    <% questionSetOptions.forEach(setName => { %>
+                        <option value="<%= setName %>" <%= setName === selectedQuestionSet ? 'selected' : '' %>>
+                            <%= setName === 'none' ? 'No set' : `Set ${setName}` %>
+                        </option>
+                    <% }) %>
+                </select>
+            </form>
+        </div>
+    <% } %>
+      <div class="container" <%= hasQuestionSets && !selectedQuestionSet ? 'hidden' : '' %>>
         <div class="row">
             <div class="col-md-6">
                 <div class="info-card">
@@ -257,6 +288,9 @@
                         <div class="info-card-value"><%= subjectname %></div>
                         <div class="mt-2">Class <%= studentClass %> (<%= section %>)</div>
                         <div class="mt-1"><%= terminal %> Term</div>
+                        <% if (hasQuestionSets && selectedQuestionSet) { %>
+                            <div class="mt-1 fw-semibold"><%= selectedQuestionSet === 'none' ? 'No set' : `Set ${selectedQuestionSet}` %></div>
+                        <% } %>
                     </div>
                 </div>
             </div>
@@ -274,28 +308,29 @@
                                 <tr>
                                     <th>Roll</th>
                                     <th>Name</th>
-                <th>Total Marks</th>
-                <th>Action</th>
-</tr>
-<% totalcountmarks.sort((a, b) => Number(a.roll) - Number(b.roll)); %>
-<% totalcountmarks.forEach((marks, index) => { %>
-    <tr>
-    <td><%=marks.roll %></td>
-    <td><%=marks.name %></td>
-    <td><%=marks.totalMarks %></td> 
-
-    <td>
-     <a href="/edit-student/<%= marks._id %>/<%= marks.subject %>/<%= marks.studentClass %>/<%= marks.section %>/<%=terminal %>?controller=forms" class="action-btn edit-btn">
-                        <i class="fas fa-pencil-alt"></i>
-                      </a>
-                      <a href="/delete-student/<%= marks._id %>/<%= marks.subject %>/<%= marks.studentClass %>/<%= marks.section %>/<%=terminal %>?controller=forms" 
-                         onclick="return confirm('Are you sure you want to delete this student?');" 
-                         class="action-btn delete-btn">
-                        <i class="fas fa-trash-alt"></i>
-                      </a></td>
-        
-   <% }) %>
-   </tr>
+                                    <th>Total Marks</th>
+                                    <th>Set</th>
+                                    <th>Action</th>
+                                </tr>
+                                <% allEntries.sort((a, b) => Number(a.roll) - Number(b.roll)); %>
+                                <% allEntries.forEach(marks => { %>
+                                    <tr>
+                                        <td><%= marks.roll %></td>
+                                        <td><%= marks.name %></td>
+                                        <td><%= marks.totalMarks %></td>
+                                        <td><%= marks.questionSet ? `Set ${marks.questionSet}` : 'No set' %></td>
+                                        <td>
+                                            <a href="/edit-student/<%= marks._id %>/<%= marks.subject %>/<%= marks.studentClass %>/<%= marks.section %>/<%= terminal %>?controller=forms" class="action-btn edit-btn">
+                                                <i class="fas fa-pencil-alt"></i>
+                                            </a>
+                                            <a href="/delete-student/<%= marks._id %>/<%= marks.subject %>/<%= marks.studentClass %>/<%= marks.section %>/<%= terminal %>?controller=forms"
+                                               onclick="return confirm('Are you sure you want to delete this student?');"
+                                               class="action-btn delete-btn">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                <% }) %>
 
              </table> 
 
@@ -308,18 +343,27 @@
             </div>
         </div>
 
-    <div class="container">
+    <div class="container" <%= hasQuestionSets && !selectedQuestionSet ? 'hidden' : '' %>>
         <form action="/forms/<%=subjectname%>/<%=studentClass%>/<%=section%>/<%=terminal%>" method="POST" enctype="application/x-www-form-urlencoded">
             <section class="mb-5">
                 <h2 class="section-title">Student Information</h2>
                 <center style="color: rgb(231, 135, 1);">Click on student name to autofill the form</center>
-                <div class="student-list-scroll" id="studentList" data-student-class="<%= studentClass %>" data-section="<%= section %>" data-subject="<%= subjectname %>" data-terminal="<%= terminal %>">
+                <div class="student-list-scroll" id="studentList" data-student-class="<%= studentClass %>" data-section="<%= section %>" data-subject="<%= subjectname %>" data-terminal="<%= terminal %>" data-question-set="<%= selectedQuestionSet && selectedQuestionSet !== 'none' ? selectedQuestionSet : '' %>">
                     <% 
-                        // Create a Set of rolls that have marks for efficient lookup
-                        const submittedRolls = new Set(totalcountmarks.map(m => String(m.roll)));
+                        const normalizeIdentity = value => String(value ?? '').trim().toLowerCase();
                     %>
                     <% studentrecord.forEach(record => { 
-                        const isSubmitted = submittedRolls.has(String(record.roll));
+                        const studentReg = normalizeIdentity(record.reg);
+                        const studentRoll = normalizeIdentity(record.roll);
+                        const studentName = normalizeIdentity(record.name);
+                        const isSubmitted = allEntries.some(entry => {
+                            const entryReg = normalizeIdentity(entry.reg);
+                            const entryRoll = normalizeIdentity(entry.roll);
+                            const entryName = normalizeIdentity(entry.name);
+                            return (studentReg && entryReg === studentReg) ||
+                                (studentRoll && entryRoll === studentRoll) ||
+                                (!entryReg && !entryRoll && studentName && entryName === studentName);
+                        });
                     %>
                         <button type="button" class="student-btn" 
                                 data-roll="<%=record.roll%>" 
@@ -355,6 +399,7 @@
                    
                       
                         <input type="hidden" name="terminal" id="terminal" value="<%= terminal %>" class="form-control" <%= terminal ? 'readonly' : '' %>>
+                        <input type="hidden" name="questionSet" value="<%= selectedQuestionSet && selectedQuestionSet !== 'none' ? selectedQuestionSet : '' %>">
                 
                 </div>
                 <h2 class="text-center">
@@ -365,8 +410,6 @@
 
             <section id="formDiv">
                
-                <% let subjectData = subjectList.find(subject => subject.subject == subjectname && String(subject.forClass) == String(studentClass) && String(subject.forTerminal) == String(terminal)); %>
-                <% if (!subjectData && subjectList.length > 0) subjectData = subjectList[0]; %>
                 <% let max = subjectData ? parseInt(subjectData.max) : 0; %>
                
                 <% for (let i = 1; i <= max; i++) { %>
@@ -702,6 +745,7 @@
         // Show loader when form is submitted
         const forms = document.querySelectorAll('form');
         forms.forEach(form => {
+          if (form.method.toLowerCase() !== 'post') return;
           form.addEventListener('submit', function(e) {
             if (window.pageLoader) {
               window.pageLoader.show(
@@ -733,6 +777,7 @@
             const studentList = document.getElementById('studentList');
             let studentListRefreshInFlight = false;
 
+            if (studentList) {
             studentList.addEventListener('click', function(event) {
                 const button = event.target.closest('.student-btn');
                 if (!button || !studentList.contains(button)) return;
@@ -752,7 +797,8 @@
                     studentClass: studentList.dataset.studentClass,
                     section: studentList.dataset.section,
                     subject: studentList.dataset.subject,
-                    terminal: studentList.dataset.terminal
+                    terminal: studentList.dataset.terminal,
+                    questionSet: studentList.dataset.questionSet
                 });
 
                 try {
@@ -790,6 +836,7 @@
                 if (document.visibilityState === 'visible') refreshStudentList();
             });
             window.setInterval(refreshStudentList, 30000);
+            }
 
     </script>
 </body>

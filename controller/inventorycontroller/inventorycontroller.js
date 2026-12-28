@@ -22,6 +22,7 @@ const {
 } = require('../../utils/inventoryUnitConversion');
 const { inventorySupplierSchema } = require('../../model/inventoryschema/supplierSchema');
 const { teacherSchema } = require('../../model/admin');
+const { staffSchema } = require('../../model/staffschema');
 const { studentrecordschema } = require('../../model/adminschema');
 const { BS_MONTH_NAMES, buildInventoryMonthlyReport } = require('../../utils/inventoryMonthlyReport');
 
@@ -35,6 +36,7 @@ const InventoryProductRequest = mongoose.models.inventoryProductRequest || mongo
 const RoomAsset = mongoose.models.roomAsset || mongoose.model('roomAsset', roomAssetSchema, 'roomAssets');
 const InventorySupplier = mongoose.models.inventorySupplier || mongoose.model('inventorySupplier', inventorySupplierSchema, 'inventorySuppliers');
 const User = mongoose.models.inventoryUser || mongoose.model('inventoryUser', teacherSchema, 'users');
+const Staff = mongoose.models.staff || mongoose.model('staff', staffSchema, 'staff');
 const StudentRecord = mongoose.models.inventoryStudentRecord || mongoose.model('inventoryStudentRecord', studentrecordschema, 'studentrecord');
 const inventoryCsvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
 const transactionCsvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
@@ -1537,8 +1539,12 @@ exports.searchAssignees = async (req, res) => {
   try {
     const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (type === 'staff') {
-      const people = await User.find({ $or: [{ staffName: { $regex: safeQuery, $options: 'i' } }, { teacherName: { $regex: safeQuery, $options: 'i' } }] }).limit(10).lean();
-      return res.json(people.map((person) => ({ name: person.staffName || person.teacherName, id: person._id })).filter((person) => person.name));
+      const people = await Staff.find({
+        staffName: { $regex: safeQuery, $options: 'i' }
+      }).select('staffName employeeCode').sort({ staffName: 1 }).lean();
+      return res.json(people
+        .map(person => ({ name: person.staffName, id: String(person._id), employeeCode: person.employeeCode || '' }))
+        .filter(person => person.name));
     }
     const students = await StudentRecord.find({ name: { $regex: safeQuery, $options: 'i' } }).select('name reg studentClass section roll').limit(10).lean();
     return res.json(students.map((student) => ({ name: student.name, id: student.reg || String(student._id), studentClass: [student.studentClass, student.section].filter(Boolean).join(' / '), roll: student.roll })));

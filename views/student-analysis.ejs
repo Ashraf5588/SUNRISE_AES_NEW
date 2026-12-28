@@ -323,6 +323,22 @@
                 <li class="breadcrumb-item active" aria-current="page">Student Analysis</li>
             </ol>
         </nav>
+        <% if (hasQuestionSets) { %>
+            <div class="row mb-4">
+                <div class="col-md-4 col-lg-3">
+                    <label for="studentQuestionSet" class="form-label fw-semibold">Question set</label>
+                    <form method="get" action="/student-analysis/<%= subjectname %>/<%= studentClass %>/<%= section %>/<%= terminal %>/<%= roll %>">
+                        <select id="studentQuestionSet" name="questionSet" class="form-select" onchange="this.form.submit()">
+                            <% questionSetOptions.forEach(setName => { %>
+                                <option value="<%= setName %>" <%= setName === selectedQuestionSet ? 'selected' : '' %>>
+                                    <%= setName === 'none' ? 'No set' : `Set ${setName}` %>
+                                </option>
+                            <% }) %>
+                        </select>
+                    </form>
+                </div>
+            </div>
+        <% } %>
 
         <!-- Student Profile -->
         <div class="student-profile-card">
@@ -337,16 +353,26 @@
                         <span class="badge bg-secondary"><i class="fas fa-users me-1"></i> Class <%= student.studentClass %> - <%= student.section %></span>
                         <span class="badge bg-info"><i class="fas fa-book me-1"></i> <%= subjectname %></span>
                         <span class="badge bg-success"><i class="fas fa-calendar me-1"></i> <%= terminal %> Terminal</span>
+                        <% if (hasQuestionSets && selectedQuestionSet) { %>
+                            <span class="badge bg-dark"><%= selectedQuestionSet === 'none' ? 'No set' : `Set ${selectedQuestionSet}` %></span>
+                        <% } %>
                     </div>
                 </div>
                 <div class="mt-2 mt-md-0">
-                    <a href="/findData/<%= subjectname %>/<%= studentClass %>/<%= section %>/<%= terminal %>" class="btn back-btn" style="background-color: #0284c7;color:white">
+                    <a href="/findData/<%= subjectname %>/<%= studentClass %>/<%= section %>/<%= terminal %><%= hasQuestionSets ? `?questionSet=${selectedQuestionSet}` : '' %>" class="btn back-btn" style="background-color: #0284c7;color:white">
                         <i class="fas fa-arrow-left me-2"></i> Back to Class
                     </a>
                 </div>
             </div>
         </div>
 
+        <% if (hasStudentRecord === false) { %>
+            <div class="alert alert-warning" role="alert">
+                No assessment was found for this student in
+                <strong><%= selectedQuestionSet === 'none' ? 'No set' : `Set ${selectedQuestionSet}` %></strong>.
+                Choose another set above to check its report.
+            </div>
+        <% } else { %>
         <!-- Stats Overview -->
         <div class="stats-grid mb-4">
             <div class="stat-card">
@@ -492,6 +518,7 @@
                     </table>
                 </div>
             </div>
+            <% } %>
         </div>
     </div>
 

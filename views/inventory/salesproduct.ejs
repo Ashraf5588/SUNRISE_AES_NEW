@@ -263,7 +263,7 @@
 					const name = document.createElement('strong');
 					name.textContent = person.name;
 					const detail = document.createElement('small');
-					detail.textContent = person.studentClass || (person.id ? `Record ${person.id}` : 'Staff');
+					detail.textContent = person.studentClass || person.employeeCode || (person.id ? `Record ${person.id}` : 'Staff');
 					button.append(name, detail);
 					button.addEventListener('click', () => {
 						recipientSearch.value = person.name;

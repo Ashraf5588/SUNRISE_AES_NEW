@@ -373,6 +373,29 @@ const getSubjectModel = (subjectinput, studentClass, section, terminal) => {
   return mongoose.model(`${subjectinput}_${studentClass}_${section}_${terminal}`, studentSchema, `${subjectinput}_${studentClass}_${section}_${terminal}`);
 };
 
+const ensureQuestionSetIndexes = async model => {
+  let indexes;
+  try {
+    indexes = await model.collection.indexes();
+  } catch (error) {
+    if (error.codeName !== 'NamespaceNotFound') throw error;
+    indexes = [];
+  }
+
+  await model.collection.createIndex(
+    { roll: 1, questionSet: 1 },
+    { unique: true, name: 'roll_questionSet_unique' }
+  );
+
+  const legacyRollIndex = indexes.find(index =>
+    index.unique &&
+    index.key &&
+    index.key.roll === 1 &&
+    Object.keys(index.key).length === 1
+  );
+  if (legacyRollIndex) await model.collection.dropIndex(legacyRollIndex.name);
+};
+
 // Helper function to safely get subject data and handle errors with case insensitivity
 const getSubjectData = async (subjectinput, forClass,section,terminal) => {
   try {
@@ -403,7 +426,67 @@ const getSubjectData = async (subjectinput, forClass,section,terminal) => {
   }
 };
 
-const getTerminalChapterComparison = async (subjectName, studentClassValue, sectionValue) => {
+const getQuestionSetContext = async (subjectName, studentClass, terminalName, requestedSet) => {
+  const formats = await subjectlist.find({
+    subject: `${subjectName}`,
+    forClass: `${studentClass}`,
+    forTerminal: `${terminalName}`
+  }).lean();
+  const setFormats = formats.filter(format =>
+    format.hasSet === true && ['A', 'B', 'C', 'D'].includes(format.questionSet)
+  );
+  const noSetFormat = formats.find(format => format.hasSet !== true);
+  const questionSetOptions = Array.from(new Set(setFormats.map(format => format.questionSet)))
+    .sort((a, b) => ['A', 'B', 'C', 'D'].indexOf(a) - ['A', 'B', 'C', 'D'].indexOf(b));
+  if (questionSetOptions.length && noSetFormat) questionSetOptions.push('none');
+
+  const hasQuestionSets = setFormats.length > 0;
+  const requestedSetValue = requestedSet == null ? null : String(requestedSet).trim();
+  let selectedQuestionSet = null;
+  let subjectData = null;
+  let isValid = true;
+
+  if (hasQuestionSets) {
+    if (requestedSetValue === 'none' && noSetFormat) {
+      selectedQuestionSet = 'none';
+      subjectData = noSetFormat;
+    } else {
+      subjectData = requestedSetValue === null
+        ? setFormats.find(format => format.questionSet === questionSetOptions[0])
+        : setFormats.find(format => format.questionSet === requestedSetValue);
+      if (subjectData) {
+        selectedQuestionSet = subjectData.questionSet;
+      } else {
+        isValid = false;
+      }
+    }
+  } else if (requestedSetValue === 'none' && noSetFormat) {
+    selectedQuestionSet = 'none';
+    subjectData = noSetFormat;
+  } else if (requestedSetValue !== null) {
+    isValid = false;
+  } else {
+    subjectData = noSetFormat || formats[0] || null;
+  }
+
+  const setFilter = subjectData && subjectData.hasSet === true
+    ? { questionSet: subjectData.questionSet }
+    : subjectData
+      ? { $or: [{ questionSet: null }, { questionSet: { $exists: false } }] }
+      : { _id: null };
+
+  return {
+    formats,
+    subjectData,
+    hasQuestionSets,
+    questionSetOptions,
+    selectedQuestionSet,
+    setFilter,
+    isValid
+  };
+};
+
+const getTerminalChapterComparison = async (subjectName, studentClassValue, sectionValue, questionSet) => {
   const terminalDocs = await terminal.find({}).lean();
   const terminalNames = [...new Set(terminalDocs.map((item) => item.terminalName || item.name || item.term || item.terminal).filter(Boolean))];
   const terminalResults = {};
@@ -411,8 +494,14 @@ const getTerminalChapterComparison = async (subjectName, studentClassValue, sect
   const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
 
   for (const terminalName of terminalNames) {
-    const subjectData = await getSubjectData(subjectName, studentClassValue, sectionValue, terminalName);
-    if (!subjectData) {
+    const questionSetContext = await getQuestionSetContext(
+      subjectName,
+      studentClassValue,
+      terminalName,
+      questionSet
+    );
+    const subjectData = questionSetContext.subjectData;
+    if (!subjectData || !questionSetContext.isValid) {
       terminalResults[terminalName] = {};
       continue;
     }
@@ -449,7 +538,8 @@ const getTerminalChapterComparison = async (subjectName, studentClassValue, sect
       subject: subjectName,
       studentClass: studentClassValue,
       section: sectionValue,
-      terminal: terminalName
+      terminal: terminalName,
+      ...questionSetContext.setFilter
     }).lean();
     const chapterTotals = {};
 
@@ -481,6 +571,109 @@ const getTerminalChapterComparison = async (subjectName, studentClassValue, sect
   });
 
   return { terminalNames, chapters, terminalResults };
+};
+
+const getSetChapterComparison = async (subjectName, studentClassValue, sectionValue, terminalName) => {
+  const formats = await subjectlist.find({
+    subject: `${subjectName}`,
+    forClass: `${studentClassValue}`,
+    forTerminal: `${terminalName}`
+  }).lean();
+  const setFormats = formats
+    .filter(format => format.hasSet === true && ['A', 'B', 'C', 'D'].includes(format.questionSet))
+    .sort((a, b) => ['A', 'B', 'C', 'D'].indexOf(a.questionSet) - ['A', 'B', 'C', 'D'].indexOf(b.questionSet));
+  const noSetFormat = formats.find(format => format.hasSet !== true);
+  const reportFormats = [
+    ...setFormats.map(format => ({ format, key: format.questionSet, label: `Set ${format.questionSet}` })),
+    ...(noSetFormat ? [{ format: noSetFormat, key: 'none', label: 'No set' }] : [])
+  ];
+  if (!setFormats.length) return null;
+
+  const chapterNames = new Set();
+  const chapterTotalsBySet = {};
+  const combinedTotals = {};
+  const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+
+  for (const { format, key } of reportFormats) {
+    const questionToChapter = {};
+    (format.chapter || []).forEach(chapter => {
+      const chapterName = chapter.chapterName || 'Uncategorized';
+      chapterNames.add(chapterName);
+      (chapter.questions || []).forEach(question => {
+        questionToChapter[question] = chapterName;
+      });
+    });
+
+    const questionMarks = {};
+    for (const questionKey in format) {
+      if (!/^q\d+[a-z]$/.test(questionKey)) continue;
+      const hasSubparts = format[`${questionKey}_has_subparts`] === 'on' || format[`${questionKey}_has_subparts`] === true;
+      const subpartsCount = Number.parseInt(format[`${questionKey}_subparts_count`] || 0, 10);
+      const marksPerSubpart = Number.parseFloat(format[`${questionKey}_marks_per_subpart`] || 0);
+      const marks = Number.parseFloat(format[questionKey] || 0);
+
+      if (hasSubparts && subpartsCount > 0 && marksPerSubpart > 0) {
+        for (let index = 0; index < subpartsCount; index += 1) {
+          const subpartKey = `${questionKey}_${roman[index]}`;
+          questionMarks[subpartKey] = { fullMarks: marksPerSubpart, chapterName: questionToChapter[questionKey] || 'Uncategorized' };
+        }
+      } else if (!hasSubparts && marks > 0) {
+        questionMarks[questionKey] = { fullMarks: marks, chapterName: questionToChapter[questionKey] || 'Uncategorized' };
+      }
+    }
+
+    const questionKeys = Object.keys(questionMarks);
+    const projection = [...questionKeys, 'roll'].join(' ');
+    const model = getSubjectModel(subjectName, studentClassValue, sectionValue, terminalName);
+    const setFilter = format.hasSet === true
+      ? { questionSet: format.questionSet }
+      : { $or: [{ questionSet: null }, { questionSet: { $exists: false } }] };
+    const records = await model.find({
+      subject: subjectName,
+      studentClass: studentClassValue,
+      section: sectionValue,
+      terminal: terminalName,
+      ...setFilter
+    }).select(projection).lean();
+
+    const setTotals = {};
+    Object.entries(questionMarks).forEach(([questionKey, question]) => {
+      const { fullMarks, chapterName } = question;
+      chapterNames.add(chapterName);
+      if (!setTotals[chapterName]) setTotals[chapterName] = { totalObtained: 0, totalPossible: 0 };
+      if (!combinedTotals[chapterName]) combinedTotals[chapterName] = { totalObtained: 0, totalPossible: 0 };
+      records.forEach(record => {
+        const obtained = Number(record[questionKey]) || 0;
+        const possible = Number(fullMarks) || 0;
+        setTotals[chapterName].totalObtained += obtained;
+        setTotals[chapterName].totalPossible += possible;
+        combinedTotals[chapterName].totalObtained += obtained;
+        combinedTotals[chapterName].totalPossible += possible;
+      });
+    });
+    chapterTotalsBySet[key] = setTotals;
+  }
+
+  const sets = reportFormats.map(({ key, label }) => ({ key, label }));
+  const chapters = [...chapterNames].sort((a, b) => a.localeCompare(b)).map(chapterName => {
+    const errorRateFor = totals => {
+      const chapterTotals = totals[chapterName];
+      return chapterTotals && chapterTotals.totalPossible > 0
+        ? ((chapterTotals.totalPossible - chapterTotals.totalObtained) / chapterTotals.totalPossible) * 100
+        : null;
+    };
+    const errorRates = Object.fromEntries(sets.map(set => [
+      set.key,
+      errorRateFor(chapterTotalsBySet[set.key] || {})
+    ]));
+    return {
+      name: chapterName,
+      errorRates,
+      combinedErrorRate: errorRateFor(combinedTotals)
+    };
+  });
+
+  return { sets, chapters };
 };
 exports.homePage = async (req, res, next) => {
 
@@ -784,98 +977,160 @@ exports.getFormStudents = async (req, res) => {
 };
 
 exports.showForm = async (req, res, next) => {
-  let { subjectinput,studentClass, section, terminal } = req.params;
-  const user = req.user
-  const studentrecord = await getFormStudentRoster(studentClass, section);
-  
+  let { subjectinput, studentClass, section, terminal } = req.params;
+  if (!terminal || terminal === "''" || terminal === '"') terminal = '';
 
-const subjectList = await subjectlist.find({ forClass: `${studentClass}`, subject: `${subjectinput}`,forTerminal:`${terminal}`}).lean();
+  const subjectList = await subjectlist.find({
+    forClass: `${studentClass}`,
+    subject: `${subjectinput}`,
+    forTerminal: `${terminal}`
+  }).lean();
+  global.availablesubject = subjectList.map(sub => sub.subject);
+  if (!availablesubject.includes(subjectinput)) {
+    return res.render("gotoquestion");
+  }
 
+  const matchingFormats = subjectList.filter(format =>
+    String(format.subject) === String(subjectinput) &&
+    String(format.forClass) === String(studentClass) &&
+    String(format.forTerminal) === String(terminal)
+  );
+  const setFormats = matchingFormats.filter(format =>
+    format.hasSet === true && ['A', 'B', 'C', 'D'].includes(format.questionSet)
+  );
+  const noSetFormat = matchingFormats.find(format => format.hasSet !== true);
+  const questionSetOptions = Array.from(new Set(setFormats.map(format => format.questionSet)));
+  if (questionSetOptions.length && noSetFormat) questionSetOptions.push('none');
+  const hasQuestionSets = setFormats.length > 0;
+  const requestedSet = req.query.questionSet == null ? null : String(req.query.questionSet).trim();
+  let selectedQuestionSet = null;
+  let subjectData = null;
+
+  if (hasQuestionSets) {
+    if (requestedSet !== null) {
+      if (requestedSet === 'none' && noSetFormat) {
+        selectedQuestionSet = 'none';
+        subjectData = noSetFormat;
+      } else {
+        subjectData = setFormats.find(format => format.questionSet === requestedSet);
+        if (!subjectData) return res.status(400).send('Invalid question set selected.');
+        selectedQuestionSet = requestedSet;
+      }
+    }
+  } else {
+    subjectData = noSetFormat || matchingFormats[0] || null;
+  }
 
   const model = getSubjectModel(subjectinput, studentClass, section, terminal);
-      const totalcountmarks = await model.find({ subject: `${subjectinput}`, section: `${section}`, terminal: `${terminal}`, studentClass: `${studentClass}` },
-      { roll: 1, name: 1 ,totalMarks: 1,_id:1,studentClass:1,section:1,subject:1}).lean();
+  const setFilter = subjectData && subjectData.hasSet === true
+    ? { questionSet: subjectData.questionSet }
+    : subjectData
+      ? { $or: [{ questionSet: null }, { questionSet: { $exists: false } }] }
+      : { _id: null };
+  const baseQuery = {
+    subject: `${subjectinput}`,
+    section: `${section}`,
+    terminal: `${terminal}`,
+    studentClass: `${studentClass}`
+  };
+  const [totalcountmarks, allEntries, studentrecord] = await Promise.all([
+    model.find({ ...baseQuery, ...setFilter }, {
+      roll: 1, name: 1, totalMarks: 1, _id: 1, studentClass: 1, section: 1, subject: 1
+    }).lean(),
+    model.find(baseQuery, {
+      reg: 1, roll: 1, name: 1, totalMarks: 1, questionSet: 1, _id: 1,
+      studentClass: 1, section: 1, subject: 1
+    }).lean(),
+    getFormStudentRoster(studentClass, section)
+  ]);
+  const totalEntries = allEntries.length;
 
- global.availablesubject = subjectList.map((sub) => sub.subject);
-  if(!terminal || terminal === "''" || terminal=== '"')
-  {
-    terminal=''
-  }
-  
-
-
-  
-  // Get total entries count for this subject, class, and section
-  let totalEntries = 0;
-  if (availablesubject.includes(subjectinput)) {
-    try {
-      const model = getSubjectModel(subjectinput, studentClass, section, terminal);
-     
-      const entriesCount = await model.aggregate([
-        {
-          $match: {
-            $and: [
-              { studentClass: studentClass },
-              { section: section },
-              { terminal: terminal }
-            ],
-          },
-        },
-        { $count: "count" },
-      ]);
-      
-      totalEntries = entriesCount.length > 0 && entriesCount[0].count
-        ? entriesCount[0].count
-        : 0;
-        
-    } catch (err) {
-      console.log(err);
-    }
-  }  if (!availablesubject.includes(subjectinput)) {
-    return res.render("gotoquestion");
-  } else {
-
-  
-
-
-
-    res.render("form", {
-      subjectname: subjectinput,
-      section,
-      studentClass,
-      terminal,
-      subjectList:subjectList,
-      totalEntries,
-      forClass: studentClass,
-      totalcountmarks,
-      studentrecord,
-      ...(await getSidenavData(req))
-    });
-  }
+  res.render("form", {
+    subjectname: subjectinput,
+    section,
+    studentClass,
+    terminal,
+    subjectList,
+    subjectData,
+    questionSetOptions,
+    hasQuestionSets,
+    selectedQuestionSet,
+    totalEntries,
+    forClass: studentClass,
+    totalcountmarks,
+    allEntries,
+    studentrecord,
+    ...(await getSidenavData(req))
+  });
 };
 
 exports.saveForm = async (req, res, next) => {
   const { subjectinput } = req.params;
-  const { studentClass, section, terminal } = req.params;
+  const { studentClass, section } = req.params;
+  let { terminal } = req.params;
+  if (!terminal || terminal === "''" || terminal === '"') terminal = '';
 const marksheetdata = await marksheetSetup.find({}).lean()
 console.log("marksheetdata=",marksheetdata)
 const academicYear = marksheetdata.length > 0 ? marksheetdata[0].academicYear : 'Unknown';
 console.log("academic", academicYear);
-  const subjectList = await subjectlist.find({ forClass: `${studentClass}` ,subject:`${subjectinput}`}).lean();
+  const subjectList = await subjectlist.find({
+    forClass: `${studentClass}`,
+    subject: `${subjectinput}`,
+    forTerminal: `${terminal}`
+  }).lean();
+  const setFormats = subjectList.filter(format =>
+    format.hasSet === true && ['A', 'B', 'C', 'D'].includes(format.questionSet)
+  );
+  const noSetFormat = subjectList.find(format => format.hasSet !== true);
+  const requestedSet = String(req.body.questionSet || '').trim();
+  let selectedFormat;
 
+  if (setFormats.length) {
+    selectedFormat = requestedSet
+      ? setFormats.find(format => format.questionSet === requestedSet)
+      : noSetFormat;
+    if (!selectedFormat) return res.status(400).send('A valid question set is required.');
+  } else {
+    selectedFormat = noSetFormat || subjectList[0];
+    if (requestedSet) return res.status(400).send('This subject does not have question sets.');
+  }
+  if (!selectedFormat) return res.status(400).send('Question format not found for this subject.');
+  const selectedQuestionSet = selectedFormat.hasSet === true ? selectedFormat.questionSet : null;
 
-  
- 
   global.availablesubject = subjectList.map((sub) => sub.subject);
   if (!availablesubject.includes(subjectinput)) {
     return res.render("404");
   } else {
+    const formData = req.body;
     try {
       const model = getSubjectModel(subjectinput, studentClass, section, terminal);
+      const submittedRoll = String(formData.roll || '').trim();
+      const submittedReg = String(formData.reg || '').trim();
+      if (!submittedRoll) return res.status(400).send('A roll number is required.');
+
+      const identityMatches = [
+        { roll: { $regex: `^\\s*${escapeRegExp(submittedRoll)}\\s*$`, $options: 'i' } }
+      ];
+      if (submittedReg) {
+        identityMatches.push({
+          reg: { $regex: `^\\s*${escapeRegExp(submittedReg)}\\s*$`, $options: 'i' }
+        });
+      }
+      const existingSubmission = await model.findOne({
+        subject: subjectinput,
+        studentClass,
+        section,
+        terminal,
+        $or: identityMatches
+      }).select('questionSet').lean();
+      if (existingSubmission) {
+        const existingSet = existingSubmission.questionSet ? ` in Set ${existingSubmission.questionSet}` : '';
+        return res.status(409).send(`This student is already saved${existingSet}. A student can only be saved once.`);
+      }
+      await ensureQuestionSetIndexes(model);
       
       // Process form data to handle dot notation in field names
-      const formData = req.body;
-      const processedData = {};
+      const processedData = { questionSet: selectedQuestionSet };
       
       
       
@@ -923,6 +1178,7 @@ console.log("academic", academicYear);
             finalData[key] = processedData[key];
           }
         });
+        finalData.questionSet = selectedQuestionSet;
         
         // Create record with processed data
         const savedData = await model.create(finalData);
@@ -930,7 +1186,15 @@ console.log("academic", academicYear);
    
         const slipModel = getSlipModel();
         await slipModel.findOneAndUpdate(
-          { reg: processedData.reg, subject: subjectinput, studentClass, section, terminal,academicYear:academicYear},
+          {
+            reg: processedData.reg,
+            subject: subjectinput,
+            studentClass,
+            section,
+            terminal,
+            academicYear,
+            questionSet: selectedQuestionSet
+          },
           { theorymarks: processedData.totalMarks
 
            },
@@ -941,18 +1205,21 @@ console.log("academic", academicYear);
         studentClass,
         section,
         terminal,
+        redirectQuestionSet: selectedQuestionSet || (setFormats.length && noSetFormat ? 'none' : null),
         forClass: studentClass,
         ...(await getSidenavData(req))
       });
       
   }catch(err)
   {
-    console.error("Error saving data:", err.message);
+    console.error("Error saving assessment data:", err);
+    return res.status(500).send('Unable to save assessment data.');
   }
 
 }catch(err)
 {
-    console.error("Error processing form data:", err.message);
+    console.error("Error processing assessment form data:", err);
+    return res.status(500).send('Unable to process assessment data.');
 }
   }
 }
@@ -974,24 +1241,36 @@ exports.findData = async (req, res) => {
         currentPage: 'teacher'
       });
     }
-     const subjectExists = await subjectlist.findOne({ 
-      subject: subjectinput, 
-      forClass: studentClass,
-      forTerminal: terminal
-    });
-    
-    if (!subjectExists) {
+    const questionSetContext = await getQuestionSetContext(
+      subjectinput,
+      studentClass,
+      terminal,
+      req.query.questionSet
+    );
+    if (!questionSetContext.subjectData) {
       return res.status(404).render('404', {
         errorMessage: `Subject '${subjectinput}' does not exist for Class ${studentClass}`,
         currentPage: 'teacher'
       });
     }
-    
+    if (!questionSetContext.isValid) {
+      return res.status(400).send('Invalid question set selected.');
+    }
 
-  
-
-
-    const subjectData = await getSubjectData(subjectinput,studentClass,section,terminal,);
+    const {
+      subjectData,
+      hasQuestionSets,
+      questionSetOptions,
+      selectedQuestionSet,
+      setFilter
+    } = questionSetContext;
+    const analysisFilter = {
+      subject: `${subjectinput}`,
+      studentClass: `${studentClass}`,
+      section: `${section}`,
+      terminal: `${terminal}`,
+      ...setFilter
+    };
 
 
 const keyValues = {};
@@ -1056,9 +1335,7 @@ for (const key in subjectData) {
 
     const totalstudent = await model.aggregate([
       {
-        $match: {
-          $and: [{ section: `${section}` }, { terminal: `${terminal}` }, { studentClass: `${studentClass}` }],
-        },
+        $match: analysisFilter
       },
       { $count: "count" },
     ]);
@@ -1075,9 +1352,9 @@ for (const key in subjectData) {
     let Correct=[], inCorrect=[], fifty=[], CorrectAbove50=[], CorrectBelow50=[];
     avg = [];
     let total=[];
-let sub = await model.find({ subject: `${subjectinput}`, studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}` }, { _id: 0, __v: 0 }).lean();
+let sub = await model.find(analysisFilter, { _id: 0, __v: 0 }).lean();
 if (sub && sub.length > 0) {
- total = Object.keys(sub[0]).slice(7).map(qno=>
+     total = Object.keys(keyValues).map(qno =>
 {
   const t = sub.reduce((sum,obtainedmarks)=>{
       return sum + (obtainedmarks[qno] == null ? 0 : obtainedmarks[qno]);
@@ -1112,29 +1389,29 @@ for ( const key in keyValues) {
     
     // Count students in each category
     const correctCount = await model.countDocuments({
-      subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+      ...analysisFilter,
       [questionKey]: fullMarks
     });
     
     // For incorrect (0 marks), we need to ensure we're only counting records that actually have a 0 
     // and not missing/undefined fields which might be treated as 0 in some contexts or aggregations
     const incorrectCount = await model.countDocuments({
-      subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+      ...analysisFilter,
       [questionKey]: 0
     });
     
     const fiftyCount = await model.countDocuments({
-      subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+      ...analysisFilter,
       [questionKey]: 0.5 * fullMarks
     });
     
     const above50Count = await model.countDocuments({
-      subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+      ...analysisFilter,
       [questionKey]: { $gt: 0.5 * fullMarks, $lt: fullMarks }
     });
     
     const below50Count = await model.countDocuments({
-      subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+      ...analysisFilter,
       [questionKey]: { $lt: 0.5 * fullMarks, $gt: 0 }
     });
     
@@ -1169,7 +1446,7 @@ for (const key in keyValues) {
       }
 
  const inCorrectData = await model.find({
-  subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+  ...analysisFilter,
   [questionKey]: 0,
 }, { _id: 0,[questionKey]:1,name:1,roll:1 }).lean();
 inCorrect.push({
@@ -1182,7 +1459,7 @@ inCorrect.push({
 obtainedMarks:inCorrectData.map(item=>item[questionKey]),
 });
 const CorrectData = await model.find({
-  subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+  ...analysisFilter,
   [questionKey]: fullMarks,
 }, { _id: 0,[questionKey]:1,name:1,roll:1 }).lean();
 Correct.push({
@@ -1195,7 +1472,7 @@ Correct.push({
   obtainedMarks:CorrectData.map(item=>item[questionKey]),
 });
 const fiftyData = await model.find({
-  subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+  ...analysisFilter,
   [questionKey]:  0.5 * fullMarks,
 }, { _id: 0,[questionKey]:1,name:1,roll:1 }).lean();
 
@@ -1210,7 +1487,7 @@ fifty.push({
 });
 
 const CorrectAbove50Data = await model.find({
-  subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+  ...analysisFilter,
   [questionKey]: { $gt: 0.5 * fullMarks, $lt: fullMarks },
 }, { _id: 0,[questionKey]:1,name:1,roll:1 }).lean();
 CorrectAbove50.push({ 
@@ -1223,7 +1500,7 @@ CorrectAbove50.push({
   obtainedMarks:CorrectAbove50Data.map(item=>item[questionKey]),
 });
 const CorrectBelow50Data = await model.find({
-  subject: `${subjectinput}`,studentClass: `${studentClass}`, section: `${section}`, terminal: `${terminal}`,
+  ...analysisFilter,
   [questionKey]: { $lt: 0.5 * fullMarks, $gt: 0 },
 }, { _id: 0,[questionKey]:1,name:1,roll:1 }).lean();
 
@@ -1253,7 +1530,7 @@ for (const key in keyValues) {
     continue;
   }
 
-  const incorrectStudentData = await model.find({subject:`${subjectinput}`,section:`${section}`,terminal:`${terminal}`,studentClass:`${studentClass}`,[questionKey]:0})
+  const incorrectStudentData = await model.find({ ...analysisFilter, [questionKey]: 0 })
 allArr.push({
   questionNo: questionKey,
   studentClass: studentClass,
@@ -1272,7 +1549,10 @@ console.log("📄 Loading question paper information...");
 const paper = await subjectlist.findOne({ 
     subject: `${subjectinput}`, 
     forClass: `${studentClass}`, 
-    forTerminal: `${terminal}` 
+    forTerminal: `${terminal}`,
+    ...(subjectData.hasSet === true
+      ? { hasSet: true, questionSet: subjectData.questionSet }
+      : { hasSet: { $ne: true } })
 }, { questionPaperOfClass: 1,_id:0 });
 
 let file = 'default.pdf'; // Default fallback
@@ -1328,7 +1608,7 @@ if(paper && paper.questionPaperOfClass && paper.questionPaperOfClass !== '') {
   fileStatus = 'default';
 }
 
-const totalcountmarks = await model.find({ subject: `${subjectinput}`, section: `${section}`, terminal: `${terminal}`, studentClass: `${studentClass}` },
+const totalcountmarks = await model.find(analysisFilter,
       { roll: 1, name: 1 ,totalMarks: 1,_id:1,studentClass:1,section:1,subject:1}).lean();
 module.exports = totalcountmarks;
 
@@ -1338,8 +1618,17 @@ const classlistData = new Set(classlisttotal.map(item => item.studentClass));
 
 
 // chapter wise analysis
-const chapterwiseQuestion = await subjectlist.findOne({ subject: `${subjectinput}`, forClass: `${studentClass}`,forTerminal: `${terminal}`}).lean();
-const terminalChapterComparison = await getTerminalChapterComparison(subjectinput, studentClass, section);
+const [terminalChapterComparison, setChapterComparison] = await Promise.all([
+  getTerminalChapterComparison(
+    subjectinput,
+    studentClass,
+    section,
+    hasQuestionSets ? selectedQuestionSet : 'none'
+  ),
+  hasQuestionSets
+    ? getSetChapterComparison(subjectinput, studentClass, section, terminal)
+    : Promise.resolve(null)
+]);
 
 console.log("✅ Analysis complete! Rendering results...");
     res.render("analysis", {
@@ -1351,6 +1640,9 @@ console.log("✅ Analysis complete! Rendering results...");
       totalStudent,
 classlistData,
       terminal,
+      hasQuestionSets,
+      questionSetOptions,
+      selectedQuestionSet,
       Correct,
       inCorrect,  
       fifty,
@@ -1359,6 +1651,7 @@ classlistData,
       file, 
       fileStatus, // Pass file status to view
       terminalChapterComparison,
+      setChapterComparison,
       originalFile: paper && paper.questionPaperOfClass ? paper.questionPaperOfClass : '', // Pass original filename for display
       total,
       ...(await getSidenavData(req))
@@ -2135,9 +2428,70 @@ exports.deleteAnalysis = async (req, res) => {
 exports.studentAnalysis = async (req, res) => {
   try {
     const { subjectinput, studentClass, section, terminal, roll } = req.params;
+    const model = getSubjectModel(subjectinput, studentClass, section, terminal);
+    const studentIdentity = await model.findOne({
+      subject: subjectinput,
+      studentClass,
+      section,
+      terminal,
+      roll: parseInt(roll)
+    }).select('name roll studentClass section questionSet').lean();
+    let requestedQuestionSet = req.query.questionSet;
+    let questionSetContext = await getQuestionSetContext(
+      subjectinput,
+      studentClass,
+      terminal,
+      requestedQuestionSet
+    );
+    if (requestedQuestionSet == null && questionSetContext.hasQuestionSets) {
+      if (studentIdentity) {
+        const hasNoSetFormat = questionSetContext.formats.some(format => format.hasSet !== true);
+        if (studentIdentity.questionSet) {
+          requestedQuestionSet = studentIdentity.questionSet;
+          questionSetContext = await getQuestionSetContext(
+            subjectinput,
+            studentClass,
+            terminal,
+            requestedQuestionSet
+          );
+        } else if (hasNoSetFormat) {
+          requestedQuestionSet = 'none';
+          questionSetContext = await getQuestionSetContext(
+            subjectinput,
+            studentClass,
+            terminal,
+            requestedQuestionSet
+          );
+        }
+      }
+    }
+    if (!questionSetContext.subjectData) {
+      return res.status(404).render('404', {
+        errorMessage: `Subject '${subjectinput}' does not exist for Class ${studentClass}`,
+        currentPage: 'teacher'
+      });
+    }
+    if (!questionSetContext.isValid) {
+      return res.status(400).send('Invalid question set selected.');
+    }
 
-    // Get subject data
-    const subjectData = await getSubjectData(subjectinput, studentClass, section, terminal);
+    const {
+      subjectData,
+      hasQuestionSets,
+      questionSetOptions,
+      selectedQuestionSet,
+      setFilter
+    } = questionSetContext;
+    const analysisFilter = {
+      subject: subjectinput,
+      studentClass,
+      section,
+      terminal,
+      ...setFilter
+    };
+    const classList = mongoose.model("studentClass", classSchema, "classlist");
+    const classlisttotal = await classList.find({}).lean();
+    const classlistData = new Set(classlisttotal.map(item => item.studentClass));
     
     // Get question key values
     const keyValues = {};
@@ -2172,31 +2526,51 @@ exports.studentAnalysis = async (req, res) => {
       }
     }
 
-    // Get model
-    const model = getSubjectModel(subjectinput, studentClass, section, terminal);
-
     // Find the student
     const studentData = await model.findOne({
-      subject: subjectinput,
-      studentClass: studentClass,
-      section: section,
-      terminal: terminal,
+      ...analysisFilter,
       roll: parseInt(roll)
     }).lean();
 
     if (!studentData) {
-      return res.status(404).render('404', {
-        errorMessage: `Student with Roll Number ${roll} not found in Class ${studentClass} ${section}`,
-        currentPage: 'teacher'
+      if (!studentIdentity) {
+        return res.status(404).render('404', {
+          errorMessage: `Student with Roll Number ${roll} not found in Class ${studentClass} ${section}`,
+          currentPage: 'teacher'
+        });
+      }
+      return res.render("student-analysis", {
+        student: studentIdentity,
+        questionAnalysis: [],
+        chapterAnalysis: [],
+        weakestQuestions: [],
+        partiallyCorrectQuestions: [],
+        fullyCorrectQuestions: [],
+        subjectname: subjectinput,
+        studentClass,
+        section,
+        terminal,
+        roll,
+        hasQuestionSets,
+        questionSetOptions,
+        selectedQuestionSet,
+        hasStudentRecord: false,
+        totalStudent: 0,
+        classlistData,
+        marksObtained: 0,
+        marksFull: 0,
+        overallPercentage: '0.00',
+        totalQuestions: 0,
+        file: 'default.pdf',
+        fileStatus: 'default',
+        ...(await getSidenavData(req))
       });
     }
 
     // Get total students count
     const totalstudent = await model.aggregate([
       {
-        $match: {
-          $and: [{ section: `${section}` }, { terminal: `${terminal}` }, { studentClass: `${studentClass}` }]
-        }
+        $match: analysisFilter
       },
       { $count: "count" }
     ]);
@@ -2303,7 +2677,10 @@ exports.studentAnalysis = async (req, res) => {
     const paper = await subjectlist.findOne({ 
       subject: `${subjectinput}`, 
       forClass: `${studentClass}`, 
-      forTerminal: `${terminal}` 
+      forTerminal: `${terminal}`,
+      ...(subjectData.hasSet === true
+        ? { hasSet: true, questionSet: subjectData.questionSet }
+        : { hasSet: { $ne: true } })
     }, { questionPaperOfClass: 1, _id: 0 });
 
     let file = 'default.pdf';
@@ -2334,10 +2711,6 @@ exports.studentAnalysis = async (req, res) => {
       }
     }
 
-    const classList = mongoose.model("studentClass", classSchema, "classlist");
-    const classlisttotal = await classList.find({}).lean();
-    const classlistData = new Set(classlisttotal.map(item => item.studentClass));
-
     res.render("student-analysis", {
       student: studentData,
       questionAnalysis: questionAnalysis,
@@ -2350,6 +2723,10 @@ exports.studentAnalysis = async (req, res) => {
       section: section,
       terminal: terminal,
       roll: roll,
+      hasQuestionSets,
+      questionSetOptions,
+      selectedQuestionSet,
+      hasStudentRecord: true,
       totalStudent: totalStudent,
       classlistData: classlistData,
       marksObtained: marksObtained,

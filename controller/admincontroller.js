@@ -1001,8 +1001,30 @@ exports.addSubject = async (req, res, next) => {
       subject: formData.subject,
       forClass: formData.forClass,
       forTerminal: formData.forTerminal,
+      hasSet: String(formData.hasSet).trim().toLowerCase() === 'true',
+      questionSet: String(formData.hasSet).trim().toLowerCase() === 'true'
+        ? String(formData.questionSet || '').trim().toUpperCase()
+        : null,
       max: formData.max
     };
+
+    if (processedData.hasSet && !['A', 'B', 'C', 'D'].includes(processedData.questionSet)) {
+      return res.status(400).send('Select a question set from A to D.');
+    }
+
+    const duplicateSetFilter = processedData.hasSet
+      ? { hasSet: true, questionSet: processedData.questionSet }
+      : { $or: [{ hasSet: false }, { hasSet: { $exists: false } }] };
+    const duplicateSubjectQuery = {
+      subject: processedData.subject,
+      forClass: processedData.forClass,
+      forTerminal: processedData.forTerminal,
+      ...duplicateSetFilter
+    };
+    if (subId) duplicateSubjectQuery._id = { $ne: subId };
+    if (await subject.exists(duplicateSubjectQuery)) {
+      return res.status(409).send('A question format already exists for this subject, class, terminal, and set.');
+    }
     
     // Add question field data to processed data
     console.log("Form Data Keys:", Object.keys(formData));
@@ -1294,7 +1316,7 @@ exports.addSubject = async (req, res, next) => {
     console.log("Complete processedData object:", JSON.stringify(processedData, null, 2));
     console.log("questionPaperOfClass specifically:", processedData.questionPaperOfClass);
     console.log("============================");
-    
+
     // Previous chapter processing logic removed as it relied on incorrect formData structure
     // New logic added above handles chapter grouping by question correctly
 
@@ -1429,6 +1451,9 @@ exports.subjectData = async (req, res, next) => {
     const className = req.query.className;
     const subjectName = req.query.subjectName;
     const forTerminal = req.query.forTerminal;
+    const hasSetParam = req.query.hasSet;
+    const hasSet = String(hasSetParam || '').trim().toLowerCase() === 'true';
+    const questionSet = String(req.query.questionSet || '').trim().toUpperCase();
     
     console.log("Fetching subject data for:", { className, subjectName, forTerminal });
     
@@ -1445,6 +1470,18 @@ exports.subjectData = async (req, res, next) => {
     // If terminal is provided, add it to query to get specific terminal data
     if (forTerminal && forTerminal !== "undefined" && forTerminal !== "") {
         query.forTerminal = forTerminal;
+    }
+
+    if (hasSetParam !== undefined) {
+      if (hasSet && !['A', 'B', 'C', 'D'].includes(questionSet)) {
+        return res.status(400).json({
+          error: 'Invalid question set',
+          message: 'Select a question set from A to D.'
+        });
+      }
+      Object.assign(query, hasSet
+        ? { hasSet: true, questionSet }
+        : { $or: [{ hasSet: false }, { hasSet: { $exists: false } }] });
     }
 
     // Find the subject in the database

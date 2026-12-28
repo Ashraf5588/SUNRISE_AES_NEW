@@ -135,11 +135,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const form = document.querySelector('.subject-form');
   if (form) {
     form.addEventListener('submit', validateForm);
-    form.addEventListener('input', (event) => {
-      if (event.target.classList.contains('is-missing') && event.target.value.trim()) {
-        event.target.classList.remove('is-missing');
+    const clearFieldError = (event) => {
+      const field = event.target;
+      if (field.classList.contains('is-missing') && String(field.value || '').trim()) {
+        field.classList.remove('is-missing');
+        field.removeAttribute('aria-invalid');
+        const summary = document.getElementById('formValidationError');
+        if (summary) {
+          summary.hidden = true;
+          summary.textContent = '';
+        }
       }
-    });
+    };
+    form.addEventListener('input', clearFieldError);
+    form.addEventListener('change', clearFieldError);
   }
   
   // Add event listener for max questions field
@@ -170,12 +179,40 @@ document.addEventListener("DOMContentLoaded", () => {
 });
     // Form validation function
   // Function to generate sub-questions with their own sub-parts option
+    function updateQuestionChapterRequirement(questionNum) {
+      const mainChapter = document.getElementById(`q${questionNum}_chapter`);
+      const subQuestionContainer = document.getElementById(`subQuestions_${questionNum}_container`);
+      if (!mainChapter || !subQuestionContainer) return;
+
+      const subQuestionChapters = [...subQuestionContainer.querySelectorAll('select[name$="_chapter"]')];
+      const mainChapterSelected = Boolean(mainChapter.value.trim());
+      const expectedCount = Number(document.getElementById(`subQuestion${questionNum}`)?.value) || 0;
+      const everySubQuestionHasChapter = expectedCount > 0
+        && subQuestionChapters.length === expectedCount
+        && subQuestionChapters.every((select) => Boolean(select.value.trim()));
+
+      mainChapter.required = !mainChapterSelected && !everySubQuestionHasChapter;
+      subQuestionChapters.forEach((select) => {
+        select.required = !mainChapterSelected;
+      });
+      if (!mainChapter.required && mainChapter.classList.contains('is-missing')) {
+        mainChapter.classList.remove('is-missing');
+        mainChapter.removeAttribute('aria-invalid');
+        const summary = document.getElementById('formValidationError');
+        if (summary && summary.textContent.startsWith(`Select a chapter for question ${questionNum}`)) {
+          summary.hidden = true;
+          summary.textContent = '';
+        }
+      }
+    }
+
   function generateSubQuestions(questionNum, count, marksEach) {
     const container = document.getElementById(`subQuestions_${questionNum}_container`);
     container.innerHTML = '';
     
     if (isNaN(count) || count <= 0) {
       container.innerHTML = '<div class="alert alert-danger">Please enter a valid count</div>';
+        updateQuestionChapterRequirement(questionNum);
       return;
     }
     
@@ -213,9 +250,10 @@ document.addEventListener("DOMContentLoaded", () => {
         chapters: availableChapters,
         className: 'form-select mt-2',
         value: editing === 'true' ? chapterForQuestion(subjectedit, `q${questionNum}${letter}`) : (document.getElementById(`q${questionNum}_chapter`) ? document.getElementById(`q${questionNum}_chapter`).value : ''),
-        id: `q${questionNum}${letter}_chapter`
-
+        id: `q${questionNum}${letter}_chapter`,
+        required: false
       });
+      chapterSelect.addEventListener('change', () => updateQuestionChapterRequirement(questionNum));
 
       cardHeader.appendChild(chapterSelect);
       
@@ -380,6 +418,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     
     container.appendChild(grid);
+    updateQuestionChapterRequirement(questionNum);
   }
   
   // Function to generate sub-parts for a sub-question
@@ -514,23 +553,59 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function validateForm(event) {
     const subjectField = document.getElementById('subject');
+    const classField = document.getElementById('studentclass');
+    const terminalField = document.getElementById('forTerminal');
     const maxField = document.getElementById('max');
-    document.querySelectorAll('.subject-form .is-missing').forEach((field) => field.classList.remove('is-missing'));
+    const validationSummary = document.getElementById('formValidationError');
+    document.querySelectorAll('.subject-form .is-missing').forEach((field) => {
+      field.classList.remove('is-missing');
+      field.removeAttribute('aria-invalid');
+    });
+    if (validationSummary) {
+      validationSummary.hidden = true;
+      validationSummary.textContent = '';
+    }
 
     const markMissing = (field, message) => {
+      event.preventDefault();
+      if (validationSummary) {
+        validationSummary.textContent = message;
+        validationSummary.hidden = false;
+      }
       if (field) {
         field.classList.add('is-missing');
-        field.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        field.focus({ preventScroll: true });
+        field.setAttribute('aria-invalid', 'true');
+        window.requestAnimationFrame(() => {
+          const fieldTop = field.getBoundingClientRect().top + window.pageYOffset;
+          const topOffset = Math.min(120, window.innerHeight * 0.2);
+          window.scrollTo({
+            top: Math.max(0, fieldTop - topOffset),
+            behavior: 'smooth'
+          });
+        });
+      } else if (validationSummary) {
+        validationSummary.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-      alert(message);
-      event.preventDefault();
       return false;
     };
 
     // Basic validation
     if (!subjectField.value.trim()) {
       return markMissing(subjectField, 'Please enter a subject name');
+    }
+
+    if (!classField.value) {
+      return markMissing(classField, 'Please select a class');
+    }
+
+    if (!terminalField.value) {
+      return markMissing(terminalField, 'Please select a terminal');
+    }
+
+    const hasSet = document.getElementById('hasSet').value === 'true';
+    const questionSet = document.getElementById('questionSet');
+    if (hasSet && !questionSet.value) {
+      return markMissing(questionSet, 'Please select Set A, B, C, or D');
     }
 
     if (!maxField.value || parseInt(maxField.value) <= 0) {
@@ -553,6 +628,14 @@ document.addEventListener("DOMContentLoaded", () => {
       
       // Get sub-question count
       const subQCount = parseInt(subQInput.value);
+      const mainChapter = document.getElementById(`q${i}_chapter`);
+      const subQuestionChapters = Array.from(
+        document.querySelectorAll(`#subQuestions_${i}_container select[name$="_chapter"]`)
+      );
+      if (mainChapter && !mainChapter.value.trim()
+        && (subQuestionChapters.length !== subQCount || subQuestionChapters.some((select) => !select.value.trim()))) {
+        return markMissing(mainChapter, `Select a chapter for question ${i}, or select a chapter for every sub-question`);
+      }
       
       // Check each sub-question
       for (let j = 1; j <= subQCount; j++) {
@@ -716,7 +799,8 @@ function generateDynamicForm(number) {
   name: `q${i}_chapter`,
   chapters: availableChapters,
   id: `q${i}_chapter`,
-  value: editing === 'true' ? chapterForQuestion(subjectedit, `q${i}`) : ""
+     value: editing === 'true' ? chapterForQuestion(subjectedit, `q${i}`) : "",
+     required: false
 });
 
 chapterSelect.addEventListener('change', function() {
@@ -726,6 +810,7 @@ chapterSelect.addEventListener('change', function() {
       select.value = parentChapter;
     }
   });
+  updateQuestionChapterRequirement(i);
 });
 
 
@@ -840,6 +925,7 @@ questionContainer.appendChild(chapterSelect);
       }
 
       subContainer.appendChild(questionContainer);
+      updateQuestionChapterRequirement(i);
     }
 
     const restorePreservedValues = () => {
@@ -848,6 +934,10 @@ questionContainer.appendChild(chapterSelect);
         if (!field) return;
         if (field.type === 'checkbox') field.checked = Boolean(saved.checked);
         else field.value = saved.value;
+      });
+      Object.keys(preservedValues).forEach((name) => {
+        const match = name.match(/^q(\d+)_chapter$/);
+        if (match) updateQuestionChapterRequirement(match[1]);
       });
     };
 
@@ -988,12 +1078,13 @@ function populateSubPartEditMarks(questionNum, letter, subPartsCount) {
 }
 </script>
 
-<form action="<%= editing ? `/admin/subjectadd/${subId}` : '/admin/subjectadd' %>" method="post" class="subject-form" enctype="multipart/form-data">
+<form action="<%= editing ? `/admin/subjectadd/${subId}` : '/admin/subjectadd' %>" method="post" class="subject-form" enctype="multipart/form-data" novalidate>
+  <div id="formValidationError" class="alert alert-danger mb-3" role="alert" hidden></div>
   <div class="ios-select-container">
     <div class="ios-select-group">
       <label for="subject">Subject Format</label>
       <select name="subject" id="subject" class="ios-select" required>
-        <option value="" disabled selected>--Select a subject--</option>
+        <option value="" disabled <%= editing ? '' : 'selected' %>>--Select a subject--</option>
         <% uniqueSubjects = new Set(newsubjectList.map(item => item.newsubject)); %>
         <% uniqueSubjects.forEach(function(subject) { %>
           <option value="<%= subject %>" <%= editing && subjectedit.subject === subject ? 'selected' : '' %>>
@@ -1007,7 +1098,7 @@ function populateSubPartEditMarks(questionNum, letter, subPartsCount) {
     <div class="ios-select-group">
       <label for="studentclass">Class</label>
       <select name="forClass" id="studentclass" class="ios-select" required>
-        <option value="" selected disabled>Choose For Class</option>
+        <option value="" disabled <%= editing ? '' : 'selected' %>>Choose For Class</option>
         <%
           const uniqueClass = new Set(studentClassdata.map(item => item.studentClass));
         %>
@@ -1024,7 +1115,7 @@ function populateSubPartEditMarks(questionNum, letter, subPartsCount) {
  <div class="ios-select-group">
       <label for="forTerminal">Terminal</label>
       <select name="forTerminal" required id="forTerminal" class="ios-select">
-        <option value="" selected disabled>Choose Terminal</option>
+        <option value="" disabled <%= editing ? '' : 'selected' %>>Choose Terminal</option>
        
        <% terminals.forEach(function(terminal) { %>
           <option value="<%= terminal.terminal %>" <%= editing && subjectedit.forTerminal === terminal.terminal ? 'selected' : '' %>>
@@ -1034,6 +1125,30 @@ function populateSubPartEditMarks(questionNum, letter, subPartsCount) {
       </select>
       <span class="select-arrow">⌄</span>
     </div>
+     </div>
+     <div class="ios-select-container" id="questionSetOptions"
+       <%= editing && subjectedit.forClass && subjectedit.subject && subjectedit.forTerminal ? '' : 'hidden' %>>
+       <div class="ios-select-group">
+         <label for="hasQuestionSet">Has multiple sets?</label>
+         <div class="form-check form-switch">
+           <input class="form-check-input" type="checkbox" role="switch" id="hasQuestionSet"
+             <%= editing && subjectedit.hasSet ? 'checked' : '' %>>
+           <label class="form-check-label" for="hasQuestionSet" id="hasQuestionSetLabel">
+             <%= editing && subjectedit.hasSet ? 'Yes' : 'No' %>
+           </label>
+         </div>
+         <input type="hidden" name="hasSet" id="hasSet" value="<%= editing && subjectedit.hasSet ? 'true' : 'false' %>">
+       </div>
+       <div class="ios-select-group" id="questionSetGroup" <%= editing && subjectedit.hasSet ? '' : 'hidden' %>>
+         <label for="questionSet">Select Set</label>
+         <select name="questionSet" id="questionSet" class="ios-select" <%= editing && subjectedit.hasSet ? 'required' : '' %>>
+           <option value="">--Select a set--</option>
+           <% ['A', 'B', 'C', 'D'].forEach(function(setName) { %>
+             <option value="<%= setName %>" <%= editing && subjectedit.questionSet === setName ? 'selected' : '' %>>Set <%= setName %></option>
+           <% }) %>
+         </select>
+         <span class="select-arrow">⌄</span>
+       </div>
      </div>
   
 
@@ -1079,7 +1194,7 @@ function populateSubPartEditMarks(questionNum, letter, subPartsCount) {
       <label>Copy Format From Another Terminal</label>
       <div class="d-flex gap-3 align-items-start">
         <select id="copyFromTerminalSelect" class="ios-select">
-          <option value="" disabled selected>--Select Terminal--</option>
+          <option value="" disabled selected>Copy From another Terminal--</option>
           <% terminals.forEach(function(terminal) { %>
             <option value="<%= terminal.terminal %>">
               <%= terminal.terminal %>
@@ -1087,6 +1202,18 @@ function populateSubPartEditMarks(questionNum, letter, subPartsCount) {
           <% }) %>
         </select>
         <button type="button" class="btn btn-primary" onclick="copyFromTerminal()">Copy</button>
+      </div>
+    </div>
+    <div class="ios-select-group">
+      <label for="copyFromSetSelect">Copy from another Set</label>
+      <div class="d-flex gap-3 align-items-start">
+        <select id="copyFromSetSelect" class="ios-select">
+          <option value="" selected>--Select source set--</option>
+          <% ['A', 'B', 'C', 'D'].forEach(function(setName) { %>
+            <option value="<%= setName %>">Set <%= setName %></option>
+          <% }) %>
+        </select>
+        <button type="button" class="btn btn-primary" onclick="copyFromSet()">Copy</button>
       </div>
     </div>
   </div>
@@ -1181,6 +1308,10 @@ function populateSubPartEditMarks(questionNum, letter, subPartsCount) {
       background-color: #fff1f2 !important;
       box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16) !important;
       outline: none;
+    }
+
+    .subject-form .is-missing {
+      scroll-margin-top: 120px;
     }
 
     .alert {
@@ -1387,7 +1518,7 @@ function populateSubPartEditMarks(questionNum, letter, subPartsCount) {
 
 <script>
 // Function to fetch and autofill data from another class
-async function autofillFromClass(classNameParam, terminalParam) {
+async function autofillFromClass(classNameParam, terminalParam, sourceSetParam) {
   try {
     // Make sure we have a valid class name
     const className = classNameParam;
@@ -1416,7 +1547,13 @@ async function autofillFromClass(classNameParam, terminalParam) {
     console.log("Fetching data for Class:", className, "Subject:", subjectName, "Terminal:", terminalToQuery);
 
     // Construct the URL with the parameters
-    const url = `/admin/get_subject_data?className=${encodeURIComponent(className)}&subjectName=${encodeURIComponent(subjectName)}&forTerminal=${encodeURIComponent(terminalToQuery)}`;
+    const hasSet = sourceSetParam ? 'true' : document.getElementById('hasSet').value;
+    const questionSet = sourceSetParam || document.getElementById('questionSet').value;
+    if (hasSet === 'true' && !questionSet) {
+      alert('Select the set before copying a question format.');
+      return;
+    }
+    const url = `/admin/get_subject_data?className=${encodeURIComponent(className)}&subjectName=${encodeURIComponent(subjectName)}&forTerminal=${encodeURIComponent(terminalToQuery)}&hasSet=${encodeURIComponent(hasSet)}&questionSet=${encodeURIComponent(questionSet)}`;
     console.log("Fetch URL:", url);
 
     // Fetch subject data from the server
@@ -1446,7 +1583,8 @@ async function autofillFromClass(classNameParam, terminalParam) {
     // The previous check (!data || !data.max) might be too strict if data exists but max is 0 or string "0"?
     // But let's keep it robust. If data.max is missing, form generation will fail anyway.
 
-    const confirmMsg = `Found format for ${data.subject} \nClass: ${data.forClass} \nTerminal: ${data.forTerminal} \n\nOverwrite current form?`;
+    const sourceSetLabel = data.hasSet && data.questionSet ? `\nSet: ${data.questionSet}` : '\nSet: No set';
+    const confirmMsg = `Found format for ${data.subject} \nClass: ${data.forClass} \nTerminal: ${data.forTerminal}${sourceSetLabel}\n\nOverwrite current form?`;
 
     if (confirm(confirmMsg)) {
          // Update the max questions field
@@ -1517,6 +1655,23 @@ function copyFromTerminal() {
     autofillFromClass(currentClass, selectedTerminal);
 }
 
+function copyFromSet() {
+    const selectedSet = document.getElementById('copyFromSetSelect').value;
+    const currentClass = document.getElementById('studentclass').value;
+    const currentTerminal = document.getElementById('forTerminal').value;
+
+    if (!currentClass || !currentTerminal || !document.getElementById('subject').value) {
+        alert('Please select a subject, class, and terminal first.');
+        return;
+    }
+    if (!selectedSet) {
+        alert('Please select the set to copy from.');
+        return;
+    }
+
+    autofillFromClass(currentClass, currentTerminal, selectedSet);
+}
+
 // Function to check if subject already exists
 async function checkSubjectExistence() {
   // Only check if we are NOT in editing mode
@@ -1525,12 +1680,16 @@ async function checkSubjectExistence() {
   const subjectName = document.getElementById('subject').value;
   const className = document.querySelector('select[name="forClass"]').value;
   const terminalVal = document.querySelector('select[name="forTerminal"]').value;
+  const hasSet = document.getElementById('hasSet').value;
+  const questionSet = document.getElementById('questionSet').value;
 
-  console.log("Checking existence for:", { subjectName, className, terminalVal });
+  if (hasSet === 'true' && !questionSet) return;
+
+  console.log("Checking existence for:", { subjectName, className, terminalVal, hasSet, questionSet });
 
   if (subjectName && className && terminalVal) {
      try {
-       const url = `/admin/get_subject_data?className=${encodeURIComponent(className)}&subjectName=${encodeURIComponent(subjectName)}&forTerminal=${encodeURIComponent(terminalVal)}`;
+       const url = `/admin/get_subject_data?className=${encodeURIComponent(className)}&subjectName=${encodeURIComponent(subjectName)}&forTerminal=${encodeURIComponent(terminalVal)}&hasSet=${encodeURIComponent(hasSet)}&questionSet=${encodeURIComponent(questionSet)}`;
        const res = await fetch(url);
        
        if (res.ok) {
@@ -1538,7 +1697,8 @@ async function checkSubjectExistence() {
           const data = await res.json();
           // Double check we got actual data
           if (data && data._id) {
-             alert(`Subject '${subjectName}' for Class '${className}' in '${terminalVal}' already exists!\n\nYou cannot create a duplicate. Redirecting to Subject List.`);
+             const setLabel = hasSet === 'true' ? ` Set ${questionSet}` : ' (no set)';
+             alert(`Subject '${subjectName}'${setLabel} for Class '${className}' in '${terminalVal}' already exists!\n\nYou cannot create a duplicate. Redirecting to Subject List.`);
              window.location.href = '/admin/subject';
           }
        }
@@ -1553,10 +1713,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const subjectSelect = document.getElementById('subject');
     const classSelect = document.querySelector('select[name="forClass"]');
     const terminalSelect = document.querySelector('select[name="forTerminal"]');
+    const hasQuestionSet = document.getElementById('hasQuestionSet');
+    const hasSetValue = document.getElementById('hasSet');
+    const hasQuestionSetLabel = document.getElementById('hasQuestionSetLabel');
+    const questionSetGroup = document.getElementById('questionSetGroup');
+    const questionSetSelect = document.getElementById('questionSet');
+    const questionSetOptions = document.getElementById('questionSetOptions');
 
-    if (subjectSelect) subjectSelect.addEventListener('change', checkSubjectExistence);
-    if (classSelect) classSelect.addEventListener('change', checkSubjectExistence);
-    if (terminalSelect) terminalSelect.addEventListener('change', checkSubjectExistence);
+    const updateSetControls = () => {
+      const selectionComplete = subjectSelect.value && classSelect.value && terminalSelect.value;
+      questionSetOptions.hidden = !selectionComplete;
+      const enabled = hasQuestionSet.checked;
+      hasSetValue.value = enabled ? 'true' : 'false';
+      hasQuestionSetLabel.textContent = enabled ? 'Yes' : 'No';
+      questionSetGroup.hidden = !(selectionComplete && enabled);
+      questionSetSelect.required = selectionComplete && enabled;
+      if (!selectionComplete || !enabled) questionSetSelect.value = '';
+      checkSubjectExistence();
+    };
+
+    if (subjectSelect) subjectSelect.addEventListener('change', updateSetControls);
+    if (classSelect) classSelect.addEventListener('change', updateSetControls);
+    if (terminalSelect) terminalSelect.addEventListener('change', updateSetControls);
+    if (hasQuestionSet) hasQuestionSet.addEventListener('change', updateSetControls);
+    if (questionSetSelect) questionSetSelect.addEventListener('change', checkSubjectExistence);
+    updateSetControls();
 });
 
 // Helper function to populate individual sub-question data
@@ -1614,6 +1795,7 @@ function populateSubQuestionData(questionNum, data, subCount) {
       }
     }
   }
+  updateQuestionChapterRequirement(questionNum);
 }
 
 // Helper function to populate sub-part marks

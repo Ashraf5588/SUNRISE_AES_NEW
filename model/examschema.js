@@ -15,6 +15,7 @@ const examSchema = new mongoose.Schema({
   attendance: {type: Number, required: false},
   attendanceMarks: {type: Number, required: false},
   subject: {type: String, required: false},
+  questionSet: {type: String, enum: ['A', 'B', 'C', 'D'], default: null},
   terminal: {type: String, required: false},
   theoryfullmarks: {type: Number, required: false},
   passMarks: {type: Number, required: false},

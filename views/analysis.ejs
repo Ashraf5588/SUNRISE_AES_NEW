@@ -1925,6 +1925,22 @@
                     <li class="breadcrumb-item active" aria-current="page"><%= terminal %> Terminal</li>
                 </ol>
             </nav>
+            <% if (hasQuestionSets) { %>
+                <div class="row mb-4">
+                    <div class="col-md-4 col-lg-3">
+                        <label for="analysisQuestionSet" class="form-label fw-semibold">Question set</label>
+                        <form method="get" action="/findData/<%= subjectname %>/<%= studentClass %>/<%= section %>/<%= terminal %>">
+                            <select id="analysisQuestionSet" name="questionSet" class="form-select" onchange="this.form.submit()">
+                                <% questionSetOptions.forEach(setName => { %>
+                                    <option value="<%= setName %>" <%= setName === selectedQuestionSet ? 'selected' : '' %>>
+                                        <%= setName === 'none' ? 'No set' : `Set ${setName}` %>
+                                    </option>
+                                <% }) %>
+                            </select>
+                        </form>
+                    </div>
+                </div>
+            <% } %>
             
             <!-- Overview Section -->
             <div class="row mb-4">
@@ -2305,6 +2321,45 @@
         </div>
     </div>
 </div>
+
+<% if (setChapterComparison && setChapterComparison.chapters.length > 0) { %>
+<div class="row mb-5 justify-content-center">
+  <div class="col-12 col-xl-10">
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white border-bottom">
+        <h5 class="fw-bold mb-1" style="color: var(--primary-800);">Chapter-wise Error Rate by Set</h5>
+        <p class="text-muted small mb-0">Combined is weighted across all recorded responses in the available sets.</p>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped table-hover mb-0 align-middle">
+            <thead class="table-dark">
+              <tr>
+                <th>Chapter name</th>
+                <% setChapterComparison.sets.forEach(set => { %>
+                  <th class="text-center"><%= set.label %><br><small>Error rate</small></th>
+                <% }) %>
+                <th class="text-center">Combined<br><small>Error rate</small></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% setChapterComparison.chapters.forEach(chapter => { %>
+                <tr>
+                  <td class="fw-semibold"><%= chapter.name %></td>
+                  <% setChapterComparison.sets.forEach(set => { const value = chapter.errorRates[set.key]; %>
+                    <td class="text-center"><%= typeof value === 'number' ? `${value.toFixed(1)}%` : '-' %></td>
+                  <% }) %>
+                  <td class="text-center fw-semibold"><%= typeof chapter.combinedErrorRate === 'number' ? `${chapter.combinedErrorRate.toFixed(1)}%` : '-' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<% } %>
 
 <% if (typeof terminalChapterComparison !== 'undefined' && terminalChapterComparison && terminalChapterComparison.chapters.length > 0) { %>
 <div class="row mb-5 justify-content-center">

@@ -168,7 +168,7 @@
   else
 {
   setTimeout(() => {
-      window.location.href = '/forms/<%=subjectinput%>/<%=studentClass%>/<%=section%>/<%=terminal%>';
+      window.location.href = '/forms/<%=subjectinput%>/<%=studentClass%>/<%=section%>/<%=terminal%><% if (redirectQuestionSet) { %>?questionSet=<%= redirectQuestionSet %><% } %>';
     }, 800); 
 }
 </script>  

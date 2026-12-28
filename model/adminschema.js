@@ -4,6 +4,8 @@ const subjectSchema = new mongoose.Schema({
   "subject": { type: String, required: false },
   "forClass": { type: String, required: false },
   "forTerminal": { type: String, required: false },
+  "hasSet": { type: Boolean, required: false, default: false },
+  "questionSet": { type: String, enum: ['A', 'B', 'C', 'D'], required: false, default: null },
   "max": { type: String, required: false },
   "questionPaperOfClass": { type: String, required: false },
   "chapter":[

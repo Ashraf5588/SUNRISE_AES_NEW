@@ -903,7 +903,7 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 50;
+      z-index: 1200;
    }
 
    .modal-backdrop.is-open { display: flex; }
@@ -911,11 +911,23 @@
    .modal-card {
       background: #fff;
       width: min(920px, 100%);
+      max-height: calc(100vh - 32px);
       border-radius: 16px;
       box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
       overflow: hidden;
       display: flex;
       flex-direction: column;
+   }
+
+   .modal-card > form {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      overflow: hidden;
+   }
+
+   @supports (height: 100dvh) {
+      .modal-card { max-height: calc(100dvh - 32px); }
    }
 
    .modal-header {
@@ -925,6 +937,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex: 0 0 auto;
    }
 
    .modal-title {
@@ -940,6 +953,8 @@
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       max-height: 70vh;
       overflow: auto;
+      min-height: 0;
+      flex: 1 1 auto;
    }
 
    .modal-footer {
@@ -948,6 +963,7 @@
       display: flex;
       justify-content: flex-end;
       gap: 10px;
+      flex: 0 0 auto;
    }
 
    .btn-secondary {
