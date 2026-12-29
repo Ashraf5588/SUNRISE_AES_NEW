@@ -343,11 +343,12 @@ input[type="number"] {
     console.log("marks data in populate", marksData);
 
     const normalizedClass = String(studentClass || '').trim().toLowerCase().replace(/^class\s+/, '');
+    const normalizedSubject = String(subject || '').toUpperCase();
     const isClassNineOrTen = ['9', '10', 'nine', 'ten'].includes(normalizedClass);
 
     // Classes 9 and 10 always use unscaled practical marks.
     let multiplier = 1;
-    if (!isClassNineOrTen && ['SOCIAL', 'HAMRO HETAUDA', 'SCIENCE','LOCAL'].includes(String(subject || '').toUpperCase())) {
+    if (!isClassNineOrTen && ['SOCIAL', 'HAMRO HETAUDA', 'SCIENCE', 'LOCAL'].includes(normalizedSubject)) {
       multiplier = 2;
     }
 
@@ -365,21 +366,19 @@ input[type="number"] {
         console.log(`Processing reg: ${reg}`, item);
 
         let practicalMarks;
-        if (subject === "SCIENCE") {
+        if (normalizedSubject === 'SCIENCE') {
           practicalMarks = (
           averageMarks(item.totalObtainedAllPractical, item.totalGivenAllPractical) +
           averageMarks(item.totalObtainedAllProject, item.totalGivenAllProject)
           ) * multiplier;
         }
-        else if (subject === "SOCIAL" || subject === "HAMRO HETAUDA" || subject === "LOCAL") {
-          practicalMarks =(item.totalObtainedAllPractical) * multiplier;
+        else if (['SOCIAL', 'HAMRO HETAUDA', 'LOCAL'].includes(normalizedSubject)) {
+          practicalMarks = item.totalObtainedAllPractical * multiplier;
           console.log(`Calculated practical marks for ${reg} in ${subject}: ${practicalMarks} (multiplier: ${multiplier})`);
         }
-        if(subject =="HEALTH")
-        {
-           practicalMarks =(item.totalObtainedAllPractical+item.totalObtainedAllProject) * multiplier;
-        }
-         else {
+        else if (normalizedSubject === 'HEALTH') {
+          practicalMarks = (item.totalObtainedAllPractical + item.totalObtainedAllProject) * multiplier;
+        } else {
           practicalMarks = averageMarks(
             Number(item.totalObtainedAllPractical) + Number(item.totalObtainedAllProject),
             item.totalGivenAllPractical
