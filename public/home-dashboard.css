@@ -106,18 +106,18 @@
     border-radius: 12px;
    }
   .home-most-used h2 { margin: 0 0 10px 15px; color: rgb(108, 107, 107); font: 700 14px 'Manrope',sans-serif; }
-  .home-most-used-groups { display: grid; gap: 8px; padding: 3px 10px 10px; }
-  .home-most-used-row { display: grid; gap: 6px; align-items: stretch; }
-  .home-most-used-row-exam { grid-template-columns: 6fr 4fr; }
+  .home-most-used-groups { display: grid; gap: 6px; padding: 3px 10px 10px; }
+  .home-most-used-row { display: grid; gap: 4px; align-items: stretch; }
+  .home-most-used-row-exam { grid-template-columns: 7fr 4fr; }
   .home-most-used-row-other { grid-template-columns: 5fr 7fr; }
-  .home-most-used-group { min-width: 0; margin: 7px 0 0; padding: 5px 3px 4px; border: 1px solid #dce5e7; border-radius: 8px; }
+  .home-most-used-group { min-width: 0; margin: 5px 0 0; padding: 4px 2px 3px; border: 1px solid #dce5e7; border-radius: 8px; }
   .home-most-used-group h3 { display: table; margin: -14px 0 3px 8px; padding: 0 6px; background: #fff; color: var(--home-muted); font: 700 11px 'Manrope',sans-serif; }
-  .home-most-used-group-exam .home-most-used-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 2px; }
+  .home-most-used-group-exam .home-most-used-grid { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 1px; }
   .home-most-used-group-assessment .home-most-used-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 2px; }
   .home-most-used-group-portal .home-most-used-grid { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
   .home-most-used-group-more .home-most-used-grid { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
-  .home-most-used-group .home-most-used-link { min-height: 58px; gap: 2px; padding: 2px 1px; font-size: 11px; line-height: 1.1; }
-  .home-most-used-group .home-most-used-icon { width: 30px; height: 30px; flex-basis: 30px; font-size: 14px; }
+  .home-most-used-group .home-most-used-link { min-height: 52px; gap: 1px; padding: 1px; font-size: 10px; line-height: 1.1; }
+  .home-most-used-group .home-most-used-icon { width: 28px; height: 28px; flex-basis: 28px; font-size: 13px; }
   .home-most-used-grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 8px 5px; }
   .home-most-used-link { display: flex; min-width: 0; min-height: 72px; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 4px 3px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--home-ink); font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; }
   .home-most-used-link:hover { border-color: transparent; background: transparent; color: var(--shortcut-color,#356890); }
@@ -303,7 +303,7 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 7px 4px;
   }
-  .admin-home .home-most-used-group-exam .home-most-used-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 2px; }
+  .admin-home .home-most-used-group-exam .home-most-used-grid { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 1px; }
   .admin-home .home-most-used-group-assessment .home-most-used-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 2px; }
   .admin-home .home-most-used-group-portal .home-most-used-grid { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
   .admin-home .home-most-used-group-more .home-most-used-grid { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
