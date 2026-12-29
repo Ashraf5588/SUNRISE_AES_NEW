@@ -21,6 +21,7 @@ const {
 const { studentSchema } = require("../model/schema");
 const { studentrecordschema } = require("../model/adminschema");
 const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema");
+const { calculateStudentGpaForMarksheetType } = require("../utils/overallGpaGradeReport");
 const { classSchema, subjectSchema,terminalSchema,newsubjectSchema } = require("../model/adminschema");
 const {examSchema}= require("../model/examschema");
 const { name } = require("ejs");
@@ -634,6 +635,184 @@ exports.generateMarksheet = async (req, res, next) => {
     return res.status(500).send("Internal Server Error");
   }
 }
+
+exports.overallGpaGrade = async (req, res) => {
+  try {
+    const normalize = value => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const validMarksheetTypes = new Set(['preprimary', 'primary', 'secondary']);
+    const marksheetSetups = await marksheetSetup.find({}).select('academicYear terminals.name').lean();
+    const classRecords = await studentClassModel.find({})
+      .select('studentClass section classorder marksheetType')
+      .sort({ classorder: 1, studentClass: 1, section: 1 })
+      .lean();
+    const terminalRecords = await terminalModel.find({}).select('terminal').lean();
+    const academicYears = [...new Set(marksheetSetups
+      .map(setup => String(setup.academicYear || '').trim())
+      .filter(Boolean))]
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: 'base' }));
+    const terminals = [...new Set(terminalRecords
+      .map(item => String(item.terminal || '').trim())
+      .filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+    const academicYear = String(req.query.academicYear || academicYears[0] || '').trim();
+    const terminal = String(req.query.terminal || '').trim()
+      || String(marksheetSetups.find(setup => String(setup.academicYear || '').trim() === academicYear)
+        ?.terminals?.[0]?.name || terminals[0] || '').trim();
+
+    const classGroups = new Map();
+    classRecords.forEach(record => {
+      const className = String(record.studentClass || '').trim();
+      const classKey = normalize(className);
+      if (!className || !classKey) return;
+      let group = classGroups.get(classKey);
+      if (!group) {
+        group = {
+          studentClass: className,
+          classKey,
+          classorder: Number(record.classorder) || 0,
+          configuredMarksheetType: String(record.marksheetType || 'auto').trim().toLowerCase(),
+          sections: new Map()
+        };
+        classGroups.set(classKey, group);
+      } else if (group.configuredMarksheetType === 'auto'
+        && validMarksheetTypes.has(String(record.marksheetType || '').trim().toLowerCase())) {
+        group.configuredMarksheetType = String(record.marksheetType).trim().toLowerCase();
+      }
+      const section = String(record.section || '').trim() || 'No Section';
+      group.sections.set(normalize(section), section);
+    });
+
+    const resolveMarksheetType = group => {
+      if (validMarksheetTypes.has(group.configuredMarksheetType)) return group.configuredMarksheetType;
+      const className = normalize(group.studentClass);
+      if (['nursery', 'playgroup', 'lkg', 'ukg'].includes(className)) return 'preprimary';
+      if (['1', 'one', 'i', '2', 'two', 'ii', '3', 'three', 'iii'].includes(className)) return 'primary';
+      return 'secondary';
+    };
+    const classList = [...classGroups.values()]
+      .sort((a, b) => a.classorder - b.classorder
+        || a.studentClass.localeCompare(b.studentClass, undefined, { numeric: true, sensitivity: 'base' }))
+      .map(group => ({
+        ...group,
+        marksheetType: resolveMarksheetType(group),
+        sections: [...group.sections.values()]
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+          .map(section => ({ section, stats: { students: 0, passed: 0, gradePoints: 0, credits: 0 } }))
+      }));
+
+    let records = [];
+    let subjectConfigs = [];
+    let optionalAssignments = [];
+    if (academicYear && terminal) {
+      const ExamMark = await getSlipModel();
+      [records, subjectConfigs, optionalAssignments] = await Promise.all([
+        ExamMark.find({ academicYear, terminal })
+          .select('reg name roll studentClass section subject status theorymarks practicalmarks totalpracticalmarks theoryfullmarks practicalfullmarks worksheetGrades')
+          .lean(),
+        newsubject.find({})
+          .select('forClass newsubject subjectType theory practical theoryCreditHour practicalCreditHour')
+          .lean(),
+        OptionalSubStudent.find({ academicYear })
+          .select('reg studentClass section optionalSubjects')
+          .lean()
+      ]);
+    }
+
+    const subjectConfigMap = new Map();
+    const optionalSubjectNames = new Set();
+    subjectConfigs.forEach(config => {
+      const classKey = normalize(config.forClass);
+      const subjectKey = normalizeSubjectName(config.newsubject);
+      if (!classKey || !subjectKey) return;
+      subjectConfigMap.set(`${classKey}|${subjectKey}`, config);
+      if (String(config.subjectType || '').trim().toLowerCase() === 'optional') {
+        optionalSubjectNames.add(`${classKey}|${subjectKey}`);
+      }
+    });
+    const optionalAssignmentMap = new Map(optionalAssignments.map(item => [
+      `${normalize(item.studentClass)}|${normalize(String(item.section || '').trim() || 'No Section')}|${String(item.reg || '').trim()}`,
+      new Set((item.optionalSubjects || []).map(normalizeSubjectName))
+    ]));
+    const sectionMap = new Map();
+    classList.forEach(group => group.sections.forEach(section => {
+      sectionMap.set(`${normalize(group.studentClass)}|${normalize(section.section)}`, section);
+    }));
+
+    const studentsBySection = new Map();
+    records.forEach(record => {
+      const sectionKey = `${normalize(record.studentClass)}|${normalize(String(record.section || '').trim() || 'No Section')}`;
+      const section = sectionMap.get(sectionKey);
+      const studentKey = String(record.reg || `${record.name || ''}|${record.roll || ''}`).trim();
+      const subjectKey = normalizeSubjectName(record.subject);
+      if (!section || !studentKey || !subjectKey) return;
+      if (!studentsBySection.has(sectionKey)) studentsBySection.set(sectionKey, new Map());
+      const students = studentsBySection.get(sectionKey);
+      if (!students.has(studentKey)) students.set(studentKey, { reg: String(record.reg || '').trim(), subjects: new Map() });
+      const student = students.get(studentKey);
+      if (!student.subjects.has(subjectKey)) student.subjects.set(subjectKey, record);
+    });
+
+    const classStats = new Map();
+    classList.forEach(group => {
+      const classKey = group.classKey;
+      const groupStats = { students: 0, passed: 0, gradePoints: 0, credits: 0 };
+      group.sections.forEach(section => {
+        const sectionKey = `${classKey}|${normalize(section.section)}`;
+        const students = studentsBySection.get(sectionKey) || new Map();
+        students.forEach(student => {
+          const assignmentKey = `${classKey}|${normalize(section.section)}|${student.reg}`;
+          const selectedOptional = optionalAssignmentMap.get(assignmentKey);
+          const includedSubjects = [];
+          student.subjects.forEach((record, subjectKey) => {
+            const optionalKey = `${classKey}|${subjectKey}`;
+            if (optionalSubjectNames.has(optionalKey) && selectedOptional
+              && !selectedOptional.has(subjectKey)) return;
+            includedSubjects.push({ record, config: subjectConfigMap.get(optionalKey) || {} });
+          });
+          const studentResult = calculateStudentGpaForMarksheetType(group.marksheetType, includedSubjects);
+          if (!studentResult.hasSubjects) return;
+          section.stats.students += 1;
+          if (studentResult.passed) section.stats.passed += 1;
+          section.stats.gradePoints += studentResult.gradePoints;
+          section.stats.credits += studentResult.credits;
+          groupStats.students += 1;
+          if (studentResult.passed) groupStats.passed += 1;
+          groupStats.gradePoints += studentResult.gradePoints;
+          groupStats.credits += studentResult.credits;
+        });
+      });
+      classStats.set(classKey, groupStats);
+    });
+
+    const allStats = { students: 0, passed: 0, gradePoints: 0, credits: 0 };
+    classList.forEach(group => group.sections.forEach(section => {
+      allStats.students += section.stats.students;
+      allStats.passed += section.stats.passed;
+      allStats.gradePoints += section.stats.gradePoints;
+      allStats.credits += section.stats.credits;
+    }));
+    const formatPercent = (stats) => stats.students ? (stats.passed / stats.students * 100).toFixed(1) : '';
+    const formatGpa = (stats) => stats.credits ? (stats.gradePoints / stats.credits).toFixed(2) : '';
+    res.render('./exam/overallgpagrade', {
+      classList,
+      classStats,
+      academicYears,
+      terminals,
+      academicYear,
+      terminal,
+      overall: {
+        passPercent: formatPercent(allStats),
+        gpa: formatGpa(allStats)
+      },
+      formatPercent,
+      formatGpa
+    });
+  } catch (error) {
+    console.error('Error loading overall GPA grade report:', error);
+    res.status(500).send('Unable to load overall GPA grade report');
+  }
+};
+
 exports.generateMarksheetStudent = async (req, res, next) => {
   try {
    const {section,terminal,academicYear,format,reg} = req.query;

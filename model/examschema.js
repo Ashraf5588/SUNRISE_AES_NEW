@@ -31,7 +31,7 @@ const examSchema = new mongoose.Schema({
 
 });
 
-
+examSchema.index({ academicYear: 1, terminal: 1 });
 
 module.exports = {examSchema};
  

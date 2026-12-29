@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overall GPA Grade</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 16px; background: #f2f5f4; color: #1d2b2a; font-family: 'Segoe UI', sans-serif; }
+    main { max-width: 1180px; margin: 0 auto; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 27px; }
+    .links { display: flex; gap: 16px; flex-wrap: wrap; }
+    a { color: #176b5b; font-weight: 600; text-decoration: none; }
+    .filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding: 16px; background: #fff; border: 1px solid #dce5e2; border-radius: 8px; }
+    label { display: grid; gap: 6px; color: #40534e; font-size: 13px; font-weight: 600; }
+    select { min-width: 190px; padding: 9px 11px; border: 1px solid #b9cac5; border-radius: 5px; background: #fff; color: #1d2b2a; font: inherit; }
+    button { border: 0; border-radius: 5px; padding: 10px 18px; background: #29466f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button:hover { background: #203959; }
+    .note { margin: 0 0 12px; color: #52635f; font-size: 13px; }
+    .table-shell { overflow: visible; background: #fff; border: 1px solid #dce5e2; border-radius: 8px; }
+    table { width: 100%; min-width: 760px; border-collapse: collapse; }
+    th, td { padding: 11px 13px; border: 1px solid #c9d2cf; text-align: center; }
+    th { position: sticky; top: 0; z-index: 2; background: #fff; color: #23423b; box-shadow: 0 1px 0 #c9d2cf; }
+    td:first-child, th:first-child { text-align: left; }
+    tbody tr:nth-child(even) { background: #f8faf9; }
+    .class-cell { min-width: 160px; font-weight: 600; }
+    .combined-cell { background: #f0f4f2; font-weight: 700; }
+    tfoot { font-weight: 700; }
+    tfoot td { background: #eaf2ef; }
+    .empty { padding: 24px; color: #657470; text-align: center; }
+    .page-loader { position: fixed; inset: 0; z-index: 2000; display: grid; place-content: center; gap: 12px; background: rgba(242, 245, 244, .94); color: #176b5b; text-align: center; font-weight: 600; }
+    .page-loader[hidden] { display: none; }
+    .loader-spinner { width: 42px; height: 42px; margin: 0 auto; border: 4px solid #cfe0da; border-top-color: #176b5b; border-radius: 50%; animation: loader-spin .8s linear infinite; }
+    @keyframes loader-spin { to { transform: rotate(360deg); } }
+    @media (max-width: 600px) {
+      body { padding: 20px 10px; }
+      .page-header { align-items: flex-start; flex-direction: column; }
+      .filters { align-items: stretch; flex-direction: column; }
+      select, button { width: 100%; }
+    }
+    @media (max-width: 760px) {
+      .table-shell { max-height: calc(100vh - 190px); overflow: auto; }
+    }
+    @media print {
+      body { padding: 0; background: #fff; }
+      .filters, .links, .exam-sidenav, .exam-sidenav-toggle { display: none !important; }
+      main { max-width: none; }
+      .table-shell { overflow: visible; border: 0; }
+      table { min-width: 0; font-size: 11pt; }
+      th, td { padding: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-loader" id="pageLoader" role="status" aria-live="polite">
+    <span class="loader-spinner" aria-hidden="true"></span>
+    <span>Loading GPA report…</span>
+  </div>
+  <%- include('../partials/examsidenav', { currentPage: 'overallgpagrade' }) %>
+  <main>
+    <header class="page-header">
+      <h1>Overall GPA Grade</h1>
+      <nav class="links" aria-label="Report navigation">
+        <a href="/admin/entrypagesetup">Entry Form Setup</a>
+        <a href="/exammanagement">Exam Management</a>
+      </nav>
+    </header>
+
+    <form class="filters" method="GET" action="/overallgpagrade">
+      <label>
+        Academic year
+        <select name="academicYear">
+          <% academicYears.forEach(year => { %>
+            <option value="<%= year %>" <%= String(academicYear) === String(year) ? 'selected' : '' %>><%= year %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label>
+        Terminal
+        <select name="terminal">
+          <% terminals.forEach(item => { %>
+            <option value="<%= item %>" <%= String(terminal) === String(item) ? 'selected' : '' %>><%= item %></option>
+          <% }) %>
+        </select>
+      </label>
+      <button type="submit">View Report</button>
+      <button type="button" onclick="window.print()">Print</button>
+    </form>
+
+    <p class="note">Each class uses its marksheet type from Entry Form Setup. “Automatic” follows the class rules.</p>
+    <div class="table-shell">
+      <% if (classList.length) { %>
+        <table>
+          <thead>
+            <tr>
+              <th>Class-section</th>
+              <th>Pass%</th>
+              <th>Combined Section pass%</th>
+              <th>GPA</th>
+              <th>Combined Section GPA</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% classList.forEach(group => { %>
+              <% const combined = classStats.get(group.classKey) || { students: 0, passed: 0, gradePoints: 0, credits: 0 }; %>
+              <% group.sections.forEach((section, index) => { %>
+                <tr>
+                  <td class="class-cell"><%= group.studentClass %>-<%= section.section %></td>
+                  <td><%= formatPercent(section.stats) ? `${formatPercent(section.stats)}%` : '—' %></td>
+                  <% if (index === 0) { %>
+                    <td class="combined-cell" rowspan="<%= group.sections.length %>"><%= formatPercent(combined) ? `${formatPercent(combined)}%` : '—' %></td>
+                  <% } %>
+                  <td><%= formatGpa(section.stats) || '—' %></td>
+                  <% if (index === 0) { %>
+                    <td class="combined-cell" rowspan="<%= group.sections.length %>"><%= formatGpa(combined) || '—' %></td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            <% }) %>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Average</td>
+              <td><%= overall.passPercent ? `${overall.passPercent}%` : '—' %></td>
+              <td>—</td>
+              <td><%= overall.gpa || '—' %></td>
+              <td>—</td>
+            </tr>
+          </tfoot>
+        </table>
+      <% } else { %>
+        <div class="empty">No class sections are configured.</div>
+      <% } %>
+    </div>
+  </main>
+  <script>
+    var pageLoader = document.getElementById('pageLoader');
+    var reportForm = document.querySelector('.filters');
+    var reportSubmitButton = reportForm.querySelector('button[type="submit"]');
+
+    function hidePageLoader() {
+      pageLoader.hidden = true;
+      reportSubmitButton.disabled = false;
+      reportSubmitButton.textContent = 'View Report';
+    }
+
+    document.addEventListener('DOMContentLoaded', hidePageLoader, { once: true });
+    reportForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      pageLoader.hidden = false;
+      reportSubmitButton.disabled = true;
+      reportSubmitButton.textContent = 'Loading…';
+      window.setTimeout(function () {
+        HTMLFormElement.prototype.submit.call(reportForm);
+      }, 100);
+    });
+    window.addEventListener('pageshow', hidePageLoader);
+  </script>
+</body>
+</html>

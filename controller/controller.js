@@ -151,6 +151,7 @@ const getAdminHomeMetrics = async () => {
     missedAttendance,
     onLeaveList,
     absentList,
+    presentList,
     lateInList,
     missedTeacherList,
     birthdaysToday
@@ -223,6 +224,7 @@ const getAdminHomeMetrics = async () => {
     missedAttendance,
     onLeaveList,
     absentList,
+    presentList,
     lateInList,
     missedTeacherList,
     birthdaysToday: birthdaysList,

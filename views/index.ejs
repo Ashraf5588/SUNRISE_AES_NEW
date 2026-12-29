@@ -981,28 +981,54 @@
         <% if (userrole === 'ADMIN') { %>
         <section class="home-most-used" aria-labelledby="mostUsedTitle">
             <h2 id="mostUsedTitle">Most used links</h2>
-            <div class="home-most-used-grid">
-                <a href="/parents/admin/accounts/create" class="home-most-used-link" style="--shortcut-color:#397f83;--shortcut-tint:#eaf5f3"><span class="home-most-used-icon"><i class="fa-solid fa-users-gear" aria-hidden="true"></i></span><span>Parent Management</span></a>
-                <a href="/teacher-record" class="home-most-used-link" style="--shortcut-color:#356890;--shortcut-tint:#eaf2f8"><span class="home-most-used-icon"><i class="fa-solid fa-user" aria-hidden="true"></i></span><span>Teacher Activity Record</span></a>
-                <a href="/studentportfolio" class="home-most-used-link" style="--shortcut-color:#28745f;--shortcut-tint:#eaf5ef"><span class="home-most-used-icon"><i class="fa-solid fa-address-card" aria-hidden="true"></i></span><span>Portfolio</span></a>
-                <a href="/dailydashboard" class="home-most-used-link" style="--shortcut-color:#b17825;--shortcut-tint:#fbf3e3"><span class="home-most-used-icon"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i></span><span>Day Dashboard</span></a>
-                <a href="/cascounter" class="home-most-used-link" style="--shortcut-color:#bd8a2b;--shortcut-tint:#fbf3e3"><span class="home-most-used-icon"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></span><span>1-5 CAS Counter</span></a>
-                <a href="/projectlist" class="home-most-used-link" style="--shortcut-color:#397f83;--shortcut-tint:#eaf5f3"><span class="home-most-used-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span><span>Project Work List</span></a>
-                <a href="/projectcounter" class="home-most-used-link" style="--shortcut-color:#356890;--shortcut-tint:#eaf2f8"><span class="home-most-used-icon"><i class="fa-solid fa-list-ol" aria-hidden="true"></i></span><span>Project Entry Counter</span></a>
-                <a href="/notice/add" class="home-most-used-link" style="--shortcut-color:#b44f46;--shortcut-tint:#fff0ed"><span class="home-most-used-icon"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span><span>Add Notice</span></a>
-                <a href="/exammanagement" class="home-most-used-link" style="--shortcut-color:#526da1;--shortcut-tint:#edf1fa"><span class="home-most-used-icon"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span><span>Exam Management</span></a>
-                <a href="/inventory" class="home-most-used-link" style="--shortcut-color:#397aa1;--shortcut-tint:#eaf4fb"><span class="home-most-used-icon"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i></span><span>Inventory Management</span></a>
-                <a href="/employeemanagementdashboard" class="home-most-used-link" style="--shortcut-color:#765c91;--shortcut-tint:#f2eef7"><span class="home-most-used-icon"><i class="fa-solid fa-users-gear" aria-hidden="true"></i></span><span>Staff Management</span></a>
-                <a href="/library/dashboard" class="home-most-used-link" style="--shortcut-color:#397f83;--shortcut-tint:#eaf5f3"><span class="home-most-used-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span><span>Library Management</span></a>
-                <a href="/healthrecord" class="home-most-used-link" style="--shortcut-color:#4c8985;--shortcut-tint:#eaf5f3"><span class="home-most-used-icon"><i class="fa-solid fa-kit-medical" aria-hidden="true"></i></span><span>Health Management</span></a>
-                <a href="/frontdesk" class="home-most-used-link" style="--shortcut-color:#bd6948;--shortcut-tint:#fff0e9"><span class="home-most-used-icon"><i class="fa-solid fa-phone" aria-hidden="true"></i></span><span>Call Record</span></a>
-                <a href="/staffcontacts" class="home-most-used-link" style="--shortcut-color:#347a62;--shortcut-tint:#eaf5ef"><span class="home-most-used-icon"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span><span>Staff Contact</span></a>
-                <a href="/createevent" class="home-most-used-link" style="--shortcut-color:#356890;--shortcut-tint:#eaf2f8"><span class="home-most-used-icon"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></span><span>Event Management</span></a>
-                <a href="#subject-section" data-subject-action="enter" class="home-most-used-link" style="--shortcut-color:#347a62;--shortcut-tint:#eaf5ef"><span class="home-most-used-icon"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span><span>Enter Analysis</span></a>
-                <a href="#subject-section" data-subject-action="report" class="home-most-used-link" style="--shortcut-color:#b44f46;--shortcut-tint:#fff0ed"><span class="home-most-used-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span><span>View Report</span></a>
-                 <a href="/total-attendanceentry" class="home-most-used-link" style="--shortcut-color:#128600;--shortcut-tint:#fff0e9"><span class="home-most-used-icon"><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i></span><span>Add Total Attendance</span></a>
+            <div class="home-most-used-groups">
+                <div class="home-most-used-row home-most-used-row-exam">
+                <section class="home-most-used-group home-most-used-group-exam" aria-labelledby="mostUsedExamTitle">
+                    <h3 id="mostUsedExamTitle">Exam</h3>
+                    <div class="home-most-used-grid">
+                        <a href="/exammanagement" class="home-most-used-link" style="--shortcut-color:#526da1;--shortcut-tint:#edf1fa"><span class="home-most-used-icon"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span><span>Exam Management</span></a>
+                        <a href="#subject-section" data-subject-action="enter" class="home-most-used-link" style="--shortcut-color:#347a62;--shortcut-tint:#eaf5ef"><span class="home-most-used-icon"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span><span>Enter Analysis</span></a>
+                        <a href="#subject-section" data-subject-action="report" class="home-most-used-link" style="--shortcut-color:#b44f46;--shortcut-tint:#fff0ed"><span class="home-most-used-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span><span>View Report</span></a>
+                        <a href="/admin/subject" class="home-most-used-link" style="--shortcut-color:#28745f;--shortcut-tint:#eaf5ef"><span class="home-most-used-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span><span>Question Format</span></a>
+                        <a href="/addchapterselect" class="home-most-used-link" style="--shortcut-color:#bd8a2b;--shortcut-tint:#fbf3e3"><span class="home-most-used-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span><span>Add Chapter</span></a>
+                        <a href="/total-attendanceentry" class="home-most-used-link" style="--shortcut-color:#128600;--shortcut-tint:#fff0e9"><span class="home-most-used-icon"><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i></span><span>Add Total Attendance</span></a>
+                    </div>
+                </section>
+                <section class="home-most-used-group home-most-used-group-assessment" aria-labelledby="mostUsedAssessmentTitle">
+                    <h3 id="mostUsedAssessmentTitle">Internal Assessment</h3>
+                    <div class="home-most-used-grid">
+                        <a href="/class" class="home-most-used-link" style="--shortcut-color:#d56842;--shortcut-tint:#fff0e9"><span class="home-most-used-icon"><i class="fa-solid fa-pen-ruler" aria-hidden="true"></i></span><span>Internal Assessment</span></a>
+                        <a href="/cascounter" class="home-most-used-link" style="--shortcut-color:#bd8a2b;--shortcut-tint:#fbf3e3"><span class="home-most-used-icon"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></span><span>1-5 CAs Counter</span></a>
+                        <a href="/projectlist" class="home-most-used-link" style="--shortcut-color:#397f83;--shortcut-tint:#eaf5f3"><span class="home-most-used-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span><span>Project Work List</span></a>
+                        <a href="/projectcounter" class="home-most-used-link" style="--shortcut-color:#356890;--shortcut-tint:#eaf2f8"><span class="home-most-used-icon"><i class="fa-solid fa-list-ol" aria-hidden="true"></i></span><span>Project Entry Counter</span></a>
+                    </div>
+                </section>
+                </div>
+                <div class="home-most-used-row home-most-used-row-other">
+                <section class="home-most-used-group home-most-used-group-portal" aria-labelledby="mostUsedPortalTitle">
+                    <h3 id="mostUsedPortalTitle">Other Portal</h3>
+                    <div class="home-most-used-grid">
+                        <a href="/library/dashboard" class="home-most-used-link" style="--shortcut-color:#397f83;--shortcut-tint:#eaf5f3"><span class="home-most-used-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span><span>Library Management</span></a>
+                        <a href="/healthrecord" class="home-most-used-link" style="--shortcut-color:#4c8985;--shortcut-tint:#eaf5f3"><span class="home-most-used-icon"><i class="fa-solid fa-kit-medical" aria-hidden="true"></i></span><span>Health Management</span></a>
+                        <a href="/inventory" class="home-most-used-link" style="--shortcut-color:#397aa1;--shortcut-tint:#eaf4fb"><span class="home-most-used-icon"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i></span><span>Inventory Management</span></a>
+                        <a href="/parents/admin/accounts/create" class="home-most-used-link" style="--shortcut-color:#397f83;--shortcut-tint:#eaf5f3"><span class="home-most-used-icon"><i class="fa-solid fa-users-gear" aria-hidden="true"></i></span><span>Parent Management</span></a>
+                        <a href="/employeemanagementdashboard" class="home-most-used-link" style="--shortcut-color:#765c91;--shortcut-tint:#f2eef7"><span class="home-most-used-icon"><i class="fa-solid fa-users-gear" aria-hidden="true"></i></span><span>Staff Management</span></a>
+                    </div>
+                </section>
+                <section class="home-most-used-group home-most-used-group-more" aria-labelledby="mostUsedMoreTitle">
+                    <h3 id="mostUsedMoreTitle">More</h3>
+                    <div class="home-most-used-grid">
+                        <a href="/teacher-record" class="home-most-used-link" style="--shortcut-color:#356890;--shortcut-tint:#eaf2f8"><span class="home-most-used-icon"><i class="fa-solid fa-user" aria-hidden="true"></i></span><span>Teacher Activity Record</span></a>
+                        <a href="/studentportfolio" class="home-most-used-link" style="--shortcut-color:#28745f;--shortcut-tint:#eaf5ef"><span class="home-most-used-icon"><i class="fa-solid fa-address-card" aria-hidden="true"></i></span><span>Portfolio</span></a>
+                        <a href="/dailydashboard" class="home-most-used-link" style="--shortcut-color:#b17825;--shortcut-tint:#fbf3e3"><span class="home-most-used-icon"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i></span><span>Day Dashboard</span></a>
+                        <a href="/notice/add" class="home-most-used-link" style="--shortcut-color:#b44f46;--shortcut-tint:#fff0ed"><span class="home-most-used-icon"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span><span>Add Notice</span></a>
+                        <a href="/frontdesk" class="home-most-used-link" style="--shortcut-color:#bd6948;--shortcut-tint:#fff0e9"><span class="home-most-used-icon"><i class="fa-solid fa-phone" aria-hidden="true"></i></span><span>Call Record</span></a>
+                        <a href="/staffcontacts" class="home-most-used-link" style="--shortcut-color:#347a62;--shortcut-tint:#eaf5ef"><span class="home-most-used-icon"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span><span>Staff Contact</span></a>
+                        <a href="/createevent" class="home-most-used-link" style="--shortcut-color:#356890;--shortcut-tint:#eaf2f8"><span class="home-most-used-icon"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></span><span>Event Management</span></a>
+                    </div>
+                </section>
+                </div>
             </div>
-            
         </section>
         <% } else { %>
         <section class="home-most-used" aria-labelledby="mostUsedTitle">
@@ -1058,6 +1084,7 @@
                 <div class="home-activity-grid">
                     <section class="home-list-panel"><header><h3><i class="fa-solid fa-person-circle-check" aria-hidden="true"></i> On leave staff</h3><span><%= adminDashboardMetrics.onLeaveList.length %></span></header><div class="home-table-wrap"><table class="home-data-table"><thead><tr><th>SN</th><th>Name</th><th>Contact</th></tr></thead><tbody><% if (adminDashboardMetrics.onLeaveList.length) { adminDashboardMetrics.onLeaveList.forEach((item, index) => { %><tr><td><%= index + 1 %></td><td><strong><%= item.name %></strong><small><%= item.leave %></small></td><td><%= item.contact %></td></tr><% }) } else { %><tr><td colspan="3" class="home-list-empty">No staff on leave today.</td></tr><% } %></tbody></table></div></section>
                     <section class="home-list-panel"><header><h3><i class="fa-solid fa-user-xmark" aria-hidden="true"></i> Absent staff</h3><span id="homeAbsentTeacherListCount"><%= adminDashboardMetrics.absentList.length %></span></header><div class="home-table-wrap"><table class="home-data-table"><thead><tr><th>SN</th><th>Name</th><th>Contact</th></tr></thead><tbody id="homeAbsentTeacherRows"><% if (adminDashboardMetrics.absentList.length) { adminDashboardMetrics.absentList.forEach((item, index) => { %><tr><td><%= index + 1 %></td><td><strong><%= item.name %></strong><small><%= item.designation || 'Staff' %></small></td><td><%= item.contact %></td></tr><% }) } else { %><tr><td colspan="3" class="home-list-empty">No absent staff today.</td></tr><% } %></tbody></table></div></section>
+                    <section class="home-list-panel"><header><h3><i class="fa-solid fa-user-check" aria-hidden="true"></i> Present staff</h3><span id="homePresentStaffListCount"><%= adminDashboardMetrics.presentList.length %></span></header><div class="home-table-wrap"><table class="home-data-table"><thead><tr><th>SN</th><th>Name</th><th>Check-in</th></tr></thead><tbody id="homePresentStaffRows"><% if (adminDashboardMetrics.presentList.length) { adminDashboardMetrics.presentList.forEach((item, index) => { %><tr><td><%= index + 1 %></td><td><strong><%= item.name %></strong></td><td><%= item.checkIn %></td></tr><% }) } else { %><tr><td colspan="3" class="home-list-empty">No present staff today.</td></tr><% } %></tbody></table></div></section>
                     <section class="home-list-panel"><header><h3><i class="fa-solid fa-comments" aria-hidden="true"></i> Complaints</h3><span><%= adminDashboardMetrics.complaintsToday %></span></header><div class="home-table-wrap"><table class="home-data-table"><thead><tr><th>SN</th><th>Student</th><th>Complaint</th></tr></thead><tbody><% if (adminDashboardMetrics.complaintList.length) { adminDashboardMetrics.complaintList.forEach((item, index) => { %><tr><td><%= index + 1 %></td><td><strong><%= item.studentName || 'Student' %></strong><small><%= [item.studentClass, item.section].filter(Boolean).join(' / ') || 'Class / section not listed' %></small></td><td><%= item.reason || 'Complaint recorded' %><small>By: <%= item.by || 'Unknown' %></small><a class="home-complaint-see-all" href="/studentportfolio?studentClass=<%= encodeURIComponent(item.studentClass || '') %>&amp;section=<%= encodeURIComponent(item.section || '') %>&amp;academicYear=<%= encodeURIComponent(adminDashboardMetrics.todayBs.slice(0, 4)) %>&amp;reg=<%= encodeURIComponent(item.reg || '') %>">See all</a></td></tr><% }) } else { %><tr><td colspan="3" class="home-list-empty">No complaints today.</td></tr><% } %></tbody></table></div></section>
                     <section class="home-list-panel"><header><h3><i class="fa-solid fa-kit-medical" aria-hidden="true"></i> Health visits</h3><span><%= adminDashboardMetrics.healthVisitsToday %></span></header><div class="home-table-wrap"><table class="home-data-table home-health-table"><thead><tr><th>Name</th><th>Diagnosis</th><th>Treatment</th><th>Contact</th></tr></thead><tbody><% if (adminDashboardMetrics.healthVisitList.length) { adminDashboardMetrics.healthVisitList.forEach(item => { %><tr><td><strong><%= item.name %></strong><small><%= item.className || 'Class / section not listed' %></small></td><td><%= item.diagnosis %></td><td><%= item.treatment %></td><td><%= item.contact %></td></tr><% }) } else { %><tr><td colspan="4" class="home-list-empty">No health visits today.</td></tr><% } %></tbody></table></div></section>
                     <section class="home-list-panel"><header><h3>Late in</h3><span id="homeLateInCount"><%= adminDashboardMetrics.lateInList.length %></span></header><ul id="homeLateInRows"><% if (adminDashboardMetrics.lateInList.length) { adminDashboardMetrics.lateInList.forEach(item => { %><li><strong><%= item.name %></strong><span>In <%= item.actualIn %>, late <%= item.lateMinutes %> min</span></li><% }) } else { %><li class="home-list-empty">No late arrivals today.</li><% } %></ul></section>
@@ -1677,6 +1704,24 @@
                     });
                     if (!data.absentList.length) {
                         absentRows.innerHTML = '<tr><td colspan="3" class="home-list-empty">No absent staff today.</td></tr>';
+                    }
+
+                    document.getElementById('homePresentStaffListCount').textContent = data.presentList.length;
+                    const presentRows = document.getElementById('homePresentStaffRows');
+                    presentRows.replaceChildren();
+                    data.presentList.forEach((item, index) => {
+                        const row = document.createElement('tr');
+                        const number = document.createElement('td');
+                        number.textContent = index + 1;
+                        const name = document.createElement('td');
+                        name.textContent = item.name;
+                        const checkIn = document.createElement('td');
+                        checkIn.textContent = item.checkIn;
+                        row.append(number, name, checkIn);
+                        presentRows.append(row);
+                    });
+                    if (!data.presentList.length) {
+                        presentRows.innerHTML = '<tr><td colspan="3" class="home-list-empty">No present staff today.</td></tr>';
                     }
 
                     const updateItems = (listId, items, getDetail, emptyMessage) => {

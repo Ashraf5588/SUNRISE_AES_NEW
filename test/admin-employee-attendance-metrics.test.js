@@ -45,6 +45,26 @@ test('counts and lists missing morning and evening punches independently', () =>
   assert.equal(result.lateInList[0].lateMinutes, 20);
 });
 
+test('lists present staff with check-in times and marks missing check-in as unavailable', () => {
+  const result = calculateAdminEmployeeAttendanceMetrics({
+    employees: [employee('MORNING'), employee('AFTERNOON'), employee('ABSENT')],
+    teachingSections: [{ name: '4-7' }],
+    punches: [
+      punch('MORNING', '09:05'),
+      punch('AFTERNOON', '14:10')
+    ],
+    leaves: [],
+    isEmployeeHoliday: false,
+    now: new Date('2026-11-03T15:00:00')
+  });
+
+  assert.deepEqual(result.presentList.map(item => [item.name, item.checkIn]), [
+    ['Employee MORNING', '09:05'],
+    ['Employee AFTERNOON', '-']
+  ]);
+  assert.deepEqual(result.absentList.map(item => item.name), ['Employee ABSENT']);
+});
+
 test('does not report a missing evening punch before or at planned out time', () => {
   const result = calculateAdminEmployeeAttendanceMetrics({
     employees: [employee('MORNING', { department: 'Teaching' })],

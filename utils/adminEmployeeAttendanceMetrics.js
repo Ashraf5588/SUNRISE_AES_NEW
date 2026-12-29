@@ -38,6 +38,7 @@ function calculateAdminEmployeeAttendanceMetrics({ employees, teachingSections, 
     });
   const sectionBreakdownByName = new Map(teachingSectionBreakdown.map(section => [String(section.name || '').trim().toLowerCase(), section]));
   const absentList = [];
+  const presentList = [];
   const lateInList = [];
   const missedTeacherList = [];
   const onLeaveList = [];
@@ -74,6 +75,20 @@ function calculateAdminEmployeeAttendanceMetrics({ employees, teachingSections, 
       designation: employee.designation || employee.department || '',
       contact: employee.mobileNumber || employee.officeContact || 'Contact not listed'
     };
+    const morningPunches = punchesForEmployee.filter(punch => {
+      const time = new Date(punch.punchTime);
+      return time.getHours() * 60 + time.getMinutes() < midTimeMinutes;
+    });
+    const checkIn = morningPunches.find(punch => punch.manualPunchType === 'Check-in' || Number(punch.status) === 0)
+      || morningPunches[0];
+
+    if (punchesForEmployee.length) {
+      const actualTime = checkIn ? new Date(checkIn.punchTime) : null;
+      presentList.push({
+        ...employeeSummary,
+        checkIn: actualTime ? actualTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '-'
+      });
+    }
 
     if (!punchesForEmployee.length && isOnLeave) {
       if (sectionBreakdown) sectionBreakdown.onLeave += 1;
@@ -85,10 +100,6 @@ function calculateAdminEmployeeAttendanceMetrics({ employees, teachingSections, 
 
     if (isEmployeeHoliday || isOnLeave) return;
 
-    const morningPunches = punchesForEmployee.filter(punch => {
-      const time = new Date(punch.punchTime);
-      return time.getHours() * 60 + time.getMinutes() < midTimeMinutes;
-    });
     const eveningPunches = punchesForEmployee.filter(punch => {
       const time = new Date(punch.punchTime);
       return time.getHours() * 60 + time.getMinutes() >= midTimeMinutes;
@@ -99,8 +110,6 @@ function calculateAdminEmployeeAttendanceMetrics({ employees, teachingSections, 
     if (!eveningPunches.length && currentMinutes > plannedOutMinutes) missingPeriods.push('Missed evening check-out');
     if (missingPeriods.length) missedTeacherList.push({ ...employeeSummary, missing: missingPeriods.join(' and ') });
 
-    const checkIn = morningPunches.find(punch => punch.manualPunchType === 'Check-in' || Number(punch.status) === 0)
-      || morningPunches[0];
     if (checkIn) {
       const actualTime = new Date(checkIn.punchTime);
       const actualMinutes = actualTime.getHours() * 60 + actualTime.getMinutes();
@@ -122,6 +131,7 @@ function calculateAdminEmployeeAttendanceMetrics({ employees, teachingSections, 
     missedAttendance: missedTeacherList.length,
     onLeaveList,
     absentList,
+    presentList,
     lateInList,
     missedTeacherList,
     birthdaysToday
