@@ -347,7 +347,7 @@ input[type="number"] {
 
     // Classes 9 and 10 always use unscaled practical marks.
     let multiplier = 1;
-    if (!isClassNineOrTen && ['SOCIAL', 'HAMRO HETAUDA', 'SCIENCE'].includes(String(subject || '').toUpperCase())) {
+    if (!isClassNineOrTen && ['SOCIAL', 'HAMRO HETAUDA', 'SCIENCE','LOCAL'].includes(String(subject || '').toUpperCase())) {
       multiplier = 2;
     }
 
@@ -373,6 +373,7 @@ input[type="number"] {
         }
         else if (subject === "SOCIAL" || subject === "HAMRO HETAUDA" || subject === "LOCAL") {
           practicalMarks =(item.totalObtainedAllPractical) * multiplier;
+          console.log(`Calculated practical marks for ${reg} in ${subject}: ${practicalMarks} (multiplier: ${multiplier})`);
         }
         if(subject =="HEALTH")
         {
