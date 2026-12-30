@@ -1079,7 +1079,7 @@
                         %>
                             <div class="pass-chart-card">
                                 <h3>Pass Percentage by Class</h3>
-                                <p class="pass-chart-note">The lowest terminal percentage for each class is outlined in that terminal's color.</p>
+                                <p class="pass-chart-note">The lowest class for each terminal is outlined in that terminal's color.</p>
                                 <div class="pass-chart-container">
                                     <canvas id="passComparisonChart<%= subjectIndex %>" class="pass-comparison-chart" data-chart="<%= JSON.stringify(passChartConfig) %>" aria-label="Pass percentage by class and selected terminal"></canvas>
                                 </div>
@@ -1332,38 +1332,33 @@
                     });
                 });
 
-                chart.data.labels.forEach((_, classIndex) => {
-                    const classValues = chart.data.datasets
-                        .map((dataset, datasetIndex) => ({
-                            datasetIndex,
-                            value: dataset.data[classIndex]
-                        }))
-                        .filter(item => chart.isDatasetVisible(item.datasetIndex)
-                            && typeof item.value === 'number'
-                            && Number.isFinite(item.value));
-                    if (!classValues.length) return;
+                chart.data.datasets.forEach((dataset, datasetIndex) => {
+                    if (!chart.isDatasetVisible(datasetIndex)) return;
+                    const validValues = dataset.data.filter(value =>
+                        typeof value === 'number' && Number.isFinite(value)
+                    );
+                    if (!validValues.length) return;
 
-                    const lowestValue = Math.min(...classValues.map(item => item.value));
-                    classValues
-                        .filter(item => item.value === lowestValue)
-                        .forEach(item => {
-                            const bar = chart.getDatasetMeta(item.datasetIndex).data[classIndex];
-                            if (!bar) return;
-                            const barHeight = Math.max(Math.abs(bar.base - bar.y), 2);
-                            const barTop = Math.min(bar.base, bar.y);
-                            context.strokeStyle = chart.data.datasets[item.datasetIndex].borderColor;
-                            context.lineWidth = 2 + pulse * 2;
-                            context.globalAlpha = animationElapsed < 1800 ? 0.65 + pulse * 0.35 : 0.85;
-                            context.shadowColor = chart.data.datasets[item.datasetIndex].borderColor;
-                            context.shadowBlur = animationElapsed < 1800 ? 4 + pulse * 10 : 0;
-                            context.strokeRect(
-                                bar.x - bar.width / 2 - 3,
-                                barTop - 3,
-                                bar.width + 6,
-                                barHeight + 6
-                            );
-                            context.shadowBlur = 0;
-                        });
+                    const lowestValue = Math.min(...validValues);
+                    dataset.data.forEach((value, classIndex) => {
+                        if (value !== lowestValue) return;
+                        const bar = chart.getDatasetMeta(datasetIndex).data[classIndex];
+                        if (!bar) return;
+                        const barHeight = Math.max(Math.abs(bar.base - bar.y), 2);
+                        const barTop = Math.min(bar.base, bar.y);
+                        context.strokeStyle = dataset.borderColor;
+                        context.lineWidth = 2 + pulse * 2;
+                        context.globalAlpha = animationElapsed < 1800 ? 0.65 + pulse * 0.35 : 0.85;
+                        context.shadowColor = dataset.borderColor;
+                        context.shadowBlur = animationElapsed < 1800 ? 4 + pulse * 10 : 0;
+                        context.strokeRect(
+                            bar.x - bar.width / 2 - 3,
+                            barTop - 3,
+                            bar.width + 6,
+                            barHeight + 6
+                        );
+                        context.shadowBlur = 0;
+                    });
                 });
 
                 context.restore();
