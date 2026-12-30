@@ -279,6 +279,10 @@
     }
 
     .remark-box {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+      align-items: center;
+      gap: 12px;
       margin-top: 12px;
       padding: 10px;
       border: 1px solid #000;
@@ -589,6 +593,10 @@
       }
 
       .student-info {
+        grid-template-columns: 1fr;
+      }
+
+      .remark-box {
         grid-template-columns: 1fr;
       }
 
@@ -1035,15 +1043,16 @@
         <!-- REMARKS -->
         <div class="notes-row">
           <div class="remark-box">
-            <div style="display: flex;justify-content:space-between;">
-             <div><b>Total Credit Hours: </b><%= totalCredit %></div>
-          <div><span class="info-label">Attendance:</span> <span class="info-value"><%= totalAttendance || 'N/A' %>/<%= workingDays %></span></div></div>
-            <b>Remarks:</b>
-            <% 
+            <div><b>Total Credit Hours:</b> <%= totalCredit %></div>
+            <div><span class="info-label">Attendance:</span> <span class="info-value"><%= totalAttendance || 'N/A' %>/<%= workingDays %></span></div>
+            <div>
+              <b>Remarks:</b>
+              <%
               let gpaForRemark = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
               let overallRemark = getOverallRemark(gpaForRemark, hasActualNG);
-            %>
-            <%= overallRemark %>
+              %>
+              <%= overallRemark %>
+            </div>
           </div>
          
         </div>
