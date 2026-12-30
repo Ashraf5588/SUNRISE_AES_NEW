@@ -223,6 +223,52 @@
             border-color: #3b82f6;
             box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
         }
+
+        .terminal-picker {
+            position: relative;
+        }
+
+        .terminal-picker summary {
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            background: #fff;
+            color: #1e293b;
+            cursor: pointer;
+            list-style: none;
+            white-space: nowrap;
+        }
+
+        .terminal-picker summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .terminal-options {
+            position: absolute;
+            top: calc(100% + 5px);
+            left: 0;
+            z-index: 20;
+            min-width: 210px;
+            max-height: 240px;
+            overflow-y: auto;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+        }
+
+        .terminal-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            white-space: nowrap;
+        }
+
+        .terminal-option input {
+            accent-color: #2563eb;
+        }
         
         .btn-group {
             display: flex;
@@ -328,6 +374,32 @@
         
         table tr:hover {
             background: #e8f4f8;
+        }
+
+        .comparison-table {
+            table-layout: fixed;
+            min-width: 900px;
+        }
+
+        .comparison-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .comparison-table th {
+            padding: 9px 6px;
+            border: 1px solid #64748b;
+            background: #fff;
+            color: #111827;
+        }
+
+        .comparison-table td {
+            border: 1px solid #64748b;
+            padding: 8px 6px;
+        }
+
+        .comparison-table .class-heading {
+            text-align: left;
         }
         
         .double-border {
@@ -806,15 +878,20 @@
             </div>
 
             <div class="filter-group">
-                <label for="terminalFilter">Terminal:</label>
-                <select id="terminalFilter" onchange="applyFilters()">
-                    <option value="all">All Terminals</option>
+                <label>Compare terminals:</label>
+                <details class="terminal-picker">
+                    <summary id="terminalSelectionSummary">Select terminals</summary>
+                    <div class="terminal-options">
                     <% if (availableTerminals && availableTerminals.length) { %>
                         <% availableTerminals.forEach((terminal) => { %>
-                            <option value="<%= terminal %>" <%= terminalFilter === terminal ? 'selected' : '' %>><%= terminal %></option>
+                            <label class="terminal-option">
+                                <input type="checkbox" value="<%= terminal %>" <%= selectedTerminals && selectedTerminals.includes(terminal) ? 'checked' : '' %>>
+                                <span><%= getTerminalDisplayName(terminal) %></span>
+                            </label>
                         <% }) %>
                     <% } %>
-                </select>
+                    </div>
+                </details>
             </div>
             
             <div class="filter-group">
@@ -826,7 +903,10 @@
             </div>
             
             <div class="btn-group">
-                <button class="btn btn-excel" onclick="exportExamTablesToExcel()">
+                <button class="btn" style="background:#2563eb;color:white" onclick="applyFilters()">
+                    Compare Selected
+                </button>
+                <button class="btn btn-excel" onclick="exportToExcel()">
                     📊 Export to Excel
                 </button>
                 <button class="btn btn-print" onclick="printReport()">
@@ -844,153 +924,92 @@
         <!-- Subject Analysis -->
         <div id="reportData">
             <% if (subjectAnalysis && subjectAnalysis.length > 0) { %>
-                <% subjectAnalysis.forEach((subject, index) => { %>
+                <% subjectAnalysis.forEach((subject) => { %>
                     <div class="subject-section">
                         <div class="subject-title">
                             <%= subject.subjectName %>
                         </div>
-                        
-                        <!-- Class Groups -->
                         <%
-                            const classes = Object.keys(subject.classes).sort((a, b) => parseInt(a) - parseInt(b));
-                            const group1 = classes.filter(c => parseInt(c) <= 3);
-                            const group2 = classes.filter(c => parseInt(c) >= 4 && parseInt(c) <= 7);
-                            const group3 = classes.filter(c => parseInt(c) >= 8 && parseInt(c) <= 10);
-                            const groups = [group1, group2, group3];
-                            const groupLabels = ['Lower Primary (1-3)', 'Upper Primary (4-7)', 'Secondary (8-10)'];
+                            const classNames = [...new Set(selectedTerminals.flatMap(terminalName =>
+                                Object.keys(subject.classesByTerminal[terminalName] || {})
+                            ))].sort((a, b) => {
+                                const orderA = parseInt(a, 10);
+                                const orderB = parseInt(b, 10);
+                                return (Number.isNaN(orderA) ? 999 : orderA) - (Number.isNaN(orderB) ? 999 : orderB);
+                            });
+                            const classRows = [];
+                            classNames.forEach(className => {
+                                if (sectionFilter === 'with-section') {
+                                    const sectionNames = [...new Set(selectedTerminals.flatMap(terminalName =>
+                                        Object.keys(subject.classesByTerminal[terminalName]?.[className]?.sections || {})
+                                    ))].sort((a, b) => a.localeCompare(b));
+                                    sectionNames.forEach(sectionName => classRows.push({ className, sectionName }));
+                                } else {
+                                    classRows.push({ className, sectionName: null });
+                                }
+                            });
                         %>
-                        
-                        <% if (sectionFilter === 'with-section') { %>
-                            <% groups.forEach((group, gIndex) => { %>
-                                <% if (group.length > 0) { %>
-                                    <div class="class-group">
-                                        <h3><%= groupLabels[gIndex] %></h3>
-                                        <% group.forEach((className, cIndex) => { %>
-                                            <% const classData = subject.classes[className]; %>
-                                            <% const sectionEntries = Object.entries(classData.sections || {}); %>
-                                            <% if (sectionEntries.length > 0) { %>
-                                                <div style="margin: 12px 0 18px; border: 1px solid #ddd; border-radius: 6px; overflow: hidden;">
-                                                    <div style="padding: 10px 12px; background: #eef5ff; font-weight: 700; color: #1f3a5f;">
-                                                        Class: <%= getClassDisplayName(className) %>
-                                                    </div>
-                                                    <% sectionEntries.forEach(([sectionName, sectionData]) => { %>
-                                                        <div style="padding: 12px 12px 6px;">
-                                                            <div style="font-weight: 600; color: #34495e; margin-bottom: 8px;">Section: <%= sectionName %></div>
-                                                            <table>
-                                                                <thead>
-                                                                    <tr>
-                                                                        <th>Total Students</th>
-                                                                        <th>Absent</th>
-                                                                        <th>Pass</th>
-                                                                        <th>Pass %</th>
-                                                                        <th>Fail</th>
-                                                                        <th>Fail %</th>
-                                                                        <th>Average</th>
-                                                                        <th>Median</th>
-                                                                        <th>Highest Marks</th>
-                                                                        <th>Lowest Marks</th>
-                                                                        <th>Reason</th>
-                                                                        <% if (calculationType === 'practical') { %>
-                                                                            <th>Config</th>
-                                                                        <% } %>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    <tr>
-                                                                        <td><%= sectionData.totalStudents %></td>
-                                                                        <td><%= sectionData.absentStudents || 0 %></td>
-                                                                        <td><%= sectionData.passCount %></td>
-                                                                        <td><%= sectionData.passPercentage.toFixed(2) %>%</td>
-                                                                        <td><%= sectionData.failCount %></td>
-                                                                        <td><%= sectionData.failPercentage.toFixed(2) %>%</td>
-                                                                        <td><%= sectionData.avg.toFixed(2) %></td>
-                                                                        <td><%= sectionData.median.toFixed(2) %></td>
-                                                                        <td><%= sectionData.maxMarks %></td>
-                                                                        <td><%= sectionData.minMarks %></td>
-                                                                        <td><%= sectionData.reason %></td>
-                                                                        <% if (calculationType === 'practical') { %>
-                                                                            <td style="font-size: 11px;">
-                                                                                T:<%= sectionData.theoryFullMarks %>/P:<%= sectionData.practicalFullMarks %>
-                                                                                <br>Cr:<%= sectionData.theoryCredit %>+<%= sectionData.practicalCredit %>
-                                                                            </td>
-                                                                        <% } %>
-                                                                    </tr>
-                                                                </tbody>
-                                                            </table>
-                                                        </div>
-                                                    <% }) %>
-                                                </div>
+                        <div class="comparison-table-wrap">
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2" class="class-heading">Class</th>
+                                    <% if (sectionFilter === 'with-section') { %>
+                                        <th rowspan="2">Section</th>
+                                    <% } %>
+                                    <% selectedTerminals.forEach(terminalName => { %>
+                                        <th colspan="6"><%= getTerminalDisplayName(terminalName) %></th>
+                                    <% }) %>
+                                </tr>
+                                <tr>
+                                    <% selectedTerminals.forEach(() => { %>
+                                        <th>Pass%</th>
+                                        <th>Fail%</th>
+                                        <th>Avg</th>
+                                        <th>Median</th>
+                                        <th>Highest</th>
+                                        <th>Lowest</th>
+                                    <% }) %>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% classRows.forEach(({ className, sectionName }) => { %>
+                                    <tr>
+                                        <td class="class-heading"><strong><%= getClassDisplayName(className) %></strong></td>
+                                        <% if (sectionFilter === 'with-section') { %>
+                                            <td><%= sectionName %></td>
+                                        <% } %>
+                                        <% selectedTerminals.forEach(terminalName => {
+                                            const classData = subject.classesByTerminal[terminalName]?.[className];
+                                            const stats = sectionName ? classData?.sections?.[sectionName] : classData;
+                                        %>
+                                            <% if (stats) { %>
+                                                <td><%= stats.passPercentage.toFixed(2) %>%</td>
+                                                <td><%= stats.failPercentage.toFixed(2) %>%</td>
+                                                <td><%= stats.avg.toFixed(2) %></td>
+                                                <td><%= stats.median.toFixed(2) %></td>
+                                                <td><%= stats.maxMarks %></td>
+                                                <td><%= stats.minMarks %></td>
+                                            <% } else { %>
+                                                <td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>
                                             <% } %>
                                         <% }) %>
-                                    </div>
+                                    </tr>
+                                <% }) %>
+                                <% if (!classRows.length) { %>
+                                    <tr>
+                                        <td colspan="<%= 1 + (sectionFilter === 'with-section' ? 1 : 0) + (selectedTerminals.length * 6) %>">No class data found for the selected terminals.</td>
+                                    </tr>
                                 <% } %>
-                            <% }) %>
-                        <% } else { %>
-                            <% groups.forEach((group, gIndex) => { %>
-                                <% if (group.length > 0) { %>
-                                    <div class="class-group">
-                                        <h3>
-                                            <%= groupLabels[gIndex] %>
-                                            <% if (sectionFilter && sectionFilter !== 'all') { %>
-                                                <span class="section-info">- Section: <%= sectionFilter %></span>
-                                            <% } %>
-                                        </h3>
-                                        <table>
-                                            <thead>
-                                                <tr>
-                                                    <th>Class</th>
-                                                    <th>Total Students</th>
-                                                    <th>Absent</th>
-                                                    <th>Pass</th>
-                                                    <th>Pass %</th>
-                                                    <th>Fail</th>
-                                                    <th>Fail %</th>
-                                                    <th>Average</th>
-                                                    <th>Median</th>
-                                                    <th>Highest Marks</th>
-                                                    <th>Lowest Marks</th>
-                                                    <th>Reason</th>
-                                                    <% if (calculationType === 'practical') { %>
-                                                        <th>Config</th>
-                                                    <% } %>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <% group.forEach((className, cIndex) => { %>
-                                                    <% const classData = subject.classes[className]; %>
-                                                    <tr class="<%= cIndex === group.length - 1 && gIndex < groups.length - 1 ? 'double-border' : '' %>">
-                                                        <td><%= getClassDisplayName(className) %></td>
-                                                        <td><%= classData.totalStudents %></td>
-                                                        <td><%= classData.absentStudents || 0 %></td>
-                                                        <td><%= classData.passCount %></td>
-                                                        <td><%= classData.passPercentage.toFixed(2) %>%</td>
-                                                        <td><%= classData.failCount %></td>
-                                                        <td><%= classData.failPercentage.toFixed(2) %>%</td>
-                                                        <td><%= classData.avg.toFixed(2) %></td>
-                                                        <td><%= classData.median.toFixed(2) %></td>
-                                                        <td><%= classData.maxMarks %></td>
-                                                        <td><%= classData.minMarks %></td>
-                                                        <td><%= classData.reason %></td>
-                                                        <% if (calculationType === 'practical') { %>
-                                                            <td style="font-size: 11px;">
-                                                                T:<%= classData.theoryFullMarks %>/P:<%= classData.practicalFullMarks %>
-                                                                <br>Cr:<%= classData.theoryCredit %>+<%= classData.practicalCredit %>
-                                                            </td>
-                                                        <% } %>
-                                                    </tr>
-                                                <% }) %>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                <% } %>
-                            <% }) %>
-                        <% } %>
+                            </tbody>
+                        </table>
+                        </div>
                     </div>
                 <% }) %>
                 
                 <!-- Overall Statistics -->
                 <div class="overall-stats">
-                    <h2 style="margin-bottom: 15px; color: #2c3e50;">Subject Analysis Summary</h2>
+                    <h2 style="margin-bottom: 15px; color: #2c3e50;">Subject Analysis Summary — <%= getTerminalDisplayName(selectedTerminals[0]) %></h2>
                     <div class="stats-grid">
                         <div class="stat-item highlight">
                             <label>Subject with Maximum Fail</label>
@@ -1074,8 +1093,14 @@
             const classFilter = document.getElementById('classFilter').value;
             const sectionFilter = document.getElementById('sectionFilter').value;
             const subjectFilter = document.getElementById('subjectFilter').value;
-            const terminalFilter = document.getElementById('terminalFilter').value;
+            const selectedTerminals = Array.from(document.querySelectorAll('.terminal-picker input[type="checkbox"]:checked'))
+                .map(input => input.value);
             const calculationType = document.getElementById('calculationType').value;
+
+            if (selectedTerminals.length === 0) {
+                alert('Select at least one terminal to compare.');
+                return;
+            }
             
             // Show loading
             document.getElementById('loadingIndicator').classList.add('active');
@@ -1085,9 +1110,17 @@
             url.searchParams.set('classFilter', classFilter);
             url.searchParams.set('sectionFilter', sectionFilter);
             url.searchParams.set('subjectFilter', subjectFilter);
-            url.searchParams.set('terminalFilter', terminalFilter);
+            url.searchParams.delete('terminalFilter');
+            url.searchParams.delete('terminalFilters');
+            selectedTerminals.forEach(terminalName => url.searchParams.append('terminalFilters', terminalName));
             url.searchParams.set('calculationType', calculationType);
             window.location.href = url.toString();
+        }
+
+        function updateTerminalSelectionSummary() {
+            const selectedCount = document.querySelectorAll('.terminal-picker input[type="checkbox"]:checked').length;
+            const summary = document.getElementById('terminalSelectionSummary');
+            if (summary) summary.textContent = `Select terminals (${selectedCount})`;
         }
         
         // Populate section dropdown based on class selection
@@ -1262,6 +1295,11 @@
         
         // Initialize on page load
         document.addEventListener('DOMContentLoaded', function() {
+            updateTerminalSelectionSummary();
+            document.querySelectorAll('.terminal-picker input[type="checkbox"]').forEach(input => {
+                input.addEventListener('change', updateTerminalSelectionSummary);
+            });
+
             // Populate sections
             populateSections();
             

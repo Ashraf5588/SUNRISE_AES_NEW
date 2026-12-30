@@ -5994,24 +5994,118 @@ async function processSubjectWiseClassData(className, subjectName, classMarks, c
     return getSummary(filteredMarks);
 }
 
+async function buildSubjectWiseTerminalData(examMarks, subjects, calculationType, sectionFilter) {
+    const examMarksByStudent = new Map();
+    examMarks.forEach(mark => {
+        const key = subjectWiseStudentKey(mark);
+        if (!examMarksByStudent.has(key)) examMarksByStudent.set(key, []);
+        examMarksByStudent.get(key).push(mark);
+    });
+
+    const subjectClassMap = {};
+    subjects.forEach(subject => {
+        if (!subjectClassMap[subject.newsubject]) subjectClassMap[subject.newsubject] = {};
+        subjectClassMap[subject.newsubject][normalizeClassName(subject.forClass)] = subject;
+    });
+
+    const optionalSubjects = new Set(['ENV.SCIENCE', 'OPT.MATH', 'E.SCIENCE', 'O.MATH']);
+    const optionalMarksByStudent = new Map();
+    examMarks.forEach(mark => {
+        const className = normalizeClassName(mark.studentClass);
+        if (className !== '9' && className !== '10') return;
+        const studentKey = JSON.stringify([
+            className,
+            String(mark.section || '').trim().toLowerCase(),
+            String(mark.reg || '').trim()
+        ]);
+        if (!optionalMarksByStudent.has(studentKey)) optionalMarksByStudent.set(studentKey, []);
+        optionalMarksByStudent.get(studentKey).push(mark);
+    });
+
+    const optionalSubjectMarks = new Map();
+    optionalMarksByStudent.forEach(studentMarks => {
+        const hasMarksInOptionalSubject = studentMarks.some(mark =>
+            optionalSubjects.has(mark.subject)
+            && (Number(mark.theorymarks) > 0 || Number(mark.practicalmarks) > 0)
+        );
+        studentMarks.forEach(mark => {
+            if (!optionalSubjects.has(mark.subject)) return;
+            const key = JSON.stringify([normalizeClassName(mark.studentClass), mark.subject]);
+            if (!optionalSubjectMarks.has(key)) optionalSubjectMarks.set(key, []);
+            optionalSubjectMarks.get(key).push({
+                ...mark,
+                _isProcessed: true,
+                _isFail: !hasMarksInOptionalSubject
+            });
+        });
+    });
+
+    const analysisBySubject = new Map();
+    const subjectNames = [...new Set(examMarks.map(mark => mark.subject).filter(Boolean))];
+    for (const subjectName of subjectNames) {
+        const subjectMarks = examMarks.filter(mark => mark.subject === subjectName);
+        const classNames = [...new Set(subjectMarks.map(mark => normalizeClassName(mark.studentClass)))];
+        const classes = {};
+
+        for (const className of classNames) {
+            const isOptionalSubject = (className === '9' || className === '10')
+                && optionalSubjects.has(subjectName);
+            const classMarks = isOptionalSubject
+                ? optionalSubjectMarks.get(JSON.stringify([className, subjectName])) || []
+                : subjectMarks.filter(mark => normalizeClassName(mark.studentClass) === className);
+            const classData = await processSubjectWiseClassData(
+                className,
+                subjectName,
+                classMarks,
+                calculationType,
+                sectionFilter,
+                subjectClassMap[subjectName]?.[className],
+                isOptionalSubject,
+                examMarksByStudent
+            );
+            classes[className] = classData;
+        }
+
+        analysisBySubject.set(subjectName, classes);
+    }
+
+    return analysisBySubject;
+}
+
 exports.subjectWiseanalysis = async (req, res) => {
     try {
         const { classFilter, sectionFilter, calculationType, subjectFilter, terminalFilter } = req.query;
+        const requestedTerminalFilters = Array.isArray(req.query.terminalFilters)
+            ? req.query.terminalFilters.map(value => String(value).trim())
+            : req.query.terminalFilters
+                ? [String(req.query.terminalFilters).trim()]
+                : null;
         
         console.log('=== Starting Subject Wise Analysis ===');
-        console.log('Filters:', { classFilter, sectionFilter, calculationType, subjectFilter, terminalFilter });
+        console.log('Filters:', { classFilter, sectionFilter, calculationType, subjectFilter, terminalFilter, requestedTerminalFilters });
         
         // Get all subjects
         const subjects = await newsubject.find({});
         console.log('Subjects found:', subjects.length);
 
         const terminals = await terminalModel.find({}).lean();
-        const availableTerminals = [...new Set(
+        const availableTerminalValues = [...new Set(
             terminals
                 .map((item) => [item.terminalName, item.name, item.terminal, item.term].filter(Boolean).map((value) => String(value).trim()))
                 .flat()
                 .filter(Boolean)
         )].sort((a, b) => a.localeCompare(b));
+        const terminalByKey = new Map();
+        availableTerminalValues.forEach(value => {
+            const key = normalizeTerminalKey(value);
+            if (key && !terminalByKey.has(key)) terminalByKey.set(key, value);
+        });
+        const availableTerminals = [...terminalByKey.values()];
+        const selectedTerminals = requestedTerminalFilters !== null
+            ? availableTerminals.filter(terminalName => requestedTerminalFilters.includes(terminalName))
+            : terminalFilter && terminalFilter !== 'all'
+                ? availableTerminals.filter(terminalName => normalizeTerminalKey(terminalName) === normalizeTerminalKey(terminalFilter))
+                : availableTerminals;
 
         const classSectionList = await studentClass.find({}, { studentClass: 1, section: 1 }).lean();
         const classSectionMap = {};
@@ -6071,13 +6165,15 @@ exports.subjectWiseanalysis = async (req, res) => {
             examMarksQuery.section = sectionFilter;
         }
 
-        if (terminalFilter && terminalFilter !== 'all') {
-            const terminalValues = [
-                terminalFilter,
-                String(terminalFilter).trim(),
-                String(terminalFilter).toLowerCase(),
-                String(terminalFilter).toUpperCase()
-            ];
+        if (selectedTerminals.length > 0 || requestedTerminalFilters !== null || (terminalFilter && terminalFilter !== 'all')) {
+            const terminalValues = [...new Set(selectedTerminals.flatMap(terminalName => [
+                terminalName,
+                String(terminalName).trim(),
+                String(terminalName).toLowerCase(),
+                String(terminalName).toUpperCase(),
+                getTerminalDisplayName(terminalName),
+                normalizeTerminalKey(terminalName).toUpperCase()
+            ]))];
             examMarksQuery.terminal = { $in: terminalValues };
         }
         
@@ -6104,121 +6200,38 @@ exports.subjectWiseanalysis = async (req, res) => {
                 calculationType: calculationType || 'theory',
                 subjectFilter: subjectFilter || 'all',
                 terminalFilter: terminalFilter || 'all',
+                selectedTerminals,
                 availableSubjects,
                 availableClasses,
                 availableTerminals,
                 classSectionMap,
-                getClassDisplayName: getClassDisplayName
+                getClassDisplayName: getClassDisplayName,
+                getTerminalDisplayName: getTerminalDisplayName
             });
         }
 
-        const examMarksByStudent = new Map();
-        examMarks.forEach(mark => {
-            const key = subjectWiseStudentKey(mark);
-            if (!examMarksByStudent.has(key)) examMarksByStudent.set(key, []);
-            examMarksByStudent.get(key).push(mark);
-        });
+        const filteredSubjects = [...new Set(examMarks.map(mark => mark.subject).filter(Boolean))]
+            .filter(subjectName => !subjectFilter || subjectFilter === 'all' || subjectName === subjectFilter);
+        const subjectClassesByTerminal = new Map();
         
-        // Special handling for Class 9 & 10: ENV.SCIENCE and OPT.MATH
-        // Group students by class and section to identify which subject they actually took
-        const studentSubjectMap = {};
-        const optionalSubjects = ['ENV.SCIENCE', 'OPT.MATH','E.SCIENCE','O.MATH'];
-        
-        examMarks.forEach(mark => {
-            const classNum = normalizeClassName(mark.studentClass);
-            // Only apply for class 9 and 10
-            if (classNum === '9' || classNum === '10') {
-                const key = `${mark.studentClass}_${mark.section}_${mark.reg}`;
-                if (!studentSubjectMap[key]) {
-                    studentSubjectMap[key] = {
-                        class: mark.studentClass,
-                        section: mark.section,
-                        reg: mark.reg,
-                        subjects: {}
-                    };
+        for (const terminalName of selectedTerminals) {
+            const terminalKey = normalizeTerminalKey(terminalName);
+            const terminalMarks = examMarks.filter(mark => normalizeTerminalKey(mark.terminal) === terminalKey);
+            const terminalAnalysis = await buildSubjectWiseTerminalData(
+                terminalMarks,
+                subjects,
+                calculationType || 'theory',
+                sectionFilter
+            );
+
+            filteredSubjects.forEach(subjectName => {
+                if (!subjectClassesByTerminal.has(subjectName)) {
+                    subjectClassesByTerminal.set(subjectName, {});
                 }
-                // Store marks for each subject
-                studentSubjectMap[key].subjects[mark.subject] = {
-                    theorymarks: mark.theorymarks || 0,
-                    practicalmarks: mark.practicalmarks || 0,
-                    theoryfullmarks: mark.theoryfullmarks || 0,
-                    practicalfullmarks: mark.practicalfullmarks || 0,
-                    passMarks: mark.passMarks || 0,
-                    // Store the full document for later use
-                    _doc: mark
-                };
-            }
-        });
-        
-        // Determine which subject each student actually took
-        // If a student has marks > 0 in a subject, they took that subject
-        // If both are 0, they took neither (or data missing)
-        const studentsWithOptionalSubjects = {};
-        Object.keys(studentSubjectMap).forEach(key => {
-            const student = studentSubjectMap[key];
-            const subjects = student?.subjects || {};
-            
-            // Check which subjects have marks > 0
-            const subjectsWithMarks = [];
-            Object.keys(subjects).forEach(subj => {
-                const subjectValue = subjects[subj] || {};
-                const theoryMarks = subjectValue.theorymarks || 0;
-                const practicalMarks = subjectValue.practicalmarks || 0;
-                if (theoryMarks > 0 || practicalMarks > 0) {
-                    subjectsWithMarks.push(subj);
-                }
+                subjectClassesByTerminal.get(subjectName)[terminalName] = terminalAnalysis.get(subjectName) || {};
             });
-            
-            // If student has marks in both (shouldn't happen normally), take both
-            // If student has marks in one, that's their subject
-            // If student has marks in none, they failed both (or data missing)
-            if (subjectsWithMarks.length === 0) {
-                // Student has 0 in both - they failed both subjects
-                // But we need to count them in both subjects as fail
-                Object.keys(subjects).forEach(subj => {
-                    const key2 = `${student.class}_${subj}`;
-                    if (!studentsWithOptionalSubjects[key2]) {
-                        studentsWithOptionalSubjects[key2] = [];
-                    }
-                    const subjectValue = subjects[subj] || {};
-                    if (!subjectValue) return;
-                    studentsWithOptionalSubjects[key2].push({
-                        ...student,
-                        subject: subj,
-                        isFail: true,
-                        marks: subjectValue
-                    });
-                });
-            } else {
-                // Student took these subjects
-                subjectsWithMarks.forEach(subj => {
-                    const key2 = `${student.class}_${subj}`;
-                    if (!studentsWithOptionalSubjects[key2]) {
-                        studentsWithOptionalSubjects[key2] = [];
-                    }
-                    const subjectValue = subjects[subj] || {};
-                    if (!subjectValue) return;
-                    studentsWithOptionalSubjects[key2].push({
-                        ...student,
-                        subject: subj,
-                        isFail: false,
-                        marks: subjectValue
-                    });
-                });
-            }
-        });
-        
-        // Build subject-class mapping from newsubject
-        const subjectClassMap = {};
-        subjects.forEach(sub => {
-            if (!subjectClassMap[sub.newsubject]) {
-                subjectClassMap[sub.newsubject] = {};
-            }
-            const normalizedClass = normalizeClassName(sub.forClass);
-            subjectClassMap[sub.newsubject][normalizedClass] = sub;
-        });
-        
-        // Process each subject
+        }
+
         const subjectAnalysis = [];
         let maxFailSubject = null;
         let maxPassSubject = null;
@@ -6226,97 +6239,16 @@ exports.subjectWiseanalysis = async (req, res) => {
         let maxFailCount = -1;
         let maxPassCount = -1;
         let highestAvg = -1;
-        
-        // Get unique subjects from exam marks
-        const uniqueSubjects = [...new Set(examMarks.map(mark => mark.subject))];
-        const filteredSubjects = subjectFilter && subjectFilter !== 'all'
-            ? uniqueSubjects.filter((subjectName) => subjectName === subjectFilter)
-            : uniqueSubjects;
-        console.log('Unique subjects:', uniqueSubjects);
-        console.log('Filtered subjects:', filteredSubjects);
-        
-        for (const subjectName of filteredSubjects) {
-            console.log(`\n--- Processing subject: ${subjectName} ---`);
-            
+
+        const summaryTerminal = selectedTerminals[0];
+        for (const [subjectName, classesByTerminal] of subjectClassesByTerminal) {
             const subjectData = {
-                subjectName: subjectName,
-                classes: {}
+                subjectName,
+                classesByTerminal,
+                classes: classesByTerminal[summaryTerminal] || {}
             };
-            
-            // Get subject marks for this subject
-            let subjectMarks = examMarks.filter(mark => mark.subject === subjectName);
-            
-            // For ENV.SCIENCE and OPT.MATH in classes 9 & 10, use the processed data
-            if (optionalSubjects.includes(subjectName)) {
-                // For these subjects, we need to use the processed student data
-                const subjectKey = `${subjectName}`;
-                // We'll process classes separately
-            }
-            
-            // Get unique classes for this subject
-            const rawClasses = [...new Set(subjectMarks.map(mark => mark.studentClass))];
-            console.log(`Raw classes for ${subjectName}:`, rawClasses);
-            
-            const normalizedClasses = rawClasses.map(c => normalizeClassName(c));
-            const uniqueClasses = [...new Set(normalizedClasses)];
-            console.log(`Normalized classes for ${subjectName}:`, uniqueClasses);
-            
-            for (const className of uniqueClasses) {
-                console.log(`  Processing class: ${className}`);
-                
-                let classMarksForProcessing = [];
-                let isOptionalSubject = false;
-                
-                // Check if this is class 9 or 10 and subject is ENV.SCIENCE or OPT.MATH
-                if ((className === '9' || className === '10') && optionalSubjects.includes(subjectName)) {
-                    isOptionalSubject = true;
-                    // Use the processed student data
-                    const key = `${className}_${subjectName}`;
-                    if (studentsWithOptionalSubjects[key]) {
-                        // Convert processed data to exam mark format
-                        studentsWithOptionalSubjects[key].forEach(studentData => {
-                            const mark = studentData?.marks?._doc || studentData?.marks || studentData;
-                            if (!mark) return;
-                            // Mark as processed
-                            classMarksForProcessing.push({
-                                ...mark,
-                                _isProcessed: true,
-                                _isFail: !!studentData.isFail
-                            });
-                        });
-                    }
-                    console.log(`  Processed ${classMarksForProcessing.length} students for optional subject ${subjectName} in class ${className}`);
-                } else {
-                    // Normal filtering
-                    classMarksForProcessing = subjectMarks.filter(mark => 
-                        normalizeClassName(mark.studentClass) === className
-                    );
-                }
-                
-                // Get subject configuration
-                const classConfig = subjectClassMap[subjectName]?.[className];
-                
-                // Process class data - pass all exam marks for absent check
-                const classData = await processSubjectWiseClassData(
-                    className, 
-                    subjectName, 
-                    classMarksForProcessing, 
-                    calculationType || 'theory',
-                    sectionFilter,
-                    classConfig,
-                    isOptionalSubject,
-                    examMarksByStudent
-                );
-                
-                subjectData.classes[className] = classData;
-                console.log(`    Pass: ${classData.passCount}, Fail: ${classData.failCount}`);
-            }
-            
-            // Calculate overall subject statistics
             const overallStats = calculateOverallStats(subjectData);
             subjectData.overall = overallStats;
-            
-            // Track max/min subjects
             if (overallStats.failCount > maxFailCount) {
                 maxFailCount = overallStats.failCount;
                 maxFailSubject = subjectName;
@@ -6329,7 +6261,6 @@ exports.subjectWiseanalysis = async (req, res) => {
                 highestAvg = overallStats.avg;
                 highestAvgSubject = subjectName;
             }
-            
             subjectAnalysis.push(subjectData);
         }
         
@@ -6346,11 +6277,13 @@ exports.subjectWiseanalysis = async (req, res) => {
             calculationType: calculationType || 'theory',
             subjectFilter: subjectFilter || 'all',
             terminalFilter: terminalFilter || 'all',
+            selectedTerminals,
             availableSubjects,
             availableClasses,
             availableTerminals,
             classSectionMap,
-            getClassDisplayName: getClassDisplayName
+            getClassDisplayName: getClassDisplayName,
+            getTerminalDisplayName: getTerminalDisplayName
         });
         
     } catch (error) {
