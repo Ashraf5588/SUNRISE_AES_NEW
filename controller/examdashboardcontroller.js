@@ -22,6 +22,8 @@ const { studentSchema } = require("../model/schema");
 const { studentrecordschema } = require("../model/adminschema");
 const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema");
 const { calculateStudentGpaForMarksheetType } = require("../utils/overallGpaGradeReport");
+const { calculatePreprimaryGpa } = require("../utils/preprimaryGpa");
+const { calculatePrimaryGpa } = require("../utils/primaryGpa");
 const { classSchema, subjectSchema,terminalSchema,newsubjectSchema } = require("../model/adminschema");
 const {examSchema}= require("../model/examschema");
 const { name } = require("ejs");
@@ -1968,7 +1970,7 @@ exports.ledger = async (req, res, next) => {
     }
 
     const classSubjectRecords = await newsubject.find({ forClass: studentClass })
-      .select('newsubject displayorder subjectType theory practical passingMarks theoryCreditHour practicalCreditHour')
+      .select('newsubject forClass displayorder subjectType theory practical passingMarks theoryCreditHour practicalCreditHour')
       .lean();
     classSubjectRecords.sort((a, b) => {
       const orderA = a.displayorder === null || a.displayorder === undefined
@@ -2112,13 +2114,6 @@ exports.ledger = async (req, res, next) => {
     // ============================================
     if (isPrePrimary && !isTestTerminal) {
       console.log("=== Processing PRE-PRIMARY LEDGER ===");
-      
-      const subjectCreditHours = {};
-      if (marksheetSetups && marksheetSetups.length > 0 && marksheetSetups[0].subjects) {
-        marksheetSetups[0].subjects.forEach(sub => {
-          subjectCreditHours[sub.name] = sub.creditHour || 1;
-        });
-      }
 
       const rawData = await model.find({
         terminal: terminal,
@@ -2170,8 +2165,6 @@ exports.ledger = async (req, res, next) => {
 
       ledgerData = Array.from(studentMap.values()).map(student => {
         const subjectMap = {};
-        let totalWeightedGP = 0;
-        let totalCredits = 0;
 
         // Get attendance from NEPALI subject
         let attendanceFromNepali = 0;
@@ -2266,16 +2259,16 @@ exports.ledger = async (req, res, next) => {
             attendance: subject.attendance || 0
           };
 
-          const creditHour = subjectCreditHours[subjectName] || 1;
-          totalWeightedGP += roundedFinalGP * creditHour;
-          totalCredits += creditHour;
         });
 
-        let gpa = 0;
-        if (totalCredits > 0) {
-          gpa = totalWeightedGP / totalCredits;
-        }
-        gpa = Math.round(gpa * 100) / 100;
+        const gpa = calculatePreprimaryGpa(
+          Object.entries(subjectMap).map(([subject, value]) => ({
+            subject,
+            finalGP: value.finalGP,
+            isAbsent: value.isAb
+          })),
+          classSubjectRecords
+        );
 
         return {
           _id: student._id,
@@ -2315,10 +2308,9 @@ exports.ledger = async (req, res, next) => {
     else if (isPrimary && !isTestTerminal) {
       console.log("=== Processing PRIMARY LEDGER (Classes 1-3) ===");
       
-      const creditHourData = await newsubject.find({}).lean();
       const creditHourMap = {};
       const normalizeLedgerKey = (value) => String(value ?? '').trim().toUpperCase();
-      creditHourData.forEach(item => {
+      classSubjectRecords.forEach(item => {
         const key = `${normalizeLedgerKey(item.newsubject)}_${normalizeLedgerKey(item.forClass)}`;
         creditHourMap[key] = {
           theoryCredit: item.theoryCreditHour || 0,
@@ -2381,8 +2373,7 @@ exports.ledger = async (req, res, next) => {
           applyConfiguredSubjectMarks(subject, subjectMarksMap)
         );
         const subjectMap = {};
-        let totalWeightedGP = 0;
-        let totalCredits = 0;
+        const gpaSubjectResults = [];
 
         // Get attendance from NEPALI subject (fallback if aggregation didn't get it)
         let attendance = student.attendance || 0;
@@ -2396,55 +2387,38 @@ exports.ledger = async (req, res, next) => {
         student.subjects.forEach((subject) => {
           const subjectName = subject.subject;
           const theoryMarks = subject.theorymarks || 0;
-          const theoryFullMarks = subject.theoryfullmarks || 100;
+          const theoryFullMarks = Number(subject.theoryfullmarks) || 50;
           const practicalMarks = subject.practicalmarks || 0;
-          const practicalFullMarks = subject.practicalfullmarks || 100;
           const worksheetGrades = subject.worksheetGrades || [];
           const totalWorksheet = subject.totalWorksheet || worksheetGrades.length;
 
           const hasWorksheets = shouldHaveWorksheets(subjectName);
           const isAb = isAbValue(theoryMarks);
 
-          let theoryGP = 0;
-          if (isAb) {
-            theoryGP = 0;
-          } else {
-            const theoryPercentage = theoryFullMarks > 0 ? (theoryMarks / theoryFullMarks) * 100 : 0;
-            theoryGP = getGP(theoryPercentage);
-          }
-
-          let finalGP = 0;
+          const theoryPercentage = theoryFullMarks > 0 ? (theoryMarks / theoryFullMarks) * 100 : 0;
+          const theoryGP = isAb ? 0 : getGP(theoryPercentage);
           let practicalGP = 0;
           let totalWorksheetGP = 0;
           let worksheetCount = 0;
 
-          if (!hasWorksheets) {
-            finalGP = theoryGP;
-            practicalGP = theoryGP;
-          } else {
-            if (worksheetGrades && worksheetGrades.length > 0) {
-              worksheetGrades.forEach((grade) => {
-                const gp = getWorksheetGP(grade);
-                totalWorksheetGP += gp;
-                worksheetCount++;
-              });
-            }
-            
-            practicalGP = worksheetCount > 0 ? (totalWorksheetGP / worksheetCount) : 0;
-            
-            const compositeKey = `${normalizeLedgerKey(subjectName)}_${normalizeLedgerKey(studentClass)}`;
-            const credits = creditHourMap[compositeKey] || { theoryCredit: 0, practicalCredit: 0 };
-            const theoryCredit = credits.theoryCredit || 0;
-            const practicalCredit = credits.practicalCredit || 0;
-            const totalCredit = theoryCredit + practicalCredit;
-            
-            if (totalCredit > 0) {
-              finalGP = ((theoryGP * theoryCredit) + (practicalGP * practicalCredit)) / totalCredit;
-            } else {
-              finalGP = (theoryGP + practicalGP) / 2;
-            }
+          if (!isAb && worksheetGrades.length > 0) {
+            worksheetGrades.forEach((grade) => {
+              const gp = getWorksheetGP(grade);
+              totalWorksheetGP += gp;
+              worksheetCount++;
+            });
           }
 
+          practicalGP = worksheetCount > 0 ? totalWorksheetGP / worksheetCount : 0;
+
+          const compositeKey = `${normalizeLedgerKey(subjectName)}_${normalizeLedgerKey(studentClass)}`;
+          const credits = creditHourMap[compositeKey] || { theoryCredit: 0, practicalCredit: 0 };
+          const theoryCredit = Number(credits.theoryCredit) || 0;
+          const practicalCredit = Number(credits.practicalCredit) || 0;
+          const totalCredit = theoryCredit + practicalCredit;
+          const finalGP = isAb || totalCredit <= 0
+            ? 0
+            : ((theoryGP * theoryCredit) + (practicalGP * practicalCredit)) / totalCredit;
           const roundedFinalGP = Math.round(finalGP * 100) / 100;
 
           let theoryDisplay = '-';
@@ -2461,12 +2435,6 @@ exports.ledger = async (req, res, next) => {
             else if (gp == 1.60  ) theoryDisplay = 'D';
             else theoryDisplay = 'NG';
           }
-
-          const compositeKey = `${normalizeLedgerKey(subjectName)}_${normalizeLedgerKey(studentClass)}`;
-          const credits = creditHourMap[compositeKey] || { theoryCredit: 0, practicalCredit: 0 };
-          const theoryCredit = credits.theoryCredit || 0;
-          const practicalCredit = credits.practicalCredit || 0;
-          const totalCredit = theoryCredit + practicalCredit;
 
           subjectMap[subjectName] = {
             theoryGP: isAb ? 0.000001 : Math.round(theoryGP * 100) / 100,
@@ -2492,20 +2460,10 @@ exports.ledger = async (req, res, next) => {
             attendance: subject.attendance || 0
           };
 
-          if (totalCredit > 0) {
-            totalWeightedGP += roundedFinalGP * totalCredit;
-            totalCredits += totalCredit;
-          } else {
-            totalWeightedGP += roundedFinalGP * 1;
-            totalCredits += 1;
-          }
+          gpaSubjectResults.push({ theoryGP, practicalGP, theoryCredit, practicalCredit, isAbsent: isAb });
         });
 
-        let gpa = 0;
-        if (totalCredits > 0) {
-          gpa = totalWeightedGP / totalCredits;
-        }
-        gpa = Math.round(gpa * 100) / 100;
+        const gpa = calculatePrimaryGpa(gpaSubjectResults);
 
         return {
           _id: student._id,

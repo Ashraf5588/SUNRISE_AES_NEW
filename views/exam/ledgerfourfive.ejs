@@ -196,11 +196,11 @@
     table#ledgerTable thead th,
     table#ledgerTable tfoot th,
     table#ledgerTable tfoot td {
-       background-color: #000000;  /* Changed to black */
+       background-color: #153b71;  /* Changed to black */
   color: white;
   font-weight: 600;
   padding: 10px;
-  border: 1px solid #000000;  /* Optional: change border to black too */
+  border: 1px solid #153b71;  /* Optional: change border to black too */
   text-align: center;
   vertical-align: middle;
     }
@@ -221,6 +221,7 @@
     table#ledgerTable tfoot td {
       background-color: #f1f5f9;
       font-weight: 600;
+      color: var(--secondary);
       border: 1px solid var(--border);
       padding: 6px 4px;
       text-align: center;
@@ -397,10 +398,9 @@
           <div class="hide-group-title">Show / Hide Columns</div>
           <label><input type="checkbox" class="column-toggle" data-coltype="th" checked> TH</label>
           <label><input type="checkbox" class="column-toggle" data-coltype="pr" checked> PR</label>
-          <label><input type="checkbox" class="column-toggle" data-coltype="tot" checked> Tot</label>
-          <label><input type="checkbox" class="column-toggle" data-coltype="total-th" checked> Total Th</label>
-          <label><input type="checkbox" class="column-toggle" data-coltype="total-pr" checked> Total Pr</label>
+          <label><input type="checkbox" class="column-toggle" data-coltype="gp" checked> GP</label>
           <label><input type="checkbox" class="column-toggle" data-coltype="per" checked> Per%</label>
+          <label><input type="checkbox" class="column-toggle" data-coltype="gpa" checked> GPA</label>
           <label><input type="checkbox" class="column-toggle" data-coltype="result" checked> Result</label>
           <label><input type="checkbox" class="column-toggle" data-coltype="rank" checked> Rank</label>
           <label><input type="checkbox" class="column-toggle" data-coltype="att" checked> Att.</label>
@@ -449,9 +449,8 @@
           <% Array.from(uniqueSubjects).forEach((sub, index) => { %>
             <th colspan="3" class="subject-header subject-<%= index %>" data-subject-index="<%= index %>"><%= sub %></th>
           <% }) %>
-          <th rowspan="2" class="col-total-th">Total Th</th>
-          <th rowspan="2" class="col-total-pr">Total Pr</th>
           <th rowspan="2" class="col-per">Per%</th>
+          <th rowspan="2" class="col-gpa">GPA</th>
           <th rowspan="2" class="col-result">Result</th>
           <th rowspan="2" class="col-rank">Rank</th>
           <th rowspan="2" class="col-att">Att.</th>
@@ -461,7 +460,7 @@
           <% Array.from(uniqueSubjects).forEach((sub, index) => { %>
             <th class="subject-subheader subject-<%= index %> col-th" data-subject-index="<%= index %>">TH</th>
             <th class="subject-subheader subject-<%= index %> col-pr" data-subject-index="<%= index %>">PR</th>
-            <th class="subject-subheader subject-<%= index %> col-tot" data-subject-index="<%= index %>">Tot</th>
+            <th class="subject-subheader subject-<%= index %> col-gp" data-subject-index="<%= index %>">GP</th>
           <% }) %>
         </tr>
       </thead>
@@ -484,10 +483,9 @@
           }
           
           // Calculate total theory and practical marks for each student
-          // Also calculate percentage and rank
+          // Also calculate theory percentage for display
           const studentsWithCalculations = ledgerData.map((student) => {
             let totalTh = 0;
-            let totalPr = 0;
             let totalTheoryFullMarks = 0;
             let failCount = 0;
             
@@ -497,17 +495,10 @@
               const theoryFull = sub.theoryfullmarks || 0;
               const passMarks = sub.passMarks || 0;
               
-              const practicalMarks = Number(sub.practicalmarks) || 0;
-              
               // Add to totals (only if theory marks is not null)
               if (theoryMarks !== null && theoryMarks !== undefined) {
                 totalTh += theoryMarks;
                 totalTheoryFullMarks += theoryFull;
-              }
-              
-              // Add practical to total (only if practical marks is not null)
-              if (practicalMarks !== null && practicalMarks !== undefined) {
-                totalPr += practicalMarks;
               }
               
               // Check if failed
@@ -522,25 +513,25 @@
             return {
               ...student,
               totalTh: totalTh,
-              totalPr: totalPr,
               totalTheoryFullMarks: totalTheoryFullMarks,
               theorypercentage: theorypercentage,
-              failCount: failCount
+              failCount: failCount,
+              gpa: Number(student.gpa) || 0
             };
           });
           
-          // Calculate ranks based on percentage
-          const sortedStudents = [...studentsWithCalculations].sort((a, b) => b.theorypercentage - a.theorypercentage);
+          // Calculate ranks based on GPA
+          const sortedStudents = [...studentsWithCalculations].sort((a, b) => b.gpa - a.gpa);
           let currentRank = 1;
-          let previousPercentage = null;
+          let previousGPA = null;
           let rankCounter = 1;
           
           sortedStudents.forEach((student, index) => {
-            if (previousPercentage !== null && student.theorypercentage < previousPercentage) {
+            if (previousGPA !== null && student.gpa < previousGPA) {
               currentRank = rankCounter;
             }
             student.rank = currentRank;
-            previousPercentage = student.theorypercentage;
+            previousGPA = student.gpa;
             rankCounter++;
           });
         %>
@@ -563,21 +554,19 @@
                   const theoryMarks = isAbsent ? 'Ab' : rawTheoryMarks;
                   let passMarks = subjectData.passMarks || 0;
                   
-                  const totalMarks = (isAbsent ? 0 : Number(theoryMarks) || 0) + (practicalMarks || 0);
                   const isFail = !isAbsent && theoryMarks !== null && theoryMarks !== undefined && Number(theoryMarks) < passMarks;
                 %>
                 <td class="subject-<%= index %> col-th <%= isFail ? 'status-fail' : '' %>"><%= theoryMarks !== null && theoryMarks !== undefined ? theoryMarks : '-' %></td>
                 <td class="subject-<%= index %> col-pr"><%= practicalMarks !== null && practicalMarks !== undefined ? practicalMarks : '-' %></td>
-                <td class="subject-<%= index %> col-tot"><%= totalMarks !== null && totalMarks !== undefined ? totalMarks.toFixed(2) : '-' %></td>
+                <td class="subject-<%= index %> col-gp"><%= isAbsent ? 'Ab' : (subjectData.finalGP !== undefined && subjectData.finalGP !== null && Number.isFinite(Number(subjectData.finalGP)) ? Number(subjectData.finalGP).toFixed(2) : '-') %></td>
             <% } else { %>
                 <td class="subject-<%= index %> col-th"></td>
                 <td class="subject-<%= index %> col-pr"></td>
-                <td class="subject-<%= index %> col-tot"></td>
+                <td class="subject-<%= index %> col-gp"></td>
             <% } %>
            <% }) %>
-            <td class="col-total-th"><%= data.totalTh ? data.totalTh.toFixed(2) : '-' %></td>
-            <td class="col-total-pr"><%= data.totalPr ? data.totalPr.toFixed(2) : '-' %></td>
             <td class="col-per"><%= data.theorypercentage ? data.theorypercentage.toFixed(2) : '-' %></td>
+            <td class="col-gpa"><%= data.gpa !== undefined && data.gpa !== null && Number.isFinite(Number(data.gpa)) ? Number(data.gpa).toFixed(2) : '-' %></td>
             <td class="col-result <%= data.failCount > 0 ? 'status-fail' : 'status-pass' %>"><% if (data.failCount>0) { %>Fail<% } else { %>Pass<% } %></td>
             <td class="col-rank"><%= data.rank || '-' %></td>
             <td class="col-att"><%=data.attendance%></td>
@@ -593,7 +582,7 @@
     <% uniqueSubjects.forEach(sub => { %>
       <td colspan="3"><%= ledgerAnalysisLookup[sub]?.highestMarks ?? '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -601,7 +590,7 @@
     <% uniqueSubjects.forEach(sub => { %>
       <td colspan="3"><%= ledgerAnalysisLookup[sub]?.lowestMarks ?? '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -611,7 +600,7 @@
     %>
       <td colspan="3"><%= d?.avgMarks !== undefined ? d.avgMarks.toFixed(2) : '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -621,7 +610,7 @@
     %>
       <td colspan="3"><%= d?.maleavg !== undefined ? d.maleavg.toFixed(2) : '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -631,7 +620,7 @@
     %>
       <td colspan="3"><%= d?.femaleavg !== undefined ? d.femaleavg.toFixed(2) : '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -639,7 +628,7 @@
     <% uniqueSubjects.forEach(sub => { %>
       <td colspan="3"><%= ledgerAnalysisLookup[sub]?.failCount ?? '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -647,7 +636,7 @@
     <% uniqueSubjects.forEach(sub => { %>
       <td colspan="3"><%= ledgerAnalysisLookup[sub]?.passCount ?? '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -660,7 +649,7 @@
     %>
       <td colspan="3"><%= pct %>%</td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -673,7 +662,7 @@
     %>
       <td colspan="3"><%= pct %>%</td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
 </tfoot>
@@ -931,6 +920,7 @@
             .footer-bg {
               background-color: #f1f5f9;
               font-weight: bold;
+              color: #1e293b;
             }
             table {
               border-collapse: collapse;

@@ -299,7 +299,7 @@
       grid-template-columns: 1fr 1fr;
       margin-top: 10px;
       gap: 8px;
-      font-size: 14px;
+      font-size: 18.5px;
       border: 1px solid #000;
       padding: 10px;
     }
@@ -350,8 +350,10 @@
     }
 
     .summary {
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
       margin-top: 12px;
       font-weight: 700;
       border: 2px solid #000;
@@ -360,12 +362,11 @@
     }
 
     .remark-box {
-      margin-top: 12px;
+      margin: 0;
       padding: 10px;
       border: 1px solid #000;
       background: #fff;
       min-height: 40px;
-      flex: 1;
     }
 
     .notes-row {
@@ -647,6 +648,10 @@
       }
 
       .student-info {
+        grid-template-columns: 1fr;
+      }
+
+      .summary {
         grid-template-columns: 1fr;
       }
 
@@ -1143,41 +1148,39 @@
           const issuedDate = attendanceTerminalSetup?.resultpublishdate || 'N/A';
         %>
         <div><span class="info-label">Attendance:</span> <span class="info-value"><%= studentAttendance %>/<%= attendanceWorkingDays || 'N/A' %></span></div>
-       
-      </div>
 
-      <!-- REMARKS -->
-      <div class="remark-box">
-        <b>Remarks:</b>
-        <% 
-          let gpaForRemark = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
-          // Round to 2 decimal places to avoid floating point issues
-          gpaForRemark = roundToTwo(gpaForRemark);
-          
-          let overallRemark = '';
-          if (hasActualNG) {
-            overallRemark = 'Needs Improvement';
-          } else if (gpaForRemark >= 3.61 && gpaForRemark <= 4.0) {
-            overallRemark = 'Outstanding';
-          } else if (gpaForRemark >= 3.21 && gpaForRemark <= 3.6) {
-            overallRemark = 'Excellent';
-          } else if (gpaForRemark >= 2.81 && gpaForRemark <= 3.2) {
-            overallRemark = 'Very Good';
-          } else if (gpaForRemark >= 2.41 && gpaForRemark <= 2.8) {
-            overallRemark = 'Good';
-          } else if (gpaForRemark >= 2.01 && gpaForRemark <= 2.4) {
-            overallRemark = 'Satisfactory';
-          } else if (gpaForRemark >= 1.61 && gpaForRemark <= 2.0) {
-            overallRemark = 'Acceptable';
-          } else if (gpaForRemark >= 1.6 && gpaForRemark <= 1.6) {
-            overallRemark = 'Basic';
-          } else if (gpaForRemark < 1.6) {
-            overallRemark = 'Not Graded';
-          } else {
-            overallRemark = 'Not Graded';
-          }
-        %>
-        <%= overallRemark %>
+        <div class="remark-box">
+          <b>Remarks:</b>
+          <%
+            let gpaForRemark = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
+            // Round to 2 decimal places to avoid floating point issues
+            gpaForRemark = roundToTwo(gpaForRemark);
+
+            let overallRemark = '';
+            if (hasActualNG) {
+              overallRemark = 'Needs Improvement';
+            } else if (gpaForRemark >= 3.61 && gpaForRemark <= 4.0) {
+              overallRemark = 'Outstanding';
+            } else if (gpaForRemark >= 3.21 && gpaForRemark <= 3.6) {
+              overallRemark = 'Excellent';
+            } else if (gpaForRemark >= 2.81 && gpaForRemark <= 3.2) {
+              overallRemark = 'Very Good';
+            } else if (gpaForRemark >= 2.41 && gpaForRemark <= 2.8) {
+              overallRemark = 'Good';
+            } else if (gpaForRemark >= 2.01 && gpaForRemark <= 2.4) {
+              overallRemark = 'Satisfactory';
+            } else if (gpaForRemark >= 1.61 && gpaForRemark <= 2.0) {
+              overallRemark = 'Acceptable';
+            } else if (gpaForRemark >= 1.6 && gpaForRemark <= 1.6) {
+              overallRemark = 'Basic';
+            } else if (gpaForRemark < 1.6) {
+              overallRemark = 'Not Graded';
+            } else {
+              overallRemark = 'Not Graded';
+            }
+          %>
+          <%= overallRemark %>
+        </div>
       </div>
 
       <!-- GRADING SCALE -->
