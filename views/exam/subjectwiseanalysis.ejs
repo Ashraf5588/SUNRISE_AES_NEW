@@ -1104,7 +1104,7 @@
                     <% } %>
                 </div>
 
-                <% subjectAnalysis.forEach((subject) => { %>
+                <% subjectAnalysis.forEach((subject, subjectIndex) => { %>
                     <div class="subject-section">
                         <div class="subject-title">
                             <%= subject.subjectName %>
@@ -1133,7 +1133,32 @@
                                     classRows.push({ className, sectionName: null });
                                 }
                             });
+                            const subjectChartColors = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777'];
+                            const subjectPassChartConfig = {
+                                labels: classNames.map(getClassDisplayName),
+                                datasets: selectedTerminals.map((terminalName, terminalIndex) => ({
+                                    label: getTerminalDisplayName(terminalName),
+                                    data: classNames.map(className => {
+                                        const stats = subject.classesByTerminal[terminalName]?.[className];
+                                        return stats ? Number(stats.passPercentage.toFixed(2)) : null;
+                                    }),
+                                    backgroundColor: subjectChartColors[terminalIndex % subjectChartColors.length],
+                                    borderColor: subjectChartColors[terminalIndex % subjectChartColors.length],
+                                    borderWidth: 1,
+                                    borderRadius: 3,
+                                    maxBarThickness: 40
+                                }))
+                            };
                         %>
+                        <% if (classNames.length > 0 && selectedTerminals.length > 0) { %>
+                            <div class="pass-chart-card">
+                                <h3>Pass Percentage by Class</h3>
+                                <p class="pass-chart-note">The lowest class for each terminal is outlined in that terminal's color.</p>
+                                <div class="pass-chart-container">
+                                    <canvas id="subjectPassComparisonChart<%= subjectIndex %>" class="pass-comparison-chart" data-chart="<%= JSON.stringify(subjectPassChartConfig) %>" aria-label="Pass percentage by class and selected terminal for <%= subject.subjectName %>"></canvas>
+                                </div>
+                            </div>
+                        <% } %>
                         <div class="comparison-table-wrap">
                         <table class="comparison-table">
                             <thead>
