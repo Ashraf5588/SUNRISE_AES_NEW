@@ -1037,68 +1037,77 @@
         <div id="reportData">
             <% if (subjectAnalysis && subjectAnalysis.length > 0) { %>
                 <%
-                    const summaryCategories = [];
-                    subjectAnalysis.forEach(subject => selectedClasses.forEach(className => {
-                        summaryCategories.push({ subjectName: subject.subjectName, className });
+                    const averagePassBySubject = subjectAnalysis.map(subject => ({
+                        subjectName: subject.subjectName,
+                        terminalAverages: selectedTerminals.map(terminalName => {
+                            const classStats = selectedClasses
+                                .map(className => subject.classesByTerminal[terminalName]?.[className])
+                                .filter(Boolean);
+                            const totalStudents = classStats.reduce((total, stats) => total + Number(stats.totalStudents || 0), 0);
+                            const totalPassed = classStats.reduce((total, stats) => total + Number(stats.passCount || 0), 0);
+                            return totalStudents > 0 ? (totalPassed / totalStudents) * 100 : null;
+                        })
                     }));
                     const summaryChartColors = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777'];
                     const summaryPassChartConfig = {
-                        labels: summaryCategories.map(category => [
-                            category.subjectName,
-                            getClassDisplayName(category.className)
-                        ]),
+                        labels: averagePassBySubject.map(subject => subject.subjectName),
                         datasets: selectedTerminals.map((terminalName, terminalIndex) => ({
                             label: getTerminalDisplayName(terminalName),
-                            data: summaryCategories.map(category => {
-                                const stats = subjectAnalysis.find(subject => subject.subjectName === category.subjectName)
-                                    ?.classesByTerminal[terminalName]?.[category.className];
-                                return stats ? Number(stats.passPercentage.toFixed(2)) : null;
+                            data: averagePassBySubject.map(subject => {
+                                const average = subject.terminalAverages[terminalIndex];
+                                return average === null ? null : Number(average.toFixed(2));
                             }),
-                            backgroundColor: summaryChartColors[terminalIndex % summaryChartColors.length],
-                            borderColor: summaryChartColors[terminalIndex % summaryChartColors.length],
+                            backgroundColor: getTerminalDisplayName(terminalName).toLowerCase().includes('second')
+                                ? '#f97316'
+                                : getTerminalDisplayName(terminalName).toLowerCase().includes('first')
+                                    ? '#2563eb'
+                                    : summaryChartColors[terminalIndex % summaryChartColors.length],
+                            borderColor: getTerminalDisplayName(terminalName).toLowerCase().includes('second')
+                                ? '#f97316'
+                                : getTerminalDisplayName(terminalName).toLowerCase().includes('first')
+                                    ? '#2563eb'
+                                    : summaryChartColors[terminalIndex % summaryChartColors.length],
                             borderWidth: 1,
                             borderRadius: 3,
-                            maxBarThickness: 32
+                            maxBarThickness: 40
                         }))
                     };
                 %>
                 <div class="subject-section">
-                    <div class="subject-title">Selected Terminal Pass% by Subject and Class</div>
+                    <div class="subject-title">Average Pass% by Subject</div>
                     <div class="comparison-table-wrap">
                         <table class="comparison-table">
                             <thead>
                                 <tr>
-                                    <th rowspan="2" class="summary-subject-heading">Subject / Classes</th>
+                                    <th rowspan="2" class="summary-subject-heading">Subject</th>
                                     <% selectedTerminals.forEach(terminalName => { %>
-                                        <th colspan="<%= selectedClasses.length %>"><%= getTerminalDisplayName(terminalName) %> Pass%</th>
+                                        <th><%= getTerminalDisplayName(terminalName) %></th>
                                     <% }) %>
                                 </tr>
                                 <tr>
-                                    <% selectedTerminals.forEach(() => selectedClasses.forEach(className => { %>
-                                        <th><%= getClassDisplayName(className) %></th>
-                                    <% })) %>
+                                    <% selectedTerminals.forEach(() => { %>
+                                        <th>Avg Pass%</th>
+                                    <% }) %>
                                 </tr>
                             </thead>
                             <tbody>
-                                <% subjectAnalysis.forEach(subject => { %>
+                                <% averagePassBySubject.forEach(subject => { %>
                                     <tr>
                                         <td class="summary-subject-heading"><strong><%= subject.subjectName %></strong></td>
-                                        <% selectedTerminals.forEach(terminalName => selectedClasses.forEach(className => {
-                                            const stats = subject.classesByTerminal[terminalName]?.[className];
-                                        %>
-                                            <td><%= stats ? `${stats.passPercentage.toFixed(2)}%` : '-' %></td>
-                                        <% })) %>
+                                        <% subject.terminalAverages.forEach(average => { %>
+                                            <td><%= average === null ? '-' : `${average.toFixed(2)}%` %></td>
+                                        <% }) %>
                                     </tr>
                                 <% }) %>
                             </tbody>
                         </table>
                     </div>
-                    <% if (summaryCategories.length > 0 && selectedTerminals.length > 0) { %>
+                    <% if (averagePassBySubject.length > 0 && selectedTerminals.length > 0) { %>
                         <div class="pass-chart-card">
-                            <h3>Pass Percentage by Subject and Class</h3>
-                            <p class="pass-chart-note">The lowest subject/class percentage for each terminal is outlined in that terminal's color.</p>
+                            <h3>Average Pass% by Subject</h3>
+                            <p class="pass-chart-note">Average is total passed divided by total students across selected classes. The lowest subject average for each terminal is outlined in its color.</p>
                             <div class="pass-chart-container">
-                                <canvas id="summaryPassComparisonChart" class="pass-comparison-chart" data-chart="<%= JSON.stringify(summaryPassChartConfig) %>" aria-label="Pass percentage by subject, class, and selected terminal"></canvas>
+                                <canvas id="summaryPassComparisonChart" class="pass-comparison-chart" data-chart="<%= JSON.stringify(summaryPassChartConfig) %>" data-x-axis-title="Subject Name" data-y-axis-title="Avg Pass%" aria-label="Average pass percentage by subject and selected terminal"></canvas>
                             </div>
                         </div>
                     <% } %>
@@ -1658,7 +1667,7 @@
                             x: {
                                 title: {
                                     display: true,
-                                    text: 'Classes'
+                                    text: canvas.dataset.xAxisTitle || 'Classes'
                                 },
                                 grid: {
                                     display: false
@@ -1669,7 +1678,7 @@
                                 max: 100,
                                 title: {
                                     display: true,
-                                    text: 'Pass%'
+                                    text: canvas.dataset.yAxisTitle || 'Pass%'
                                 },
                                 ticks: {
                                     callback: value => `${value}%`
