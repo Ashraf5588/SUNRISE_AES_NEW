@@ -1294,6 +1294,30 @@
                 passComparisonCharts.forEach(chart => chart.resize());
             }
         }
+
+        const passPercentageLabels = {
+            id: 'passPercentageLabels',
+            afterDatasetsDraw(chart) {
+                const context = chart.ctx;
+                context.save();
+                context.fillStyle = '#0f172a';
+                context.font = '600 11px Arial, sans-serif';
+                context.textAlign = 'center';
+                context.textBaseline = 'bottom';
+
+                chart.data.datasets.forEach((dataset, datasetIndex) => {
+                    const bars = chart.getDatasetMeta(datasetIndex).data;
+                    bars.forEach((bar, index) => {
+                        const value = dataset.data[index];
+                        if (typeof value !== 'number' || !Number.isFinite(value)) return;
+                        const label = Number.isInteger(value) ? `${value}%` : `${value.toFixed(1)}%`;
+                        context.fillText(label, bar.x, bar.y - 5);
+                    });
+                });
+
+                context.restore();
+            }
+        };
         
         // Populate section dropdown based on class selection
         function populateSections() {
@@ -1477,9 +1501,15 @@
                 const chart = new Chart(canvas, {
                     type: 'bar',
                     data: chartData,
+                    plugins: [passPercentageLabels],
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
+                        layout: {
+                            padding: {
+                                top: 20
+                            }
+                        },
                         plugins: {
                             legend: {
                                 position: 'top'
