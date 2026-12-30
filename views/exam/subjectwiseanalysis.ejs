@@ -292,6 +292,22 @@
             font-size: 12px;
             padding: 2px 0;
         }
+
+        .graph-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            background: #fff;
+            color: #1e293b;
+            white-space: nowrap;
+        }
+
+        .graph-toggle input {
+            accent-color: #2563eb;
+        }
         
         .btn-group {
             display: flex;
@@ -451,6 +467,36 @@
         .comparison-table th[rowspan="2"]:not(.class-heading),
         .comparison-table td:nth-child(2) {
             min-width: 105px;
+        }
+
+        .pass-chart-card {
+            margin: 8px 0 20px;
+            padding: 16px 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #fff;
+        }
+
+        .pass-chart-card h3 {
+            margin-bottom: 12px;
+            color: #1e293b;
+            font-size: 16px;
+        }
+
+        .pass-chart-container {
+            position: relative;
+            width: 100%;
+            height: 340px;
+        }
+
+        @media print {
+            .pass-chart-card {
+                break-inside: avoid;
+            }
+
+            .pass-chart-container {
+                height: 260px;
+            }
         }
         
         .double-border {
@@ -884,6 +930,11 @@
         
         <!-- Filters -->
         <div class="filters">
+            <label class="graph-toggle" for="showPassGraphs">
+                <input type="checkbox" id="showPassGraphs" checked>
+                Show bar graphs
+            </label>
+
             <div class="filter-group">
                 <label>Select classes:</label>
                 <details class="class-picker">
@@ -973,7 +1024,7 @@
         <!-- Subject Analysis -->
         <div id="reportData">
             <% if (subjectAnalysis && subjectAnalysis.length > 0) { %>
-                <% subjectAnalysis.forEach((subject) => { %>
+                <% subjectAnalysis.forEach((subject, subjectIndex) => { %>
                     <div class="subject-section">
                         <div class="subject-title">
                             <%= subject.subjectName %>
@@ -1003,6 +1054,30 @@
                                 }
                             });
                         %>
+                        <% if (classNames.length > 0) {
+                            const chartColors = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777'];
+                            const passChartConfig = {
+                                labels: classNames.map(getClassDisplayName),
+                                datasets: selectedTerminals.map((terminalName, terminalIndex) => ({
+                                    label: getTerminalDisplayName(terminalName),
+                                    data: classNames.map(className => {
+                                        const stats = subject.classesByTerminal[terminalName]?.[className];
+                                        return stats ? Number(stats.passPercentage.toFixed(2)) : null;
+                                    }),
+                                    backgroundColor: chartColors[terminalIndex % chartColors.length],
+                                    borderColor: chartColors[terminalIndex % chartColors.length],
+                                    borderWidth: 1,
+                                    borderRadius: 3
+                                }))
+                            };
+                        %>
+                            <div class="pass-chart-card">
+                                <h3>Pass Percentage by Class</h3>
+                                <div class="pass-chart-container">
+                                    <canvas id="passComparisonChart<%= subjectIndex %>" class="pass-comparison-chart" data-chart="<%= JSON.stringify(passChartConfig) %>" aria-label="Pass percentage by class and selected terminal"></canvas>
+                                </div>
+                            </div>
+                        <% } %>
                         <div class="comparison-table-wrap">
                         <table class="comparison-table">
                             <thead>
@@ -1090,12 +1165,14 @@
     
     <!-- Include SheetJS for Excel export -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     
     <script src="/exam-report-ui.js"></script>
     <script>
         const classSectionMap = <%- JSON.stringify(classSectionMap || {}) %>;
         const classOrderMap = <%- JSON.stringify(classOrderMap || {}) %>;
         let terminalSelectionOrder = <%- JSON.stringify(selectedTerminals || []).replace(/</g, '\\u003c') %>;
+        const passComparisonCharts = [];
         
         function getSectionsForClass(classValue) {
             const specialOptions = ['all', 'with-section'];
@@ -1206,6 +1283,16 @@
             terminalSelectionOrder = terminalSelectionOrder.filter(terminalName => terminalName !== input.value);
             if (input.checked) terminalSelectionOrder.push(input.value);
             updateTerminalSelectionSummary();
+        }
+
+        function togglePassGraphs() {
+            const showGraphs = document.getElementById('showPassGraphs').checked;
+            document.querySelectorAll('.pass-chart-card').forEach(card => {
+                card.hidden = !showGraphs;
+            });
+            if (showGraphs) {
+                passComparisonCharts.forEach(chart => chart.resize());
+            }
         }
         
         // Populate section dropdown based on class selection
@@ -1385,6 +1472,51 @@
         document.addEventListener('DOMContentLoaded', function() {
             updateClassSelectionSummary();
             updateTerminalSelectionSummary();
+            document.querySelectorAll('.pass-comparison-chart').forEach(canvas => {
+                const chartData = JSON.parse(canvas.dataset.chart);
+                const chart = new Chart(canvas, {
+                    type: 'bar',
+                    data: chartData,
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top'
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: context => `${context.dataset.label}: ${context.formattedValue}%`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Classes'
+                                },
+                                grid: {
+                                    display: false
+                                }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                title: {
+                                    display: true,
+                                    text: 'Pass%'
+                                },
+                                ticks: {
+                                    callback: value => `${value}%`
+                                }
+                            }
+                        }
+                    }
+                });
+                passComparisonCharts.push(chart);
+            });
+            document.getElementById('showPassGraphs').addEventListener('change', togglePassGraphs);
             document.querySelectorAll('.terminal-picker input[type="checkbox"]').forEach(input => {
                 input.addEventListener('change', function() {
                     updateTerminalSelectionOrder(input);
