@@ -483,6 +483,12 @@
             font-size: 16px;
         }
 
+        .pass-chart-note {
+            margin: -6px 0 10px;
+            color: #64748b;
+            font-size: 12px;
+        }
+
         .pass-chart-container {
             position: relative;
             width: 100%;
@@ -1073,6 +1079,7 @@
                         %>
                             <div class="pass-chart-card">
                                 <h3>Pass Percentage by Class</h3>
+                                <p class="pass-chart-note">The lowest terminal percentage for each class is outlined in that terminal's color.</p>
                                 <div class="pass-chart-container">
                                     <canvas id="passComparisonChart<%= subjectIndex %>" class="pass-comparison-chart" data-chart="<%= JSON.stringify(passChartConfig) %>" aria-label="Pass percentage by class and selected terminal"></canvas>
                                 </div>
@@ -1295,10 +1302,19 @@
             }
         }
 
+        const lowBarAnimationStart = new WeakMap();
+        const lowBarAnimationFrames = new WeakMap();
         const passPercentageLabels = {
             id: 'passPercentageLabels',
             afterDatasetsDraw(chart) {
                 const context = chart.ctx;
+                const now = performance.now();
+                if (!lowBarAnimationStart.has(chart)) lowBarAnimationStart.set(chart, now);
+                const animationElapsed = now - lowBarAnimationStart.get(chart);
+                const pulse = animationElapsed < 1800
+                    ? 0.5 + 0.5 * Math.sin(animationElapsed / 150 * Math.PI * 2)
+                    : 0.25;
+
                 context.save();
                 context.fillStyle = '#0f172a';
                 context.font = '600 11px Arial, sans-serif';
@@ -1306,6 +1322,7 @@
                 context.textBaseline = 'bottom';
 
                 chart.data.datasets.forEach((dataset, datasetIndex) => {
+                    if (!chart.isDatasetVisible(datasetIndex)) return;
                     const bars = chart.getDatasetMeta(datasetIndex).data;
                     bars.forEach((bar, index) => {
                         const value = dataset.data[index];
@@ -1315,7 +1332,55 @@
                     });
                 });
 
+                chart.data.labels.forEach((_, classIndex) => {
+                    const classValues = chart.data.datasets
+                        .map((dataset, datasetIndex) => ({
+                            datasetIndex,
+                            value: dataset.data[classIndex]
+                        }))
+                        .filter(item => chart.isDatasetVisible(item.datasetIndex)
+                            && typeof item.value === 'number'
+                            && Number.isFinite(item.value));
+                    if (!classValues.length) return;
+
+                    const lowestValue = Math.min(...classValues.map(item => item.value));
+                    classValues
+                        .filter(item => item.value === lowestValue)
+                        .forEach(item => {
+                            const bar = chart.getDatasetMeta(item.datasetIndex).data[classIndex];
+                            if (!bar) return;
+                            const barHeight = Math.max(Math.abs(bar.base - bar.y), 2);
+                            const barTop = Math.min(bar.base, bar.y);
+                            context.strokeStyle = chart.data.datasets[item.datasetIndex].borderColor;
+                            context.lineWidth = 2 + pulse * 2;
+                            context.globalAlpha = animationElapsed < 1800 ? 0.65 + pulse * 0.35 : 0.85;
+                            context.shadowColor = chart.data.datasets[item.datasetIndex].borderColor;
+                            context.shadowBlur = animationElapsed < 1800 ? 4 + pulse * 10 : 0;
+                            context.strokeRect(
+                                bar.x - bar.width / 2 - 3,
+                                barTop - 3,
+                                bar.width + 6,
+                                barHeight + 6
+                            );
+                            context.shadowBlur = 0;
+                        });
+                });
+
                 context.restore();
+
+                if (animationElapsed < 1800 && !lowBarAnimationFrames.has(chart)) {
+                    const frame = requestAnimationFrame(() => {
+                        lowBarAnimationFrames.delete(chart);
+                        chart.draw();
+                    });
+                    lowBarAnimationFrames.set(chart, frame);
+                }
+            },
+            afterDestroy(chart) {
+                const frame = lowBarAnimationFrames.get(chart);
+                if (frame !== undefined) cancelAnimationFrame(frame);
+                lowBarAnimationFrames.delete(chart);
+                lowBarAnimationStart.delete(chart);
             }
         };
         
