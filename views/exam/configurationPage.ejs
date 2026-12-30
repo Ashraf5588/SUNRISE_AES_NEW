@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exam Configuration</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 16px; background: #f3f6fa; color: #1e293b; font-family: 'Segoe UI', sans-serif; }
+    main { width: min(1120px, 100%); margin: 0 auto; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 26px; }
+    .organization-label { margin-top: 5px; color: #64748b; font-size: 13px; }
+    .back-link { color: #1954a6; font-weight: 700; text-decoration: none; }
+    .back-link:hover { text-decoration: underline; }
+    .saved { margin-bottom: 14px; padding: 12px 15px; border-left: 4px solid #25845e; border-radius: 4px; background: #e8f6ee; color: #185a3e; }
+    .scope-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 12px; margin-bottom: 16px; padding: 16px; border: 1px solid #dce5ee; border-radius: 10px; background: #fff; }
+    .scope-picker label { display: grid; gap: 6px; color: #334155; font-size: 12px; font-weight: 700; }
+    .scope-picker select { width: 100%; }
+    .section-card { margin-bottom: 16px; padding: 18px; border: 1px solid #dce5ee; border-radius: 10px; background: #fff; box-shadow: 0 3px 12px rgba(24, 47, 76, .05); }
+    .section-heading { margin-bottom: 14px; }
+    .section-heading h2 { margin: 0; font-size: 18px; }
+    .section-heading p { margin: 5px 0 0; color: #64748b; font-size: 13px; line-height: 1.5; }
+    .class-card { margin-top: 12px; overflow: hidden; border: 1px solid #dce5ee; border-radius: 8px; }
+    .class-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; background: #f4f8fc; }
+    .class-header h3 { margin: 0; font-size: 15px; }
+    .bulk-controls { display: flex; align-items: center; gap: 7px; }
+    .bulk-controls label { color: #526275; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    select, input[type="number"] { min-height: 38px; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #1e293b; font: inherit; }
+    .bulk-controls select { min-width: 170px; font-size: 12px; }
+    button, .save-button { min-height: 38px; padding: 8px 13px; border: 0; border-radius: 5px; background: #1954a6; color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    button:hover, .save-button:hover { background: #123f80; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 13px; border-top: 1px solid #e8edf3; text-align: left; }
+    th { background: #fbfcfe; color: #526275; font-size: 11px; text-transform: uppercase; }
+    td:first-child { width: 58px; color: #64748b; }
+    td:nth-child(2) { font-weight: 600; }
+    td:last-child { width: min(300px, 45%); }
+    td select { width: 100%; }
+    .empty { padding: 20px; color: #64748b; text-align: center; }
+    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .setting-field { display: grid; gap: 6px; }
+    .setting-field label { font-size: 13px; font-weight: 700; }
+    .setting-field input[type="number"], .setting-field select { width: 100%; }
+    .setting-help { color: #64748b; font-size: 12px; line-height: 1.45; }
+    .toggle-card { display: flex; align-items: flex-start; gap: 11px; padding: 13px; border: 1px solid #e0e7ef; border-radius: 7px; background: #fbfcfe; }
+    .toggle-card input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: #1954a6; }
+    .toggle-copy { display: grid; gap: 4px; }
+    .toggle-copy strong { font-size: 13px; }
+    .actions { display: flex; justify-content: flex-end; padding: 3px 0 22px; }
+    .save-button { min-height: 44px; padding: 10px 20px; font-size: 14px; }
+    @media (max-width: 650px) {
+      body { padding: 18px 10px; }
+      .page-header, .class-header { align-items: flex-start; flex-direction: column; }
+      .bulk-controls { width: 100%; flex-wrap: wrap; }
+      .bulk-controls select { flex: 1 1 180px; }
+      .settings-grid { grid-template-columns: 1fr; }
+      .scope-picker { grid-template-columns: 1fr; }
+      .section-card { padding: 14px 10px; }
+      th, td { padding: 9px 8px; }
+    }
+  </style>
+</head>
+<body>
+  <%- include('../partials/examsidenav', { currentPage: 'exammanagement' }) %>
+  <main>
+    <header class="page-header">
+      <div>
+        <h1>Exam Analysis Configuration</h1>
+        <div class="organization-label">Settings for <strong><%= organizationLabel %></strong></div>
+      </div>
+      <a class="back-link" href="/exammanagement">Back to Exam Management</a>
+    </header>
+
+    <% if (saved) { %>
+      <div class="saved" role="status">Exam configuration saved.</div>
+    <% } %>
+
+    <form class="scope-picker" action="/admin/exam-configuration" method="GET">
+      <label for="academicYear">Academic Year
+        <select id="academicYear" name="academicYear" required onchange="this.form.submit()">
+          <% academicYears.forEach(year => { %>
+            <option value="<%= year %>" <%= year === academicYear ? 'selected' : '' %>><%= year %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label for="terminal">Terminal
+        <select id="terminal" name="terminal" required onchange="this.form.submit()">
+          <% terminals.forEach(terminalName => { %>
+            <option value="<%= terminalName %>" <%= terminalName === terminal ? 'selected' : '' %>><%= terminalName %></option>
+          <% }) %>
+        </select>
+      </label>
+      <button type="submit" <%= !academicYear || !terminal ? 'disabled' : '' %>>Load settings</button>
+    </form>
+
+    <% if (academicYear && terminal) { %>
+    <form action="/admin/exam-configuration" method="POST">
+      <input type="hidden" name="academicYear" value="<%= academicYear %>">
+      <input type="hidden" name="terminal" value="<%= terminal %>">
+      <section class="section-card" aria-labelledby="examAnalysisTitle">
+        <div class="section-heading">
+          <h2 id="examAnalysisTitle">Exam Analysis Configuration</h2>
+          <p>Choose whether each subject uses theory marks only or theory and practical marks. Use the class controls to apply one mode to all subjects in that class.</p>
+        </div>
+
+        <% if (classes.length) { %>
+          <% let subjectRowIndex = 0; %>
+          <% classes.forEach((classItem, classIndex) => { %>
+            <section class="class-card" aria-labelledby="classTitle<%= classIndex %>">
+              <header class="class-header">
+                <h3 id="classTitle<%= classIndex %>"><%= classItem.studentClass %></h3>
+                <% if (classItem.subjects.length) { %>
+                  <div class="bulk-controls">
+                    <label for="classMode<%= classIndex %>">Set all subjects to</label>
+                    <select id="classMode<%= classIndex %>" data-class-mode>
+                      <option value="" <%= !classItem.bulkExamMode ? 'selected' : '' %>>Choose mode</option>
+                      <option value="THEORY_ONLY" <%= classItem.bulkExamMode === 'THEORY_ONLY' ? 'selected' : '' %>>Theory only</option>
+                      <option value="THEORY_PRACTICAL" <%= classItem.bulkExamMode === 'THEORY_PRACTICAL' ? 'selected' : '' %>>Theory + practical</option>
+                    </select>
+                    <button type="button" data-apply-class-mode>Apply to all</button>
+                  </div>
+                <% } %>
+              </header>
+              <% if (classItem.subjects.length) { %>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>SN</th><th>Subject</th><th>Exam Mode</th></tr></thead>
+                    <tbody>
+                      <% classItem.subjects.forEach((subjectItem, subjectIndex) => { %>
+                        <tr>
+                          <td><%= subjectIndex + 1 %></td>
+                          <td>
+                            <%= subjectItem.subject %>
+                            <input type="hidden" name="examAnalysis[<%= subjectRowIndex %>][studentClass]" value="<%= classItem.studentClass %>">
+                            <input type="hidden" name="examAnalysis[<%= subjectRowIndex %>][subject]" value="<%= subjectItem.subject %>">
+                          </td>
+                          <td>
+                            <select name="examAnalysis[<%= subjectRowIndex %>][examMode]" aria-label="Exam mode for <%= subjectItem.subject %>">
+                              <option value="THEORY_ONLY" <%= subjectItem.examMode === 'THEORY_ONLY' ? 'selected' : '' %>>Theory only</option>
+                              <option value="THEORY_PRACTICAL" <%= subjectItem.examMode === 'THEORY_PRACTICAL' ? 'selected' : '' %>>Theory + practical</option>
+                            </select>
+                          </td>
+                        </tr>
+                        <% subjectRowIndex += 1; %>
+                      <% }) %>
+                    </tbody>
+                  </table>
+                </div>
+              <% } else { %>
+                <div class="empty">No subjects are configured for this class.</div>
+              <% } %>
+            </section>
+          <% }) %>
+        <% } else { %>
+          <div class="empty">No classes are configured yet.</div>
+        <% } %>
+      </section>
+
+      <section class="section-card" aria-labelledby="casConfigurationTitle">
+        <div class="section-heading">
+          <h2 id="casConfigurationTitle">CAS Configuration</h2>
+          <p>Configure converted marks and Hamro Serofero behavior.</p>
+        </div>
+        <div class="settings-grid">
+          <div class="setting-field">
+            <label for="casConvertedMarksValue">CAS converted marks value</label>
+            <input id="casConvertedMarksValue" name="casConvertedMarksValue" type="number" min="0" step="0.01" required value="<%= cas.convertedMarksValue %>">
+          </div>
+          <div class="setting-field">
+            <label for="attendanceConvertedMarksValue">Attendance converted marks value</label>
+            <input id="attendanceConvertedMarksValue" name="attendanceConvertedMarksValue" type="number" min="0" step="0.01" required value="<%= cas.attendanceConvertedMarksValue %>">
+          </div>
+          <label class="toggle-card">
+            <input name="attendanceMarksEnabled" type="checkbox" value="true" <%= cas.attendanceMarksEnabled ? 'checked' : '' %>>
+            <span class="toggle-copy">
+              <strong>Enable attendance marks</strong>
+              <span class="setting-help">Off by default. Turn on to use the attendance converted marks value.</span>
+            </span>
+          </label>
+          <div class="setting-field">
+            <label for="hamroSeroferoType">Hamro Serofero type</label>
+            <select id="hamroSeroferoType" name="hamroSeroferoType">
+              <option value="NORMAL" <%= cas.hamroSeroferoType === 'NORMAL' ? 'selected' : '' %>>Normal</option>
+              <option value="SAME_AS_MATH" <%= cas.hamroSeroferoType === 'SAME_AS_MATH' ? 'selected' : '' %>>Same as Math</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-card" aria-labelledby="examConfigurationTitle">
+        <div class="section-heading">
+          <h2 id="examConfigurationTitle">Exam Configuration</h2>
+          <p>Choose how terminal marks are entered.</p>
+        </div>
+        <label class="toggle-card">
+          <input name="manualTerminalMarksEntry" type="checkbox" value="true" <%= exam.manualTerminalMarksEntry ? 'checked' : '' %>>
+          <span class="toggle-copy">
+            <strong>Manual entry of terminal marks</strong>
+            <span class="setting-help">Off by default: terminal marks are calculated from theory. Turn on to enter terminal marks manually.</span>
+          </span>
+        </label>
+      </section>
+
+      <div class="actions"><button class="save-button" type="submit">Save Configuration</button></div>
+    </form>
+    <% } else { %>
+      <div class="empty">Select an academic year and terminal in Basic Setup before configuring exam settings.</div>
+    <% } %>
+  </main>
+  <script>
+    document.querySelectorAll('[data-apply-class-mode]').forEach(button => {
+      button.addEventListener('click', () => {
+        const classCard = button.closest('.class-card');
+        const mode = classCard.querySelector('[data-class-mode]').value;
+        if (!mode) return;
+        classCard.querySelectorAll('select[name$="[examMode]"]').forEach(select => {
+          select.value = mode;
+        });
+      });
+    });
+  </script>
+</body>
+</html>

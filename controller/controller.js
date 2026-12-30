@@ -39,6 +39,12 @@ app.set("view engine", "ejs");
 app.set("view", path.join(rootDir, "views"));
 const { addChapterSchema } = require("../model/addchapterschema");
 const addChapter = mongoose.model("addChapter", addChapterSchema, "addChapter");
+const {
+  canManageChapterGroup,
+  filterChapterGroupsForUser,
+  filterClassRecordsForSubject,
+  getAllowedClassesForSubject
+} = require("../utils/chapterAccess");
 const newsubject = mongoose.model("newsubject", newsubjectSchema, "newsubject");
 const {examSchema}= require("../model/examschema");
 const getSlipModel = () => {
@@ -2007,10 +2013,14 @@ exports.addChapterForm = async (req,res,next) =>
   try{
   const {subject,studentClass} = req.query;
   const oldchapterData = await addChapter.find({subject:subject}).lean();
-  console.log("oldchapterData:", oldchapterData);
-  console.log("Subject:", subject, "Student Class:", studentClass);
   const sidenavData = await getSidenavData(req);
-  res.render('./chapterwise/addchapterform',{...sidenavData,subject,studentClass,oldchapterData});
+  res.render('./chapterwise/addchapterform',{
+    ...sidenavData,
+    subject,
+    studentClass,
+    studentClassdata: filterClassRecordsForSubject(req.user, subject, sidenavData.studentClassdata),
+    oldchapterData: filterChapterGroupsForUser(req.user, subject, oldchapterData)
+  });
   }catch(err)
   {
     res.status(500).json({ error: err.message });
@@ -2020,10 +2030,23 @@ exports.addChapterForm = async (req,res,next) =>
 exports.saveaddChapterForm= async (req,res,next) =>
 {
   try{
-  const {subject,studentClass} = req.query;
- console.log("data",req.body)
-await addChapter.create(req.body);
-  res.redirect(`/addchapter?subject=${subject}&studentClass=${studentClass}`);
+  const subject = String(req.body.subject || req.query.subject || '').trim();
+  const studentClass = String(req.body.studentClass || req.query.studentClass || '').trim();
+  const targetClasses = normalizeSelectionValues(req.body.forClass);
+  if (!subject || targetClasses.length === 0) {
+    return res.status(400).json({ error: "Select a subject and at least one target class." });
+  }
+
+  const allowedClasses = getAllowedClassesForSubject(req.user, subject);
+  if (allowedClasses !== null) {
+    const allowed = new Set(allowedClasses.map(normalizeCollectionToken));
+    if (targetClasses.some(targetClass => !allowed.has(normalizeCollectionToken(targetClass)))) {
+      return res.status(403).json({ error: "You can only add chapters for your assigned classes." });
+    }
+  }
+
+  await addChapter.create({ ...req.body, subject, forClass: targetClasses });
+  res.redirect(`/addchapter?subject=${encodeURIComponent(subject)}&studentClass=${encodeURIComponent(studentClass)}`);
   }catch(err)
   {
     res.status(500).json({ error: err.message });
@@ -2038,12 +2061,14 @@ exports.deleteChapter= async (req,res,next) =>
   if (!chapterToRemove) {
     return res.status(404).json({ error: 'Chapter not found' });
   }
+  if (!canManageChapterGroup(req.user, chapterToRemove)) {
+    return res.status(403).json({ error: "You can only manage chapter groups for your assigned classes." });
+  }
   chapterToRemove.chapters.splice(parseInt(index), 1);
 
   chapterToRemove.totalChapters = chapterToRemove.chapters.length;
-  chapterToRemove.subject = subject;
   await chapterToRemove.save();
-  res.redirect(`/addchapter?subject=${subject}&studentClass=${studentClass}`);
+  res.redirect(`/addchapter?subject=${encodeURIComponent(chapterToRemove.subject || subject || '')}&studentClass=${encodeURIComponent(studentClass || '')}`);
  
 
   }
@@ -2065,6 +2090,9 @@ exports.editChapter = async (req, res, next) => {
     const chapterDoc = await addChapter.findById(chapterId);
     if (!chapterDoc) {
       return res.status(404).json({ error: 'Chapter document not found' });
+    }
+    if (!canManageChapterGroup(req.user, chapterDoc)) {
+      return res.status(403).json({ error: "You can only manage chapter groups for your assigned classes." });
     }
 
     if (index >= 0 && index < chapterDoc.chapters.length) {
@@ -2100,6 +2128,17 @@ exports.updateChapterClasses = async (req, res, next) => {
       console.log("Chapter not found:", chapterId);
       return res.status(404).json({ error: 'Chapter document not found' });
     }
+    if (!canManageChapterGroup(req.user, chapterDoc)) {
+      return res.status(403).json({ error: "You can only manage chapter groups for your assigned classes." });
+    }
+
+    const allowedClasses = getAllowedClassesForSubject(req.user, chapterDoc.subject);
+    if (allowedClasses !== null) {
+      const allowed = new Set(allowedClasses.map(normalizeCollectionToken));
+      if (newClasses.some(studentClass => !allowed.has(normalizeCollectionToken(studentClass)))) {
+        return res.status(403).json({ error: "You can only assign chapter groups to your assigned classes." });
+      }
+    }
 
     chapterDoc.forClass = newClasses;
     await chapterDoc.save();
@@ -2124,6 +2163,9 @@ exports.addSingleChapter = async (req, res, next) => {
     if (!chapterDoc) {
       return res.status(404).json({ error: 'Chapter document not found' });
     }
+    if (!canManageChapterGroup(req.user, chapterDoc)) {
+      return res.status(403).json({ error: "You can only manage chapter groups for your assigned classes." });
+    }
 
     chapterDoc.chapters.push(chapterName);
     chapterDoc.totalchapters = chapterDoc.chapters.length; // Keep count in sync
@@ -2142,7 +2184,14 @@ exports.deleteChapterGroup = async (req, res, next) => {
     if (!chapterId) {
         return res.status(400).json({ error: "Chapter ID is required" });
     }
-    await addChapter.findByIdAndDelete(chapterId);
+    const chapterDoc = await addChapter.findById(chapterId);
+    if (!chapterDoc) {
+      return res.status(404).json({ error: 'Chapter document not found' });
+    }
+    if (!canManageChapterGroup(req.user, chapterDoc)) {
+      return res.status(403).json({ error: "You can only manage chapter groups for your assigned classes." });
+    }
+    await chapterDoc.deleteOne();
     return res.status(200).json({ message: 'Chapter group deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });

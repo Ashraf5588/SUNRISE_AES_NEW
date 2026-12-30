@@ -748,16 +748,15 @@
 
   <%
   // ========== SUBJECT DISPLAY ORDER AND NAME MAPPING ==========
-  // Define the display order - change numbers to reorder subjects
-  const subjectOrder = {
-      'NEPALI': 2,
-      'ENGLISH': 1,
-      'MATHEMATICS': 3,
-      'SCIENCE': 4,
-      'SCIENCE & TECHNOLOGY': 4,
-      'HAMRO SEROPHERO': 5,
-      'GRAMMAR': 6
-  };
+  const subjectOrder = new Map();
+  (creditHourData || []).forEach((subjectConfig) => {
+      const subjectName = String(subjectConfig.newsubject || subjectConfig.subject || '').trim().toUpperCase();
+      const rawDisplayOrder = subjectConfig.displayorder;
+      const displayOrder = Number(rawDisplayOrder);
+      if (subjectName && rawDisplayOrder !== null && rawDisplayOrder !== '' && Number.isFinite(displayOrder) && !subjectOrder.has(subjectName)) {
+          subjectOrder.set(subjectName, displayOrder);
+      }
+  });
   
   // Subject name mapping - what to display
   const subjectDisplayNames = {
@@ -774,7 +773,7 @@
   // Function to get sort order
   function getSubjectOrder(subjectName) {
       const upperName = subjectName.toUpperCase().trim();
-      return subjectOrder[upperName] || 999;
+      return subjectOrder.has(upperName) ? subjectOrder.get(upperName) : 999;
   }
 
   // Function to check if a value is Ab (absent)
