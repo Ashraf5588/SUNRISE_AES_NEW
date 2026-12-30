@@ -224,11 +224,13 @@
             box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
         }
 
-        .terminal-picker {
+        .terminal-picker,
+        .class-picker {
             position: relative;
         }
 
-        .terminal-picker summary {
+        .terminal-picker summary,
+        .class-picker summary {
             padding: 9px 12px;
             border: 1px solid #cbd5e1;
             border-radius: 7px;
@@ -239,11 +241,13 @@
             white-space: nowrap;
         }
 
-        .terminal-picker summary::-webkit-details-marker {
+        .terminal-picker summary::-webkit-details-marker,
+        .class-picker summary::-webkit-details-marker {
             display: none;
         }
 
-        .terminal-options {
+        .terminal-options,
+        .class-options {
             position: absolute;
             top: calc(100% + 5px);
             left: 0;
@@ -258,7 +262,8 @@
             box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
         }
 
-        .terminal-option {
+        .terminal-option,
+        .class-option {
             display: flex;
             align-items: center;
             gap: 8px;
@@ -266,8 +271,26 @@
             white-space: nowrap;
         }
 
-        .terminal-option input {
+        .terminal-option input,
+        .class-option input {
             accent-color: #2563eb;
+        }
+
+        .picker-actions {
+            display: flex;
+            gap: 8px;
+            padding: 4px 8px 8px;
+            border-bottom: 1px solid #e2e8f0;
+            margin-bottom: 4px;
+        }
+
+        .picker-actions button {
+            border: 0;
+            background: transparent;
+            color: #2563eb;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 2px 0;
         }
         
         .btn-group {
@@ -377,13 +400,32 @@
         }
 
         .comparison-table {
-            table-layout: fixed;
-            min-width: 900px;
+            width: max-content;
+            min-width: 100%;
+            table-layout: auto;
+            margin: 0;
         }
 
         .comparison-table-wrap {
             width: 100%;
             overflow-x: auto;
+            margin-bottom: 22px;
+            scrollbar-width: auto;
+            scrollbar-color: #64748b #e2e8f0;
+        }
+
+        .comparison-table-wrap::-webkit-scrollbar {
+            height: 12px;
+        }
+
+        .comparison-table-wrap::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 8px;
+        }
+
+        .comparison-table-wrap::-webkit-scrollbar-thumb {
+            background: #64748b;
+            border-radius: 8px;
         }
 
         .comparison-table th {
@@ -391,15 +433,24 @@
             border: 1px solid #64748b;
             background: #fff;
             color: #111827;
+            min-width: 105px;
         }
 
         .comparison-table td {
             border: 1px solid #64748b;
-            padding: 8px 6px;
+            padding: 10px 9px;
+            min-width: 115px;
         }
 
         .comparison-table .class-heading {
+            width: 150px;
+            min-width: 150px;
             text-align: left;
+        }
+
+        .comparison-table th[rowspan="2"]:not(.class-heading),
+        .comparison-table td:nth-child(2) {
+            min-width: 105px;
         }
         
         .double-border {
@@ -824,9 +875,9 @@
                     Section: <strong><%= sectionFilter === 'with-section' ? 'With Section' : sectionFilter %></strong>
                 </p>
             <% } %>
-            <% if (classFilter && classFilter !== 'all') { %>
+            <% if (selectedClasses && availableClasses && selectedClasses.length < availableClasses.length) { %>
                 <p style="color: #555; margin-top: 5px; font-size: 14px;">
-                    Class: <strong><%= getClassDisplayName(classFilter) %></strong>
+                    Classes: <strong><%= selectedClasses.map(getClassDisplayName).join(', ') || 'None' %></strong>
                 </p>
             <% } %>
         </div>
@@ -834,26 +885,24 @@
         <!-- Filters -->
         <div class="filters">
             <div class="filter-group">
-                <label for="classFilter">Class:</label>
-                <select id="classFilter" onchange="applyFilters()">
-                    <option value="all" <%= classFilter === 'all' ? 'selected' : '' %>>All Classes</option>
+                <label>Select classes:</label>
+                <details class="class-picker">
+                    <summary id="classSelectionSummary">Select classes</summary>
+                    <div class="class-options">
+                        <div class="picker-actions">
+                            <button type="button" onclick="setAllClasses(true)">Select all</button>
+                            <button type="button" onclick="setAllClasses(false)">Clear</button>
+                        </div>
                     <% if (availableClasses && availableClasses.length) { %>
                         <% availableClasses.forEach((className) => { %>
-                            <option value="<%= className %>" <%= String(classFilter || 'all') === String(className) ? 'selected' : '' %>><%= getClassDisplayName(className) %> (<%= className %>)</option>
+                            <label class="class-option">
+                                <input type="checkbox" value="<%= className %>" <%= selectedClasses && selectedClasses.includes(className) ? 'checked' : '' %>>
+                                <span><%= getClassDisplayName(className) %></span>
+                            </label>
                         <% }) %>
-                    <% } else { %>
-                        <option value="1" <%= classFilter === '1' ? 'selected' : '' %>>One (1)</option>
-                        <option value="2" <%= classFilter === '2' ? 'selected' : '' %>>Two (2)</option>
-                        <option value="3" <%= classFilter === '3' ? 'selected' : '' %>>Three (3)</option>
-                        <option value="4" <%= classFilter === '4' ? 'selected' : '' %>>Four (4)</option>
-                        <option value="5" <%= classFilter === '5' ? 'selected' : '' %>>Five (5)</option>
-                        <option value="6" <%= classFilter === '6' ? 'selected' : '' %>>Six (6)</option>
-                        <option value="7" <%= classFilter === '7' ? 'selected' : '' %>>Seven (7)</option>
-                        <option value="8" <%= classFilter === '8' ? 'selected' : '' %>>Eight (8)</option>
-                        <option value="9" <%= classFilter === '9' ? 'selected' : '' %>>Nine (9)</option>
-                        <option value="10" <%= classFilter === '10' ? 'selected' : '' %>>Ten (10)</option>
                     <% } %>
-                </select>
+                    </div>
+                </details>
             </div>
             
             <div class="filter-group">
@@ -933,9 +982,14 @@
                             const classNames = [...new Set(selectedTerminals.flatMap(terminalName =>
                                 Object.keys(subject.classesByTerminal[terminalName] || {})
                             ))].sort((a, b) => {
-                                const orderA = parseInt(a, 10);
-                                const orderB = parseInt(b, 10);
-                                return (Number.isNaN(orderA) ? 999 : orderA) - (Number.isNaN(orderB) ? 999 : orderB);
+                                const fallbackOrder = (value) => {
+                                    const number = parseInt(value, 10);
+                                    return Number.isNaN(number) ? Number.MAX_SAFE_INTEGER : number;
+                                };
+                                const orderA = classOrderMap[a] ?? fallbackOrder(a);
+                                const orderB = classOrderMap[b] ?? fallbackOrder(b);
+                                return orderA - orderB
+                                    || String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
                             });
                             const classRows = [];
                             classNames.forEach(className => {
@@ -1040,6 +1094,8 @@
     <script src="/exam-report-ui.js"></script>
     <script>
         const classSectionMap = <%- JSON.stringify(classSectionMap || {}) %>;
+        const classOrderMap = <%- JSON.stringify(classOrderMap || {}) %>;
+        let terminalSelectionOrder = <%- JSON.stringify(selectedTerminals || []).replace(/</g, '\\u003c') %>;
         
         function getSectionsForClass(classValue) {
             const specialOptions = ['all', 'with-section'];
@@ -1090,12 +1146,19 @@
         
         // Function to apply filters
         function applyFilters() {
-            const classFilter = document.getElementById('classFilter').value;
+            const selectedClasses = Array.from(document.querySelectorAll('.class-picker input[type="checkbox"]:checked'))
+                .map(input => input.value);
             const sectionFilter = document.getElementById('sectionFilter').value;
             const subjectFilter = document.getElementById('subjectFilter').value;
-            const selectedTerminals = Array.from(document.querySelectorAll('.terminal-picker input[type="checkbox"]:checked'))
-                .map(input => input.value);
+            const checkedTerminals = new Set(Array.from(document.querySelectorAll('.terminal-picker input[type="checkbox"]:checked'))
+                .map(input => input.value));
+            const selectedTerminals = terminalSelectionOrder.filter(terminalName => checkedTerminals.has(terminalName));
             const calculationType = document.getElementById('calculationType').value;
+
+            if (selectedClasses.length === 0) {
+                alert('Select at least one class to display.');
+                return;
+            }
 
             if (selectedTerminals.length === 0) {
                 alert('Select at least one terminal to compare.');
@@ -1107,7 +1170,9 @@
             document.getElementById('reportData').style.display = 'none';
             
             const url = new URL(window.location.href);
-            url.searchParams.set('classFilter', classFilter);
+            url.searchParams.delete('classFilter');
+            url.searchParams.delete('classFilters');
+            selectedClasses.forEach(className => url.searchParams.append('classFilters', className));
             url.searchParams.set('sectionFilter', sectionFilter);
             url.searchParams.set('subjectFilter', subjectFilter);
             url.searchParams.delete('terminalFilter');
@@ -1117,20 +1182,44 @@
             window.location.href = url.toString();
         }
 
+        function updateClassSelectionSummary() {
+            const selectedCount = document.querySelectorAll('.class-picker input[type="checkbox"]:checked').length;
+            const summary = document.getElementById('classSelectionSummary');
+            if (summary) summary.textContent = `Select classes (${selectedCount})`;
+        }
+
         function updateTerminalSelectionSummary() {
             const selectedCount = document.querySelectorAll('.terminal-picker input[type="checkbox"]:checked').length;
             const summary = document.getElementById('terminalSelectionSummary');
             if (summary) summary.textContent = `Select terminals (${selectedCount})`;
         }
+
+        function setAllClasses(checked) {
+            document.querySelectorAll('.class-picker input[type="checkbox"]').forEach(input => {
+                input.checked = checked;
+            });
+            updateClassSelectionSummary();
+            populateSections();
+        }
+
+        function updateTerminalSelectionOrder(input) {
+            terminalSelectionOrder = terminalSelectionOrder.filter(terminalName => terminalName !== input.value);
+            if (input.checked) terminalSelectionOrder.push(input.value);
+            updateTerminalSelectionSummary();
+        }
         
         // Populate section dropdown based on class selection
         function populateSections() {
-            const classFilter = document.getElementById('classFilter').value;
             const sectionSelect = document.getElementById('sectionFilter');
             const currentSection = '<%= sectionFilter || "all" %>';
-            
-            // Get sections for the selected class
-            const sections = getSectionsForClass(classFilter);
+            const selectedClasses = Array.from(document.querySelectorAll('.class-picker input[type="checkbox"]:checked'))
+                .map(input => input.value);
+            const sections = selectedClasses.length
+                ? [...new Set(selectedClasses.flatMap(className => getSectionsForClass(className).slice(2)))]
+                    .sort((a, b) => a.localeCompare(b))
+                : [];
+            sections.unshift('with-section');
+            sections.unshift('all');
             
             // Clear existing options
             sectionSelect.innerHTML = '';
@@ -1173,9 +1262,6 @@
                     const workbook = XLSX.utils.book_new();
                     
                     // Get subject sections
-                    const subjectTitles = document.querySelectorAll('.subject-title');
-                    const classGroupTitles = document.querySelectorAll('.class-group h3');
-                    
                     let sheetData = [];
                     
                     // Add header
@@ -1185,12 +1271,13 @@
                     sheetData.push([]); // Empty row
                     
                     // Add filter info
-                    const classFilter = document.getElementById('classFilter');
                     const sectionFilter = document.getElementById('sectionFilter');
                     const calcType = document.getElementById('calculationType');
                     
                     sheetData.push(['Filters:']);
-                    sheetData.push([`Class: ${classFilter.options[classFilter.selectedIndex].text}`]);
+                    const selectedClassLabels = Array.from(document.querySelectorAll('.class-picker input[type="checkbox"]:checked'))
+                        .map(input => input.parentElement.textContent.trim());
+                    sheetData.push([`Classes: ${selectedClassLabels.join(', ')}`]);
                     sheetData.push([`Section: ${sectionFilter.options[sectionFilter.selectedIndex].text}`]);
                     sheetData.push([`Calculation: ${calcType.options[calcType.selectedIndex].text}`]);
                     sheetData.push([]); // Empty row
@@ -1275,7 +1362,8 @@
                     XLSX.utils.book_append_sheet(workbook, ws, 'Subject Analysis');
                     
                     // Generate filename
-                    const classFilterText = classFilter.options[classFilter.selectedIndex].text;
+                    const classFilterText = Array.from(document.querySelectorAll('.class-picker input[type="checkbox"]:checked'))
+                        .map(input => input.value).join('-') || 'NoClasses';
                     const sectionFilterText = sectionFilter.options[sectionFilter.selectedIndex].text;
                     const filename = `Subject_Wise_Analysis_${classFilterText}_${sectionFilterText}_2083.xlsx`;
                     
@@ -1295,31 +1383,22 @@
         
         // Initialize on page load
         document.addEventListener('DOMContentLoaded', function() {
+            updateClassSelectionSummary();
             updateTerminalSelectionSummary();
             document.querySelectorAll('.terminal-picker input[type="checkbox"]').forEach(input => {
-                input.addEventListener('change', updateTerminalSelectionSummary);
+                input.addEventListener('change', function() {
+                    updateTerminalSelectionOrder(input);
+                });
+            });
+            document.querySelectorAll('.class-picker input[type="checkbox"]').forEach(input => {
+                input.addEventListener('change', function() {
+                    updateClassSelectionSummary();
+                    populateSections();
+                });
             });
 
             // Populate sections
             populateSections();
-            
-            // Update class display names in dropdown
-            const classSelect = document.getElementById('classFilter');
-            if (classSelect) {
-                Array.from(classSelect.options).forEach(option => {
-                    if (option.value !== 'all') {
-                        const displayName = getClassNameDisplay(option.value);
-                        option.text = displayName + ` (${option.value})`;
-                    }
-                });
-            }
-            
-            // Add event listener for class change to update sections
-            classSelect.addEventListener('change', function() {
-                populateSections();
-                // Auto-submit when class changes
-                applyFilters();
-            });
             
             // Section change auto-submit
             document.getElementById('sectionFilter').addEventListener('change', function() {
@@ -1332,21 +1411,6 @@
             });
         });
         
-        function getClassNameDisplay(value) {
-            const map = {
-                '1': 'One',
-                '2': 'Two',
-                '3': 'Three',
-                '4': 'Four',
-                '5': 'Five',
-                '6': 'Six',
-                '7': 'Seven',
-                '8': 'Eight',
-                '9': 'Nine',
-                '10': 'Ten'
-            };
-            return map[value] || value;
-        }
     </script>
 </body>
 </html>

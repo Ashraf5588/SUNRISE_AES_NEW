@@ -6075,6 +6075,11 @@ async function buildSubjectWiseTerminalData(examMarks, subjects, calculationType
 exports.subjectWiseanalysis = async (req, res) => {
     try {
         const { classFilter, sectionFilter, calculationType, subjectFilter, terminalFilter } = req.query;
+        const requestedClassFilters = Array.isArray(req.query.classFilters)
+            ? req.query.classFilters.map(value => String(value).trim())
+            : req.query.classFilters
+                ? [String(req.query.classFilters).trim()]
+                : null;
         const requestedTerminalFilters = Array.isArray(req.query.terminalFilters)
             ? req.query.terminalFilters.map(value => String(value).trim())
             : req.query.terminalFilters
@@ -6082,7 +6087,7 @@ exports.subjectWiseanalysis = async (req, res) => {
                 : null;
         
         console.log('=== Starting Subject Wise Analysis ===');
-        console.log('Filters:', { classFilter, sectionFilter, calculationType, subjectFilter, terminalFilter, requestedTerminalFilters });
+        console.log('Filters:', { classFilter, requestedClassFilters, sectionFilter, calculationType, subjectFilter, terminalFilter, requestedTerminalFilters });
         
         // Get all subjects
         const subjects = await newsubject.find({});
@@ -6102,24 +6107,40 @@ exports.subjectWiseanalysis = async (req, res) => {
         });
         const availableTerminals = [...terminalByKey.values()];
         const selectedTerminals = requestedTerminalFilters !== null
-            ? availableTerminals.filter(terminalName => requestedTerminalFilters.includes(terminalName))
+            ? requestedTerminalFilters.filter((terminalName, index) =>
+                availableTerminals.includes(terminalName) && requestedTerminalFilters.indexOf(terminalName) === index
+            )
             : terminalFilter && terminalFilter !== 'all'
                 ? availableTerminals.filter(terminalName => normalizeTerminalKey(terminalName) === normalizeTerminalKey(terminalFilter))
                 : availableTerminals;
 
-        const classSectionList = await studentClass.find({}, { studentClass: 1, section: 1 }).lean();
+        const classSectionList = await studentClass.find({}, { studentClass: 1, section: 1, classorder: 1 }).lean();
         const classSectionMap = {};
+        const classOrderMap = {};
+        classSectionList.forEach(item => {
+            const className = normalizeClassName(String(item.studentClass || '').trim());
+            if (item.classorder === null || item.classorder === undefined || item.classorder === '') return;
+            const classOrder = Number(item.classorder);
+            if (!className || !Number.isFinite(classOrder)) return;
+            if (!Object.prototype.hasOwnProperty.call(classOrderMap, className) || classOrder < classOrderMap[className]) {
+                classOrderMap[className] = classOrder;
+            }
+        });
         const availableClasses = [...new Set(
             classSectionList
                 .map((item) => String(item.studentClass || '').trim())
                 .filter(Boolean)
                 .map((className) => normalizeClassName(className))
         )].sort((a, b) => {
-            const aOrder = getClassOrder(a);
-            const bOrder = getClassOrder(b);
-            if (aOrder !== bOrder) return aOrder - bOrder;
-            return String(a).localeCompare(String(b));
+            const aOrder = classOrderMap[a] ?? Number.MAX_SAFE_INTEGER;
+            const bOrder = classOrderMap[b] ?? Number.MAX_SAFE_INTEGER;
+            return aOrder - bOrder || String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
         });
+        const selectedClasses = requestedClassFilters !== null
+            ? availableClasses.filter(className => requestedClassFilters.includes(className))
+            : classFilter && classFilter !== 'all'
+                ? availableClasses.filter(className => className === normalizeClassName(classFilter))
+                : availableClasses;
 
         classSectionList.forEach((item) => {
             const rawClass = String(item.studentClass || '').trim();
@@ -6153,11 +6174,13 @@ exports.subjectWiseanalysis = async (req, res) => {
         let examMarksQuery = {};
         
         // Handle class filter - search for both formats
-        if (classFilter && classFilter !== 'all') {
-            const normalizedClass = normalizeClassName(classFilter);
-            const displayClass = getClassDisplayName(normalizedClass);
-            examMarksQuery.studentClass = { $in: [normalizedClass, displayClass] };
-            console.log('Searching for classes:', [normalizedClass, displayClass]);
+        if (availableClasses.length > 0 || requestedClassFilters !== null || (classFilter && classFilter !== 'all')) {
+            const classValues = [...new Set(selectedClasses.flatMap(className => [
+                className,
+                getClassDisplayName(className)
+            ]))];
+            examMarksQuery.studentClass = { $in: classValues };
+            console.log('Searching for classes:', classValues);
         }
         
         // Handle section filter
@@ -6201,8 +6224,10 @@ exports.subjectWiseanalysis = async (req, res) => {
                 subjectFilter: subjectFilter || 'all',
                 terminalFilter: terminalFilter || 'all',
                 selectedTerminals,
+                selectedClasses,
                 availableSubjects,
                 availableClasses,
+                classOrderMap,
                 availableTerminals,
                 classSectionMap,
                 getClassDisplayName: getClassDisplayName,
@@ -6278,8 +6303,10 @@ exports.subjectWiseanalysis = async (req, res) => {
             subjectFilter: subjectFilter || 'all',
             terminalFilter: terminalFilter || 'all',
             selectedTerminals,
+            selectedClasses,
             availableSubjects,
             availableClasses,
+            classOrderMap,
             availableTerminals,
             classSectionMap,
             getClassDisplayName: getClassDisplayName,
