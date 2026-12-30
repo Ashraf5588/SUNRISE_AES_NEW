@@ -280,27 +280,22 @@
 
     .remark-box {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
       align-items: center;
-      gap: 12px;
-      margin-top: 12px;
-      padding: 10px;
+      gap: 8px;
+      margin-top: 4px;
+      padding: 4px 8px;
       border: 1px solid #000;
       background: #fff;
-      min-height: 40px;
-      flex: 1;
+      min-height: 0;
+      flex: 0 0 auto;
+      font-size: 11px;
+      line-height: 1.15;
     }
 
-    .notes-row {
-      display: flex;
-      gap: 10px;
-      margin-top: 8px;
-      align-items: stretch;
-    }
-
-    .notes-row .remark-box {
-      margin-top: 0;
-      flex: 1;
+    .remark-box > div {
+      min-width: 0;
+      white-space: nowrap;
     }
 
     .issued-box {
@@ -615,10 +610,6 @@
 
       table th, table td {
         padding: 3px 4px;
-      }
-
-      .notes-row {
-        flex-direction: column;
       }
 
       .issued-box {
@@ -1052,8 +1043,7 @@
         <!-- SUMMARY -->
     
         <!-- REMARKS -->
-        <div class="notes-row">
-          <div class="remark-box">
+        <div class="remark-box">
             <div><b>Total Credit Hours:</b> <%= totalCredit %></div>
             <div><span class="info-label">Attendance:</span> <span class="info-value"><%= totalAttendance || 'N/A' %>/<%= workingDays %></span></div>
             <div>
@@ -1064,8 +1054,6 @@
               %>
               <%= overallRemark %>
             </div>
-          </div>
-         
         </div>
         <!-- GRADING SCALE -->
       <div class="grading-scale">
