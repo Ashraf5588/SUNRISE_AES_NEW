@@ -238,6 +238,9 @@
     /* Status Colors */
     .status-fail { background-color: #fee2e2 !important; color: #991b1b; }
     .status-pass { background-color: #dcfce7 !important; color: #166534; }
+    .grade-ng { background-color: #fee2e2 !important; color: #991b1b !important; }
+    .grade-ab { background-color: #fef3c7 !important; color: #92400e !important; }
+    .grade-aplus { background-color: #dcfce7 !important; color: #166534 !important; }
 
     .hidden-column {
       display: none !important;
@@ -326,7 +329,7 @@
         background: #fff !important;
       }
       table#ledgerTable tbody tr:hover { background: #fff !important; }
-      .status-fail, .status-pass {
+      .status-fail, .status-pass, .grade-ng, .grade-ab, .grade-aplus {
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;
       }
@@ -423,6 +426,10 @@
     </div>
 
     <table id="ledgerTable" class="display nowrap" style="width:100%">
+      <% const gradeCellClass = (value) => {
+        const grade = String(value || '').trim().toUpperCase();
+        return grade === 'NG' ? 'grade-ng' : grade === 'AB' ? 'grade-ab' : grade === 'A+' ? 'grade-aplus' : '';
+      }; %>
       <thead>
         <tr>
           <th rowspan="2">Roll</th>
@@ -459,12 +466,12 @@
             <% Array.from(uniqueSubjects).forEach((sub, index) => { %>
               <% const subjectData = data.subjectMap[sub]; %>
               <% if (subjectData) { %>
-                <td class="subject-<%= index %> col-th-gp <%= subjectData.gradeTheory === 'NG' ? 'status-fail' : '' %>"><%= subjectData.gradeTheory === 'Ab' ? 'Ab' : Number(subjectData.gradeTheoryGP ?? 0).toFixed(2) %></td>
-                <td class="subject-<%= index %> col-th-grade"><%= subjectData.gradeTheory ?? '-' %></td>
+                <td class="subject-<%= index %> col-th-gp <%= gradeCellClass(subjectData.gradeTheory) %>"><%= subjectData.gradeTheory === 'Ab' ? 'Ab' : Number(subjectData.gradeTheoryGP ?? 0).toFixed(2) %></td>
+                <td class="subject-<%= index %> col-th-grade <%= gradeCellClass(subjectData.gradeTheory) %>"><%= subjectData.gradeTheory ?? '-' %></td>
                 <% if (gradeViewType === 'theorypracticalgrade') { %>
-                  <td class="subject-<%= index %> col-pr-gp <%= subjectData.gradePractical === 'NG' ? 'status-fail' : '' %>"><%= subjectData.gradePractical === 'Ab' ? 'Ab' : subjectData.gradePractical === '-' ? '-' : Number(subjectData.gradePracticalGP ?? 0).toFixed(2) %></td>
-                  <td class="subject-<%= index %> col-pr-grade"><%= subjectData.gradePractical ?? '-' %></td>
-                  <td class="subject-<%= index %> col-grade <%= subjectData.gradeFinal === 'NG' ? 'status-fail' : '' %>"><%= subjectData.gradeFinal ?? '-' %></td>
+                  <td class="subject-<%= index %> col-pr-gp <%= gradeCellClass(subjectData.gradePractical) %>"><%= subjectData.gradePractical === 'Ab' ? 'Ab' : subjectData.gradePractical === '-' ? '-' : Number(subjectData.gradePracticalGP ?? 0).toFixed(2) %></td>
+                  <td class="subject-<%= index %> col-pr-grade <%= gradeCellClass(subjectData.gradePractical) %>"><%= subjectData.gradePractical ?? '-' %></td>
+                  <td class="subject-<%= index %> col-grade <%= gradeCellClass(subjectData.gradeFinal) %>"><%= subjectData.gradeFinal ?? '-' %></td>
                 <% } %>
             <% } else { %>
             <% const normalizeOptionalName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' '); %>
@@ -485,7 +492,7 @@
             <% } %>
            <% }) %>
             <td class="col-gpa"><%= Number(data.gpa ?? 0).toFixed(2) %></td>
-            <td class="col-finalgrade <%= data.gradeFinal === 'NG' ? 'status-fail' : 'status-pass' %>"><%= data.gradeFinal ?? '-' %></td>
+            <td class="col-finalgrade <%= gradeCellClass(data.gradeFinal) %>"><%= data.gradeFinal ?? '-' %></td>
             <td class="col-result <%= data.failcount > 0 ? 'status-fail' : 'status-pass' %>"><% if (data.failcount>0) { %>Fail<% } else { %>Pass<% } %></td>
             <td class="col-rank"><%= data.rank %></td>
             <td class="col-att"><%=data.attendance%></td>
