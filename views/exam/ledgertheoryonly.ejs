@@ -284,7 +284,7 @@
       table#ledgerTable {
         width: 100%;
         table-layout: auto;
-        word-break: break-word;
+        word-break: normal;
         font-size: .7rem;
       }
       table#ledgerTable tfoot { display: none !important; }
@@ -299,8 +299,20 @@
         border: 1px solid #ccc;
         font-size: inherit;
         line-height: 1.1;
+        text-align: left !important;
         white-space: normal;
-        overflow-wrap: break-word;
+        overflow-wrap: normal;
+      }
+      table#ledgerTable td.col-th,
+      table#ledgerTable td.col-gp,
+      table#ledgerTable td.col-per,
+      table#ledgerTable td.col-gpa,
+      table#ledgerTable td.col-rank,
+      table#ledgerTable td.col-att,
+      table#ledgerTable td.col-failcount {
+        white-space: nowrap !important;
+        word-break: keep-all;
+        overflow-wrap: normal;
       }
       table#ledgerTable thead th {
         background: #153b71 !important;
@@ -363,7 +375,6 @@
         <div class="hide-group">
           <div class="hide-group-title">Show / Hide Columns</div>
           <label><input type="checkbox" class="column-toggle" data-coltype="th" checked> TH</label>
-          <label><input type="checkbox" class="column-toggle" data-coltype="total-th" checked> Total Th</label>
           <label><input type="checkbox" class="column-toggle" data-coltype="per" checked> Per%</label>
           <label><input type="checkbox" class="column-toggle" data-coltype="result" checked> Result</label>
           <label><input type="checkbox" class="column-toggle" data-coltype="rank" checked> Rank</label>
@@ -412,7 +423,6 @@
           <% Array.from(uniqueSubjects).forEach((sub, index) => { %>
             <th colspan="2" class="subject-header subject-<%= index %>" data-subject-index="<%= index %>"><%= sub %></th>
           <% }) %>
-          <th rowspan="2" class="col-total-th">Total Th</th>
           <th rowspan="2" class="col-per">Per%</th>
           <th rowspan="2" class="col-gpa">GPA</th>
           <th rowspan="2" class="col-result">Result</th>
@@ -468,7 +478,6 @@
             <td class="subject-<%= index %> col-gp"><%= notChosenOptional ? '-' : '' %></td>
             <% } %>
            <% }) %>
-            <td class="col-total-th"><%= data.totalTh %></td>
             <td class="col-per"><%= Number.isFinite(Number(data.theorypercentage)) ? Number(data.theorypercentage).toFixed(2) : '-' %></td>
             <td class="col-gpa"><%= Number(data.gpa ?? 0).toFixed(2) %></td>
             <td class="col-result <%= data.failcount > 0 ? 'status-fail' : 'status-pass' %>"><% if (data.failcount>0) { %>Fail<% } else { %>Pass<% } %></td>
@@ -485,7 +494,7 @@
     <% uniqueSubjects.forEach(sub => { %>
       <td colspan="2"><%= ledgerAnalysisLookup[sub]?.highestMarks ?? '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -493,7 +502,7 @@
     <% uniqueSubjects.forEach(sub => { %>
       <td colspan="2"><%= ledgerAnalysisLookup[sub]?.lowestMarks ?? '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -503,7 +512,7 @@
     %>
       <td colspan="2"><%= d?.avgMarks !== undefined ? d.avgMarks.toFixed(2) : '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -513,7 +522,7 @@
     %>
       <td colspan="2"><%= d?.maleavg !== undefined ? d.maleavg.toFixed(2) : '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -523,7 +532,7 @@
     %>
       <td colspan="2"><%= d?.femaleavg !== undefined ? d.femaleavg.toFixed(2) : '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -531,7 +540,7 @@
     <% uniqueSubjects.forEach(sub => { %>
       <td colspan="2"><%= ledgerAnalysisLookup[sub]?.failCount ?? '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -539,7 +548,7 @@
     <% uniqueSubjects.forEach(sub => { %>
       <td colspan="2"><%= ledgerAnalysisLookup[sub]?.passCount ?? '-' %></td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -552,7 +561,7 @@
     %>
       <td colspan="2"><%= pct %>%</td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
   <tr>
@@ -565,7 +574,7 @@
     %>
       <td colspan="2"><%= pct %>%</td>
     <% }) %>
-    <td colspan="7"></td>
+    <td colspan="6"></td>
   </tr>
 
 </tfoot>

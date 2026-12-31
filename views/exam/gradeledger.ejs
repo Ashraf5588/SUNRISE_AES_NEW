@@ -284,7 +284,7 @@
       table#ledgerTable {
         width: 100%;
         table-layout: auto;
-        word-break: break-word;
+        word-break: normal;
         font-size: .7rem;
       }
       table#ledgerTable tfoot { display: none !important; }
@@ -299,8 +299,21 @@
         border: 1px solid #ccc;
         font-size: inherit;
         line-height: 1.1;
+        text-align: left !important;
         white-space: normal;
-        overflow-wrap: break-word;
+        overflow-wrap: normal;
+      }
+      table#ledgerTable td.col-th-gp,
+      table#ledgerTable td.col-pr-gp,
+      table#ledgerTable td.col-grade,
+      table#ledgerTable td.col-gpa,
+      table#ledgerTable td.col-finalgrade,
+      table#ledgerTable td.col-rank,
+      table#ledgerTable td.col-att,
+      table#ledgerTable td.col-failcount {
+        white-space: nowrap !important;
+        word-break: keep-all;
+        overflow-wrap: normal;
       }
       table#ledgerTable thead th {
         background: #153b71 !important;
