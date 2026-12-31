@@ -996,24 +996,26 @@ exports.addSubject = async (req, res, next) => {
 }
     
     // Create a clean object with ONLY the fields we want
+    const hasSet = String(formData.hasSet || '').trim().toLowerCase() === 'true';
+    const questionSet = hasSet
+      ? String(formData.questionSet || '').trim().toUpperCase()
+      : null;
     const processedData = {
       // Basic fields
       subject: formData.subject,
       forClass: formData.forClass,
       forTerminal: formData.forTerminal,
-      hasSet: String(formData.hasSet).trim().toLowerCase() === 'true',
-      questionSet: String(formData.hasSet).trim().toLowerCase() === 'true'
-        ? String(formData.questionSet || '').trim().toUpperCase()
-        : null,
+      hasSet,
       max: formData.max
     };
 
-    if (processedData.hasSet && !['A', 'B', 'C', 'D'].includes(processedData.questionSet)) {
+    if (hasSet && !['A', 'B', 'C', 'D'].includes(questionSet)) {
       return res.status(400).send('Select a question set from A to D.');
     }
+    if (hasSet) processedData.questionSet = questionSet;
 
     const duplicateSetFilter = processedData.hasSet
-      ? { hasSet: true, questionSet: processedData.questionSet }
+      ? { hasSet: true, questionSet }
       : { $or: [{ hasSet: false }, { hasSet: { $exists: false } }] };
     const duplicateSubjectQuery = {
       subject: processedData.subject,
@@ -1379,11 +1381,9 @@ exports.addSubject = async (req, res, next) => {
       console.log("Before database update - FULL PROCESSED DATA:", JSON.stringify(processedData, null, 2));
       console.log("Question field keys:", Object.keys(processedData).filter(k => k.startsWith('q')));
       
-      const updatedSubject = await subject.findByIdAndUpdate(
-        subId,
-        processedData,
-        { new: true, runValidators: true }
-      );
+      const update = { $set: processedData };
+      if (!hasSet) update.$unset = { questionSet: 1 };
+      const updatedSubject = await subject.findByIdAndUpdate(subId, update, { new: true, runValidators: true });
       
       console.log("AFTER DATABASE UPDATE:");
       console.log("Updated subject questionPaperOfClass:", updatedSubject.questionPaperOfClass);
