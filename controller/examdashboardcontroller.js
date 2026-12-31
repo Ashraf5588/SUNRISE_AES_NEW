@@ -14,6 +14,7 @@ const {
   isComparisonAbsent,
   resolveComparisonPassMarks
 } = require("../utils/examComparisonAnalytics");
+const { isTerminalResultPublished } = require("../utils/terminalResultPublishing");
 const {
   buildTeacherSubjectAssignmentIndex,
   getTeacherNamesForSubject
@@ -3123,6 +3124,19 @@ exports.studentPortfolio = async (req, res, next) => {
        const marksheetSetups = await marksheetSetup.find({}).lean().sort({ academicYear: -1 });
        const currentAcademicYear = String(marksheetSetups[0]?.academicYear || bs.ADToBS(new Date()) || new Date().getFullYear()).slice(0, 4);
        const academicYear = String(requestedAcademicYear || currentAcademicYear).trim();
+       const currentNepaliDate = String(bs.ADToBS(new Date()) || '').slice(0, 10);
+       if (!/^\d{4}-\d{2}-\d{2}$/.test(currentNepaliDate)) {
+         throw new Error('Unable to determine the current Nepali date for portfolio result publishing.');
+       }
+       const resultPublishDates = new Map();
+       marksheetSetups.forEach(setup => {
+         const setupYear = String(setup.academicYear || '').trim();
+         (setup.terminals || []).forEach(terminalSetup => {
+           const terminalKey = normalizeTerminalKey(terminalSetup.name);
+           if (!setupYear || !terminalKey) return;
+           resultPublishDates.set(`${setupYear}::${terminalKey}`, String(terminalSetup.resultpublishdate || '').trim());
+         });
+       });
        const model = getSlipModel();
        const rosterFilter = { studentClass, section };
        if (reg) {
@@ -3136,7 +3150,7 @@ exports.studentPortfolio = async (req, res, next) => {
          }
          return acc;
        }, {});
-       const studentWisedata = await model.aggregate([
+       const aggregatedStudentWiseData = await model.aggregate([
           {
             $match: {
               studentClass: studentClass,
@@ -3163,6 +3177,15 @@ exports.studentPortfolio = async (req, res, next) => {
           },
           { $sort: { "roll": 1, "_id.subject": 1, "_id.terminal": 1 } }
         ]);
+       const studentWisedata = aggregatedStudentWiseData.filter(record => {
+         const setupKey = `${String(record._id.academicYear || '').trim()}::${normalizeTerminalKey(record._id.terminal)}`;
+         const resultPublishDate = resultPublishDates.get(setupKey);
+         if (resultPublishDate && (!/^\d{4}-\d{2}-\d{2}$/.test(resultPublishDate) || !bs.BSToAD(resultPublishDate))) {
+           console.error(`Invalid Nepali result publish date for ${record._id.academicYear} ${record._id.terminal}: ${resultPublishDate}`);
+         }
+         const isPublished = isTerminalResultPublished(currentNepaliDate, resultPublishDate);
+         return isPublished;
+       });
 const subjectMarkSettings = await newsubject.find({ forClass: studentClass })
   .select('newsubject subject theory total passingMarks')
   .lean();
