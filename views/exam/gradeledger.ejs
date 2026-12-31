@@ -233,9 +233,73 @@
       display: none !important;
     }
 
+    .print-context {
+      display: none;
+    }
+
+    @page {
+      size: A4 landscape;
+      margin: 7mm;
+    }
+
     @media print {
-      .no-print { display: none; }
-      .ledger-container { box-shadow: none; padding: 0; }
+      html, body {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        background: #fff;
+        color: #000;
+      }
+      .no-print,
+      .exam-sidenav,
+      .exam-sidenav-backdrop,
+      .exam-sidenav-mobile-toggle,
+      .ledger-school-header,
+      .ledger-container > hr,
+      .ledger-header-info { display: none !important; }
+      .ledger-container {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+        box-shadow: none;
+      }
+      .print-context {
+        display: block;
+        margin: 0 0 3mm;
+        text-align: center;
+        font-size: 10pt;
+        font-weight: 700;
+      }
+      table#ledgerTable {
+        width: 100% !important;
+        min-width: 0 !important;
+        table-layout: fixed;
+        font-size: 6.5pt;
+        page-break-inside: auto;
+      }
+      table#ledgerTable thead { display: table-header-group; }
+      table#ledgerTable tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      table#ledgerTable th,
+      table#ledgerTable td {
+        padding: 1mm .7mm;
+        font-size: inherit;
+        line-height: 1.05;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+      }
+      table#ledgerTable tbody tr:nth-child(odd),
+      table#ledgerTable tbody tr:nth-child(even) {
+        background: #fff !important;
+      }
+      table#ledgerTable tbody tr:hover { background: #fff !important; }
+      .status-fail, .status-pass {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
     }
   </style>
 </head>
@@ -308,6 +372,7 @@
 
   <div class="ledger-container">
     <div class="btn-group no-print">
+      <button type="button" onclick="window.print()">Print</button>
       <button type="button" onclick="shareToWhatsapp()" class="btn-success">Share To Whatsapp</button>
       <button type="button" onclick="exportToExcel()" class="btn-excel">Export to Excel</button>
     </div>
@@ -320,6 +385,7 @@
       </div>
     </div>
     <hr>
+    <div class="print-context"><%= studentClass %> - <%= section %> | <%= terminal %> | <%= academicYear %></div>
     
     <div class="ledger-header-info">
       <h2>Student Grade Ledger</h2>
