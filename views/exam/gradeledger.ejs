@@ -125,6 +125,16 @@
       background: #1a5c38;
     }
 
+    .btn-print {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #000;
+      color: #fff;
+    }
+
+    .btn-print:hover { background: #222; }
+
     .btn-group {
       display: flex;
       gap: 10px;
@@ -272,12 +282,12 @@
         font-weight: 700;
       }
       table#ledgerTable {
-        width: 100% !important;
-        min-width: 0 !important;
-        table-layout: fixed;
-        font-size: 6.5pt;
-        page-break-inside: auto;
+        width: 100%;
+        table-layout: auto;
+        word-break: break-word;
+        font-size: .7rem;
       }
+      table#ledgerTable tfoot { display: none !important; }
       table#ledgerTable thead { display: table-header-group; }
       table#ledgerTable tr {
         break-inside: avoid;
@@ -285,12 +295,19 @@
       }
       table#ledgerTable th,
       table#ledgerTable td {
-        padding: 1mm .7mm;
+        padding: 3px 2px;
+        border: 1px solid #ccc;
         font-size: inherit;
-        line-height: 1.05;
-        white-space: normal !important;
-        overflow-wrap: anywhere;
+        line-height: 1.1;
+        white-space: normal;
+        overflow-wrap: break-word;
       }
+      table#ledgerTable thead th {
+        background: #153b71 !important;
+        border-color: #153b71 !important;
+        color: #fff !important;
+      }
+      table#ledgerTable tbody td { color: #000 !important; }
       table#ledgerTable tbody tr:nth-child(odd),
       table#ledgerTable tbody tr:nth-child(even) {
         background: #fff !important;
@@ -372,9 +389,9 @@
 
   <div class="ledger-container">
     <div class="btn-group no-print">
-      <button type="button" onclick="window.print()">Print</button>
       <button type="button" onclick="shareToWhatsapp()" class="btn-success">Share To Whatsapp</button>
       <button type="button" onclick="exportToExcel()" class="btn-excel">Export to Excel</button>
+      <button type="button" onclick="window.print()" class="btn-print" aria-label="Print ledger"><i class="fa-solid fa-print" aria-hidden="true"></i><span>Print</span></button>
     </div>
     
     <div class="ledger-school-header">
