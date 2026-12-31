@@ -1033,8 +1033,8 @@ exports.addSubject = async (req, res, next) => {
     console.log("Form Data:", formData);
     
     Object.keys(formData).forEach(key => {
-      // Check if it's one of our special question fields (starts with 'q')
-      if (key.startsWith('q')) {
+      // Question fields start with q followed by their question number.
+      if (/^q\d/i.test(key)) {
         let value = formData[key];
         
         // Handle boolean checkboxes
