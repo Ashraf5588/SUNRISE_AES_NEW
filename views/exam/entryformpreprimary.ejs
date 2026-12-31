@@ -55,12 +55,12 @@
     .save-status.success { color: var(--success); }
     .save-status.error { color: var(--danger); }
     .table-wrap { overflow-x: auto; border: 1px solid #b8c7dc; border-radius: 10px; }
-    #entrytable { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+    #entrytable { width: 100%; min-width: 640px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
     #entrytable th:nth-child(1), #entrytable td:nth-child(1) { width: 34%; }
     #entrytable th:nth-child(2), #entrytable td:nth-child(2) { width: 20%; }
     #entrytable th:nth-child(3), #entrytable td:nth-child(3) { width: 30%; }
     #entrytable th:nth-child(4), #entrytable td:nth-child(4) { width: 16%; }
-    #entrytable th { position: sticky; top: 58px; z-index: 2; padding: 12px 10px; border: 1px solid #24477f; background: #24477f; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
+    #entrytable th { padding: 12px 10px; border: 1px solid #24477f; background: #24477f; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
     #entrytable th:first-child { border-top-left-radius: 8px; }
     #entrytable th:last-child { border-top-right-radius: 8px; }
     #entrytable th:not(:first-child), #entrytable td:not(:first-child) { text-align: center; }
@@ -81,7 +81,6 @@
       .detail-bar { align-items: stretch; flex-direction: column; }
       .worksheet-tools { justify-content: space-between; }
       .worksheet-tools .field { width: min(50%, 200px); }
-      #entrytable th { top: 68px; }
     }
     @media (max-width: 480px) {
       .filter-grid { grid-template-columns: 1fr; }
@@ -90,12 +89,12 @@
       .card { padding: 10px; }
       .entry-heading { align-items: flex-start; flex-direction: column; }
       .save-status { text-align: left; }
-      #entrytable { min-width: 0; }
-      #entrytable th:nth-child(1), #entrytable td:nth-child(1) { width: 32%; }
-      #entrytable th:nth-child(2), #entrytable td:nth-child(2) { width: 20%; }
-      #entrytable th:nth-child(3), #entrytable td:nth-child(3) { width: 32%; }
-      #entrytable th:nth-child(4), #entrytable td:nth-child(4) { width: 16%; }
-      #entrytable th { top: 0; padding: 8px 3px; font-size: 9px; letter-spacing: 0; text-align: center; }
+      #entrytable { min-width: 600px; }
+      #entrytable th:nth-child(1), #entrytable td:nth-child(1) { width: 42%; }
+      #entrytable th:nth-child(2), #entrytable td:nth-child(2) { width: 18%; }
+      #entrytable th:nth-child(3), #entrytable td:nth-child(3) { width: 22%; }
+      #entrytable th:nth-child(4), #entrytable td:nth-child(4) { width: 18%; }
+      #entrytable th { padding: 8px 6px; font-size: 10px; letter-spacing: 0; text-align: center; }
       #entrytable td { padding: 6px 3px; font-size: 11px; }
       #entrytable td select, #entrytable td input[type="number"] { min-height: 34px; padding: 4px 2px; font-size: 11px; }
       .absent-control { display: flex; width: fit-content; margin: 5px 0 0; font-size: 10px; }
@@ -211,9 +210,9 @@
       <tbody>
       <% sortedStudent.forEach(student => { %>
         <tr>
-          <input type="hidden" name="roll[<%= student.reg %>]" value="<%= student.roll %>">
-          <input type="hidden" name="gender[<%= student.reg %>]" value="<%= student.gender %>">
           <td class="<%= student.reg == '' || student.reg == null || student.reg == undefined || student.reg == 'N/A' || !student.reg ? 'invalid-registration' : 'valid-registration' %>">
+            <input type="hidden" name="roll[<%= student.reg %>]" value="<%= student.roll %>">
+            <input type="hidden" name="gender[<%= student.reg %>]" value="<%= student.gender %>">
             <input type="hidden" name="reg[<%= student.reg %>]" value="<%= student.reg %>">
             <input type="hidden" name="name[<%= student.reg %>]" value="<%= student.name %>">
             <span class="student-name"><%= student.roll %>. <%= student.name %></span>
