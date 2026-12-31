@@ -252,8 +252,10 @@
           <option value="teacherwise" <%= ledgerType === 'teacherwise' ? 'selected' : '' %>>Teacher-wise</option>
         </select>
         <select id="marksViewType" aria-label="Marks view">
-          <option value="theorypractical" selected>Theory &amp; Practical</option>
-          <option value="theoryonly">Theory Only</option>
+          <option value="theorypractical" <%= !['theoryonly', 'theorygrade', 'theorypracticalgrade'].includes(typeof view !== 'undefined' ? view : '') ? 'selected' : '' %>>Theory &amp; Practical</option>
+          <option value="theoryonly" <%= (typeof view !== 'undefined' ? view : '') === 'theoryonly' ? 'selected' : '' %>>Theory Only</option>
+          <option value="theorygrade" <%= (typeof view !== 'undefined' ? view : '') === 'theorygrade' ? 'selected' : '' %>>Theory Grade</option>
+          <option value="theorypracticalgrade" <%= (typeof view !== 'undefined' ? view : '') === 'theorypracticalgrade' ? 'selected' : '' %>>Theory &amp; Practical Grade</option>
         </select>
         
         <select name="classSection" id="classSection">
@@ -356,17 +358,26 @@
             <td><%= data.roll %></td>
             <td><%= data.name %></td>
             <% Array.from(uniqueSubjects).forEach((sub, index) => { %>
-                <% const subjectData = data.subjectMap[sub]; %>
+                <% const subjectData = data.subjectMap[sub];
+              const normalizedSubjectName = String(sub || '').trim().toLowerCase().replace(/\s+/g, ' ');
+              const matchingSubject = (data.subjects || []).find(subject =>
+                String(subject.subject || '').trim().toLowerCase().replace(/\s+/g, ' ') === normalizedSubjectName
+              );
+            %>
             <% if(subjectData){ 
               const theoryMarks = subjectData.theorymarks ?? subjectData.theoryMarks ?? 0;
               const practicalMarks = subjectData.practicalmarks ?? subjectData.practicalMarks ?? 0;
               const totalMarks = Number(subjectData.totalmarks ?? subjectData.totalMarks ?? (Number(theoryMarks) + Number(practicalMarks)));
               const normalizedTheoryMarks = String(theoryMarks).trim().toLowerCase();
+              const normalizedStatus = String(subjectData.status ?? matchingSubject?.status ?? '').trim().toUpperCase();
+              const absentValues = [theoryMarks, subjectData.theoryGP, subjectData.theoryGPValue]
+                .map(value => String(value ?? '').trim().toLowerCase());
               const isAbsent = subjectData.isAb === true
-                || String(subjectData.status || '').trim().toLowerCase() === 'absent'
+                || String(subjectData.isAb || '').trim().toLowerCase() === 'true'
+                || ['ABSENT', 'AB', 'A'].includes(normalizedStatus)
                 || normalizedTheoryMarks === 'ab'
                 || normalizedTheoryMarks === 'absent'
-                || normalizedTheoryMarks === '0.000001';
+                || absentValues.some(value => ['ab', 'absent', '0.000001'].includes(value));
             %>
             <td class="subject-<%= index %> col-th <%= !isAbsent && theoryMarks < subjectData.passMarks ? 'status-fail' : '' %>"><%= isAbsent ? 'Ab' : theoryMarks %></td>
             <td class="subject-<%= index %> col-pr"><%= practicalMarks %></td>
@@ -589,8 +600,8 @@
         const academicYear = document.getElementById('academicYear').value;
         const terminal = document.getElementById('terminal').value;
         if (ledgerType === 'teacherwise') {
-          if (marksViewType === 'theoryonly') {
-            alert("Theory-only view is available for class-wise ledgers.");
+          if (marksViewType !== 'theorypractical') {
+            alert("This marks view is available for class-wise ledgers.");
             return;
           }
           if (!terminal || !academicYear) { alert("Please select Terminal and Academic Year"); return; }
@@ -609,7 +620,7 @@
           terminal,
           academicYear
         });
-        if (marksViewType === 'theoryonly') params.set('view', 'theoryonly');
+        if (marksViewType !== 'theorypractical') params.set('view', marksViewType);
         window.location.href = `/ledger?${params.toString()}`;
     }
     

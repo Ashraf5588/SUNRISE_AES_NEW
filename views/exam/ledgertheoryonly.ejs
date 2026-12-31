@@ -250,6 +250,12 @@
           <option value="classwise" <%= ledgerType !== 'teacherwise' ? 'selected' : '' %>>Class-wise</option>
           <option value="teacherwise" <%= ledgerType === 'teacherwise' ? 'selected' : '' %>>Teacher-wise</option>
         </select>
+        <select id="marksViewType" aria-label="Marks view">
+          <option value="theorypractical" <%= !['theoryonly', 'theorygrade', 'theorypracticalgrade'].includes(typeof view !== 'undefined' ? view : '') ? 'selected' : '' %>>Theory &amp; Practical</option>
+          <option value="theoryonly" <%= (typeof view !== 'undefined' ? view : 'theoryonly') === 'theoryonly' ? 'selected' : '' %>>Theory Only</option>
+          <option value="theorygrade" <%= (typeof view !== 'undefined' ? view : '') === 'theorygrade' ? 'selected' : '' %>>Theory Grade</option>
+          <option value="theorypracticalgrade" <%= (typeof view !== 'undefined' ? view : '') === 'theorypracticalgrade' ? 'selected' : '' %>>Theory &amp; Practical Grade</option>
+        </select>
         
         <select name="classSection" id="classSection">
           <option value="" disabled <%= !studentClass || !section ? 'selected' : '' %>>Choose Class & Section</option>
@@ -560,9 +566,14 @@
 
     function loadform() {
         const ledgerType = document.getElementById('ledgerType').value;
+        const marksViewType = document.getElementById('marksViewType').value;
         const academicYear = document.getElementById('academicYear').value;
         const terminal = document.getElementById('terminal').value;
         if (ledgerType === 'teacherwise') {
+          if (marksViewType !== 'theorypractical') {
+            alert("This marks view is available for class-wise ledgers.");
+            return;
+          }
           if (!terminal || !academicYear) { alert("Please select Terminal and Academic Year"); return; }
           window.location.href = `/ledger?ledgerType=teacherwise&terminal=${encodeURIComponent(terminal)}&academicYear=${encodeURIComponent(academicYear)}`;
           return;
@@ -572,7 +583,15 @@
         const studentClass = classSection.split("-")[0];
         const section = classSection.split("-")[1];
 
-        window.location.href=(`/ledger?view=theoryonly&ledgerType=classwise&studentClass=${encodeURIComponent(studentClass)}&section=${encodeURIComponent(section)}&terminal=${encodeURIComponent(terminal)}&academicYear=${encodeURIComponent(academicYear)}`)
+        const params = new URLSearchParams({
+          ledgerType: 'classwise',
+          studentClass,
+          section,
+          terminal,
+          academicYear
+        });
+        if (marksViewType !== 'theorypractical') params.set('view', marksViewType);
+        window.location.href = `/ledger?${params.toString()}`;
     }
     
     // Set initial values for selectors safely

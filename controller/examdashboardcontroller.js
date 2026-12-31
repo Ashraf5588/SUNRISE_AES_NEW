@@ -1755,6 +1755,9 @@ exports.ledger = async (req, res, next) => {
     const isTestTerminal = String(selectedTerminal?.terminalType || '').trim().toUpperCase() === 'TEST';
     const requestedLedgerView = String(req.query.view || req.query.ledgerType || '').trim().toLowerCase();
     const isTheoryOnlyView = !isTestTerminal && requestedLedgerView === 'theoryonly';
+    const gradeViewType = ['theorygrade', 'theorypracticalgrade'].includes(requestedLedgerView)
+      ? requestedLedgerView
+      : '';
     const testFullMarks = Number(selectedTerminal?.fullMarks ?? 50);
     const testPassMarks = Number(selectedTerminal?.passMarks ?? 9);
 
@@ -1993,7 +1996,9 @@ exports.ledger = async (req, res, next) => {
         .filter(Boolean)
     )];
     const configuredLedgerType = LEDGER_VIEW_BY_TYPE[classSetup?.ledgerType] ? classSetup.ledgerType : 'auto';
-    const ledgerView = isTestTerminal
+    const ledgerView = gradeViewType
+      ? './exam/gradeledger'
+      : isTestTerminal
       ? './exam/testLedger'
       : isTheoryOnlyView
       ? './exam/ledgertheoryonly'
@@ -2034,7 +2039,9 @@ exports.ledger = async (req, res, next) => {
         ledgerAnalysisLookup: {},
         noData: true,
         isPrePrimary,
-        ledgerType
+        ledgerType,
+        view: requestedLedgerView,
+        gradeViewType
       });
     }
 
@@ -2982,18 +2989,25 @@ exports.ledger = async (req, res, next) => {
       };
     });
 
-    if (isTheoryOnlyView) {
+    if (isTheoryOnlyView || gradeViewType === 'theorygrade') {
       ledgerData.forEach((student) => {
         const subjectEntries = Object.entries(student.subjectMap || {}).map(([subjectName, subjectData]) => {
           const config = subjectMarksMap.get(normalizeSubjectName(subjectName)) || {};
           const rawMarks = subjectData.theorymarks ?? subjectData.theoryMarks ?? subjectData.theoryGP ?? 0;
           const isAbsent = subjectData.isAb || isAbValue(rawMarks);
           const theoryMarks = Number(rawMarks) || 0;
-          const configuredFullMarks = Number(config.theory ?? subjectData.theoryfullmarks ?? subjectData.theoryFullMarks);
+          const configuredFullMarks = Number(isTestTerminal
+            ? subjectData.theoryfullmarks ?? subjectData.theoryFullMarks
+            : config.theory ?? subjectData.theoryfullmarks ?? subjectData.theoryFullMarks);
           const theoryFullMarks = Number.isFinite(configuredFullMarks) && configuredFullMarks > 0
             ? configuredFullMarks
             : 100;
-          const theoryGP = isAbsent ? 0 : getGP((theoryMarks / theoryFullMarks) * 100);
+          const storedTheoryGP = Number(subjectData.theoryGPValue);
+          const theoryGP = isAbsent
+            ? 0
+            : (isPrePrimary || isPrimary) && Number.isFinite(storedTheoryGP)
+              ? storedTheoryGP
+              : getGP((theoryMarks / theoryFullMarks) * 100);
           const theoryCredit = Number(config.theoryCreditHour ?? subjectData.theoryCreditHour ?? subjectData.theoryCredit) || 0;
           const subjectGP = theoryCredit > 0
             ? (theoryGP * theoryCredit) / theoryCredit
@@ -3005,6 +3019,7 @@ exports.ledger = async (req, res, next) => {
             theoryMarks,
             theoryFullMarks,
             theoryGP,
+            theoryGPValue: theoryGP,
             theoryCredit,
             passMarks: Number.isFinite(passMarks) ? passMarks : subjectData.passMarks,
             finalGP: subjectGP,
@@ -3042,6 +3057,61 @@ exports.ledger = async (req, res, next) => {
       });
     }
 
+    if (gradeViewType) {
+      ledgerData.forEach((student) => {
+        Object.entries(student.subjectMap || {}).forEach(([subjectName, subjectData]) => {
+          const config = subjectMarksMap.get(normalizeSubjectName(subjectName)) || {};
+          const rawTheoryMarks = subjectData.theorymarks
+            ?? subjectData.theoryMarks
+            ?? subjectData.theoryGP
+            ?? 0;
+          const isAbsent = subjectData.isAb === true
+            || normalizeText(subjectData.status) === 'absent'
+            || isAbValue(rawTheoryMarks);
+          const theoryFullMarks = Number(isTestTerminal
+            ? subjectData.theoryfullmarks ?? subjectData.theoryFullMarks
+            : config.theory ?? subjectData.theoryfullmarks ?? subjectData.theoryFullMarks);
+          const theoryGP = Number.isFinite(Number(subjectData.theoryGPValue))
+            ? Number(subjectData.theoryGPValue)
+            : Number.isFinite(Number(subjectData.theoryGP)) && (
+              subjectData.theoryGPDisplay !== undefined
+              || subjectData.theoryGPValue !== undefined
+            )
+              ? Number(subjectData.theoryGP)
+              : theoryFullMarks > 0
+                ? getGP((Number(rawTheoryMarks) / theoryFullMarks) * 100)
+                : 0;
+          const practicalFullMarks = Number(config.practical
+            ?? subjectData.practicalfullmarks
+            ?? subjectData.practicalFullMarks);
+          const practicalMarks = Number(subjectData.totalpracticalmarks
+            ?? subjectData.practicalmarks
+            ?? subjectData.practicalMarks) || 0;
+          const hasWorksheetGrades = Array.isArray(subjectData.worksheetGrades)
+            && subjectData.worksheetGrades.length > 0;
+          const hasPracticalComponent = Number(subjectData.practicalCredit ?? config.practicalCreditHour) > 0
+            || practicalFullMarks > 0
+            || subjectData.hasWorksheets === true
+            || Number(subjectData.worksheetCount) > 0
+            || hasWorksheetGrades;
+          const practicalGP = Number.isFinite(Number(subjectData.practicalGP))
+            ? Number(subjectData.practicalGP)
+            : practicalFullMarks > 0
+              ? getGP((practicalMarks / practicalFullMarks) * 100)
+              : 0;
+          const finalGP = Number(subjectData.finalGP ?? subjectData.theoryGP);
+          subjectData.gradeTheoryGP = isAbsent ? null : theoryGP;
+          subjectData.gradeTheory = isAbsent ? 'Ab' : getGrade(theoryGP);
+          subjectData.gradePracticalGP = isAbsent || !hasPracticalComponent ? null : practicalGP;
+          subjectData.gradePractical = isAbsent
+            ? 'Ab'
+            : hasPracticalComponent ? getGrade(practicalGP) : '-';
+          subjectData.gradeFinal = isAbsent ? 'Ab' : getGrade(Number.isFinite(finalGP) ? finalGP : 0);
+        });
+        student.gradeFinal = getGrade(Number(student.gpa) || 0);
+      });
+    }
+
     return res.render(ledgerView, {
       fullUrl: req.protocol + '://' + req.get('host') + req.originalUrl,
       currentPage: "exammanagement",
@@ -3059,6 +3129,8 @@ exports.ledger = async (req, res, next) => {
       ledgerAnalysisLookup,
       noData: ledgerData.length === 0,
       ledgerType,
+      view: requestedLedgerView,
+      gradeViewType,
       isPrePrimary,
       isPrimary,
       getGP,
