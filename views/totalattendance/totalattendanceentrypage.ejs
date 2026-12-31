@@ -28,6 +28,7 @@
 		th { background:#eef4f5; color:#455a64; font-size:11px; text-transform:uppercase; white-space:nowrap; }
 		td.reg, td.roll { white-space:nowrap; color:var(--muted); }
 		td.name { min-width:170px; font-weight:600; }
+		.student-meta { display:none; }
 		td.attendance { width:150px; }
 		td.marks { min-width:220px; color:#40535e; font-size:13px; }
 		.marks-list { display:flex; flex-wrap:wrap; gap:5px; }
@@ -35,14 +36,36 @@
 		.empty { padding:30px 12px; color:var(--muted); text-align:center; }
 		.save-row { display:flex; justify-content:flex-end; padding-top:14px; }
 		@media (max-width:760px) {
-			body { padding:12px; }
-			.panel { padding:13px; }
-			.filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+			body { padding:10px; }
+			.panel { padding:10px; }
+			.filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
 			.filters .field:last-of-type { grid-column:1 / -1; }
 			.filters .button { width:100%; }
 			h1 { font-size:22px; }
+			.table-scroll { overflow-x:hidden; }
+			table { min-width:0; table-layout:fixed; }
+			thead th:nth-child(-n+2), tbody td:nth-child(-n+2) { display:none; }
+			th, td { padding:6px 4px; }
+			th { font-size:10px; white-space:normal; }
+			thead th:nth-child(3), tbody td:nth-child(3) { width:30%; }
+			thead th:nth-child(4), tbody td:nth-child(4) { width:22%; }
+			thead th:nth-child(5), tbody td:nth-child(5) { width:48%; }
+			td.name { min-width:0; overflow-wrap:anywhere; }
+			.student-meta { display:block; margin-top:2px; color:var(--muted); font-size:10px; font-weight:400; }
+			td.attendance { width:auto; }
+			td.attendance input { min-height:36px; padding:5px; }
+			td.marks { min-width:0; font-size:11px; overflow-wrap:anywhere; }
+			.marks-list { gap:3px; }
+			.marks-list span { padding:2px 4px; white-space:normal; overflow-wrap:anywhere; }
+			.save-row .button { width:100%; }
 		}
-		@media (max-width:420px) { .filters { grid-template-columns:1fr; } .filters .field:last-of-type { grid-column:auto; } }
+		@media (max-width:420px) {
+			.filters { grid-template-columns:1fr; }
+			.filters .field:last-of-type { grid-column:auto; }
+			thead th:nth-child(3), tbody td:nth-child(3) { width:28%; }
+			thead th:nth-child(4), tbody td:nth-child(4) { width:24%; }
+			thead th:nth-child(5), tbody td:nth-child(5) { width:48%; }
+		}
 	</style>
 </head>
 <body>
@@ -96,7 +119,7 @@
 							<tr>
 								<td class="reg"><%= student.reg %></td>
 								<td class="roll"><%= student.roll || '-' %></td>
-								<td class="name"><%= student.name %></td>
+								<td class="name"><%= student.name %><span class="student-meta">Reg <%= student.reg %> · Roll <%= student.roll || '-' %></span></td>
 								<td class="attendance"><input type="number" name="attendance[<%= student.reg %>]" min="0" max="<%= workingDays %>" step="1" value="<%= student.attendance %>" required aria-label="Attendance days for <%= student.name %>"></td>
 								<td class="marks">
 									<% if (student.subjectMarks.length) { %><div class="marks-list"><% student.subjectMarks.forEach(mark => { %><span><%= mark.subject %>: <%= mark.marks %></span><% }) %></div>
