@@ -193,6 +193,27 @@
       box-shadow: 0 12px 24px rgba(15, 23, 42, 0.16);
     }
 
+    .class-picker-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 5px;
+    }
+
+    .class-picker-clear {
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      background: #fff;
+      color: #1d4ed8;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .class-picker-clear:hover {
+      background: #eff6ff;
+    }
+
     .class-picker-option {
       display: flex !important;
       align-items: center;
@@ -858,7 +879,7 @@
           box-shadow: none; 
           width: 100%; 
           max-width: none;
-          padding: 10mm;
+          padding: 4mm;
           page-break-after: always;
           border-radius: 0;
       }
@@ -867,9 +888,100 @@
       tr { page-break-inside: avoid; page-break-after: auto; }
       thead { display: table-header-group; }
       tfoot { display: table-footer-group; }
+
+      .comparison-group-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin: 0 0 3mm;
+        padding: 2.5mm;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      .comparison-group-card .section-header {
+        margin: 0 0 2mm;
+        font-size: 10pt;
+        line-height: 1.15;
+      }
+
+      .terminal-pass-summary {
+        gap: 2mm;
+        margin-bottom: 2mm;
+      }
+
+      .terminal-pass-summary-item {
+        padding: 1mm 2mm;
+        border-radius: 4mm;
+        font-size: 7pt;
+      }
+
+      .subject-comparison-chart:not([hidden]) {
+        display: block !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin: 0 0 2mm;
+        padding: 1mm 2mm;
+      }
+
+      .subject-chart-legend {
+        gap: 1mm 3mm;
+        margin-bottom: 1mm;
+      }
+
+      .subject-chart-legend-item,
+      .subject-chart-caption {
+        font-size: 6.5pt;
+      }
+
+      .subject-chart-legend-swatch {
+        width: 2mm;
+        height: 2mm;
+        flex-basis: 2mm;
+      }
+
+      .subject-chart-scroll {
+        overflow: visible;
+      }
+
+      .subject-chart-canvas {
+        width: 100% !important;
+        height: 30mm !important;
+        max-height: 30mm;
+      }
+
+      .comparison-group-card .table-container {
+        overflow: visible;
+        margin: 0;
+        border-radius: 0;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .comparison-group-card .comparison-table {
+        width: 100%;
+        min-width: 0;
+        table-layout: fixed;
+        font-size: 6pt;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .comparison-group-card .comparison-table th,
+      .comparison-group-card .comparison-table td {
+        padding: 1mm 0.6mm;
+        font-size: 6pt;
+        line-height: 1.05;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      .comparison-group-card .comparison-table .subject-cell {
+        position: static;
+        font-size: 6.5pt;
+      }
     }
     
-    @page { size: A4 landscape; margin: 0; }
+    @page { size: A4 landscape; margin: 6mm; }
   </style>
 </head>
 <body>
@@ -918,6 +1030,9 @@
               <span aria-hidden="true">▾</span>
             </summary>
             <div class="class-picker-options">
+              <div class="class-picker-actions">
+                <button class="class-picker-clear" type="button" id="clearClassSelection">Unselect all</button>
+              </div>
               <% const uniqueClasses = [...new Set(studentClassdata.map(item => String(item.studentClass || '').trim()).filter(Boolean))] %>
               <% uniqueClasses.forEach(classOption => { %>
                 <label class="class-picker-option">
@@ -1154,6 +1269,12 @@
 
     document.querySelectorAll('input[name="studentClasses"]').forEach(input => {
       input.addEventListener('change', updateClassSelectionSummary);
+    });
+    document.getElementById('clearClassSelection')?.addEventListener('click', () => {
+      document.querySelectorAll('input[name="studentClasses"]').forEach(input => {
+        input.checked = false;
+      });
+      updateClassSelectionSummary();
     });
     updateClassSelectionSummary();
 
