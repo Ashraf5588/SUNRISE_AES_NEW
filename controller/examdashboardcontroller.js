@@ -1271,7 +1271,7 @@ exports.analytics = async (req, res, next) => {
       ) || key;
     };
     const selectedClassValues = [...new Set(selectedClasses.flatMap(className => {
-      const classKey = String(className).trim().toLowerCase();
+      const classKey = comparisonClassKey(className);
       return classAliases[classKey] || [className];
     }))];
     if (hasClassSelection || studentClass) {
@@ -1623,7 +1623,7 @@ failcountpersection.forEach((item)=>{
     const comparisonTerminals = new Set();
     terminalComparison.forEach((item) => {
       const rawClass = String(item._id.studentClass || '').trim();
-      const classKey = rawClass.toLowerCase();
+      const classKey = comparisonClassKey(rawClass);
       const displayClass = comparisonClassName(rawClass);
       const groupSection = sectionMode === 'with-section' ? String(item._id.section || 'Unassigned') : 'All Sections';
       const groupKey = `${item._id.academicYear}||${classKey}||${groupSection}`;
