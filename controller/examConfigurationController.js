@@ -244,6 +244,7 @@ function parseBoolean(value) {
 exports.getExamConfiguration = async (req, academicYear, terminal) => {
   const defaults = {
     hasConfiguration: false,
+    examAnalysis: [],
     cas: {
       convertedMarksValue: 0,
       attendanceMarksEnabled: false,
@@ -260,15 +261,52 @@ exports.getExamConfiguration = async (req, academicYear, terminal) => {
     organizationId: organization.organizationId,
     academicYear: year,
     terminal: terminalName
-  }).select('cas exam').lean();
+  }).select('examAnalysis cas exam').lean();
   if (configuration) return { ...configuration, hasConfiguration: true };
 
   const legacyConfiguration = await ExamConfiguration.findOne({
     organizationId: organization.organizationId,
     academicYear: { $exists: false },
     terminal: { $exists: false }
-  }).select('cas exam').lean();
+  }).select('examAnalysis cas exam').lean();
   return legacyConfiguration ? { ...legacyConfiguration, hasConfiguration: true } : defaults;
+};
+
+exports.getExamAnalysisConfigurations = async (req, scopes) => {
+  const uniqueScopes = [...new Map((scopes || [])
+    .map(scope => ({
+      academicYear: String(scope?.academicYear || '').trim(),
+      terminal: String(scope?.terminal || '').trim()
+    }))
+    .filter(scope => scope.academicYear && scope.terminal)
+    .map(scope => [`${scope.academicYear}\u0000${scope.terminal}`, scope])).values()];
+  if (!uniqueScopes.length) return new Map();
+
+  const organization = await resolveOrganization(req);
+  const scopeConditions = uniqueScopes.map(scope => ({
+    academicYear: scope.academicYear,
+    terminal: scope.terminal
+  }));
+  const [configurations, legacyConfiguration] = await Promise.all([
+    ExamConfiguration.find({
+      organizationId: organization.organizationId,
+      $or: scopeConditions
+    }).select('academicYear terminal examAnalysis').lean(),
+    ExamConfiguration.findOne({
+      organizationId: organization.organizationId,
+      academicYear: { $exists: false },
+      terminal: { $exists: false }
+    }).select('examAnalysis').lean()
+  ]);
+  const configurationByScope = new Map(configurations.map(configuration => [
+    `${configuration.academicYear}\u0000${configuration.terminal}`,
+    configuration
+  ]));
+
+  return new Map(uniqueScopes.map(scope => {
+    const key = `${scope.academicYear}\u0000${scope.terminal}`;
+    return [key, configurationByScope.get(key) || legacyConfiguration || null];
+  }));
 };
 
 exports.showExamConfiguration = async (req, res) => {

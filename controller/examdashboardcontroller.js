@@ -25,6 +25,7 @@ const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema"
 const { calculateStudentGpaForMarksheetType } = require("../utils/overallGpaGradeReport");
 const { calculatePreprimaryGpa } = require("../utils/preprimaryGpa");
 const { calculatePrimaryGpa } = require("../utils/primaryGpa");
+const { calculateGradeCounterGP } = require("../utils/gradeCounter");
 const { classSchema, subjectSchema,terminalSchema,newsubjectSchema } = require("../model/adminschema");
 const {examSchema}= require("../model/examschema");
 const { name } = require("ejs");
@@ -49,6 +50,7 @@ const onlineAttendance = mongoose.model("onlineAttendance", onlineAttendanceSche
 app.set("view engine", "ejs");
 app.set("view", path.join(rootDir, "views"));
 const newsubject = mongoose.model("newsubject", newsubjectSchema, "newsubject");
+const examConfigurationController = require("./examConfigurationController");
 const usermodel = mongoose.model("users", teacherSchema, "users");
 const OptionalSubStudent = mongoose.models.optionalSubStudent
   || mongoose.model("optionalSubStudent", optionalSubStudentSchema, "optionalstudents");
@@ -5344,9 +5346,24 @@ exports.getGradeCounter = async (req, res) => {
     try {
     const { terminal, academicYear, filterSubject, calcMode, classFilter, sectionFilter } = req.query;
 
-    const classSectionList = await studentClass.find({}, { studentClass: 1, section: 1 }).lean();
+    const classSectionList = await studentClass.find({}, {
+        studentClass: 1,
+        section: 1,
+        marksheetType: 1
+    }).lean();
     const classSectionMap = buildClassSectionMap(classSectionList);
     const availableClasses = getAvailableClasses(classSectionList);
+    const marksheetTypeByClass = new Map();
+    const validMarksheetTypes = new Set(['auto', 'preprimary', 'primary', 'secondary']);
+    classSectionList.forEach(classRecord => {
+        const className = normalizeClassName(classRecord.studentClass).toString().trim().toUpperCase();
+        const marksheetType = String(classRecord.marksheetType || 'auto').trim().toLowerCase();
+        if (!className || !validMarksheetTypes.has(marksheetType)) return;
+        const existingType = marksheetTypeByClass.get(className);
+        if (!existingType || (existingType === 'auto' && marksheetType !== 'auto')) {
+            marksheetTypeByClass.set(className, marksheetType);
+        }
+    });
 
         // Build filter
         let filter = {};
@@ -5370,6 +5387,13 @@ exports.getGradeCounter = async (req, res) => {
         // Fetch all exam marks
         const examMarks = await Exammodel.find(filter).lean();
         console.log('Exam Marks found:', examMarks.length);
+        const configurationsByScope = await examConfigurationController.getExamAnalysisConfigurations(
+          req,
+          examMarks.map(record => ({
+              academicYear: record.academicYear,
+              terminal: record.terminal
+          }))
+        );
 
         // Fetch subject configurations for credit hours
         const subjectConfigs = await newsubject.find({}).lean();
@@ -5416,7 +5440,13 @@ exports.getGradeCounter = async (req, res) => {
         const years = await Exammodel.distinct('academicYear', filter);
 
         // Process grade data
-        const gradeData = processGradeCounter(examMarks, subjectConfigMap, calcMode);
+        const gradeData = processGradeCounter(
+          examMarks,
+          subjectConfigMap,
+          calcMode,
+          configurationsByScope,
+          marksheetTypeByClass
+        );
 
         res.render('./exam/gradeCounter', {
             title: 'Grade Counter - Subject Wise Analysis',
@@ -5441,7 +5471,13 @@ exports.getGradeCounter = async (req, res) => {
     }
 };
 
-function processGradeCounter(examMarks, subjectConfigMap, calcMode = 'combined') {
+function processGradeCounter(
+  examMarks,
+  subjectConfigMap,
+  calcMode = 'combined',
+  configurationsByScope = new Map(),
+  marksheetTypeByClass = new Map()
+) {
     // Group by subject, then by class
     const subjectClassData = {};
 
@@ -5474,37 +5510,34 @@ function processGradeCounter(examMarks, subjectConfigMap, calcMode = 'combined')
         const theoryCredit = config.theoryCredit || normalizedConfig.theoryCredit || 1;
         const practicalCredit = config.practicalCredit || normalizedConfig.practicalCredit || 1;
         
-        const theoryGP = getGPFromPercentage(theoryFull > 0 ? (theoryMarks / theoryFull) * 100 : 0);
-        const practicalGP = getGPFromPercentage(practicalFull > 0 ? (practicalMarks / practicalFull) * 100 : 0);
-        const worksheetValues = Array.isArray(record.worksheetGrades)
-          ? record.worksheetGrades.map(getWorksheetGP)
-          : [];
-        const worksheetGP = worksheetValues.length > 0
-          ? worksheetValues.reduce((sum, value) => sum + value, 0) / worksheetValues.length
-          : 0;
-        const worksheetTotalGP = worksheetValues.reduce((sum, value) => sum + value, 0);
-        const isNoWorksheetSubject = ['ORAL', 'HYGIENE', 'ECA'].includes(subject.toUpperCase())
-         
-
-        let finalGP = theoryGP;
-        if (calcMode === 'theory') {
-          // Theory Only: always derive the grade from theory marks/full marks.
-          finalGP = theoryGP;
-        } else if (calcMode === 'practical') {
-          finalGP = isPrePrimary(cls) || isPrimary(cls) ? worksheetGP : practicalGP;
-        } else if (isNoWorksheetSubject) {
-          finalGP = theoryGP;
-        } else if (isPrePrimary(cls)) {
-          // Nursery, LKG and UKG combine theory GP with worksheet GP.
-          finalGP = (theoryGP + worksheetTotalGP) / (worksheetValues.length + 1);
-        } else {
-          // Classes 1-10 use credit-weighted theory and practical/worksheet GP.
-          const appliedPracticalGP = isPrimary(cls) ? worksheetGP : practicalGP;
-          const totalCredit = theoryCredit + practicalCredit;
-          finalGP = totalCredit > 0
-            ? ((theoryGP * theoryCredit) + (appliedPracticalGP * practicalCredit)) / totalCredit
-            : theoryGP;
-        }
+        const scopeKey = `${String(record.academicYear || '').trim()}\u0000${String(record.terminal || '').trim()}`;
+        const examAnalysis = configurationsByScope.get(scopeKey)?.examAnalysis || [];
+        const normalizedClassKey = normalizeClassName(cls).toString().trim().toUpperCase();
+        const normalizedSubjectKey = subject.toUpperCase();
+        const savedExamMode = examAnalysis.find(item =>
+          normalizeClassName(item.studentClass).toString().trim().toUpperCase() === normalizedClassKey
+          && String(item.subject || '').trim().toUpperCase() === normalizedSubjectKey
+        )?.examMode;
+        const configuredPracticalFull = config.practicalFull ?? normalizedConfig.practicalFull ?? practicalFull;
+        const examMode = savedExamMode || (Number(configuredPracticalFull) > 0 ? 'THEORY_PRACTICAL' : 'THEORY_ONLY');
+        const configuredMarksheetType = marksheetTypeByClass.get(normalizedClassKey) || 'auto';
+        const marksheetType = configuredMarksheetType !== 'auto'
+          ? configuredMarksheetType
+          : isPrePrimary(cls) ? 'preprimary'
+            : isPrimary(cls) ? 'primary' : 'secondary';
+        const finalGP = calculateGradeCounterGP({
+          marksheetType,
+          calcMode,
+          examMode,
+          subject,
+          theoryMarks,
+          theoryFullMarks: config.theoryFull ?? normalizedConfig.theoryFull ?? theoryFull,
+          practicalMarks,
+          practicalFullMarks: configuredPracticalFull,
+          theoryCredit,
+          practicalCredit,
+          worksheetGrades: record.worksheetGrades
+        });
 
         // Get grade from GP
         const grade = getGradeFromGP(finalGP);
