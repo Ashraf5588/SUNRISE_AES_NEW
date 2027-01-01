@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Homework Checking Register</title>
+	<link rel="stylesheet" href="/home-dashboard.css">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@100..900&family=Manrope:wght@200..800&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="https://nepalidatepicker.sajanmaharjan.com.np/v5/nepali.datepicker/css/nepali.datepicker.v5.0.6.min.css">
+	<style>
+		:root { --ink:#172033; --muted:#64748b; --line:#dbe3ee; --brand:#1e3a8a; --selection-blue:#1e3a8a; --white:#fff; --red:#b42318; --success:#1e3a8a; }
+		* { box-sizing:border-box; }
+		body { margin:0; padding:0; color:var(--ink); background:linear-gradient(145deg,#edf3f7,#f9fbfc 56%,#eef2ff); font-family:Arial,sans-serif; }
+		a { color:inherit; text-decoration:none; }
+		.desktop-home-dashboard.register-dashboard { max-width:none; margin-left:280px; padding:24px clamp(18px,2.5vw,42px) 48px; }
+		.home-sidebar-collapsed .desktop-home-dashboard.register-dashboard { margin-left:72px; }
+		.page { max-width:1440px; margin:0 auto; }
+		.page-header { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:18px; }
+		.eyebrow { margin:0 0 6px; color:var(--brand); font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+		h1 { margin:0; font-size:27px; }
+		.subtitle { margin:6px 0 0; color:var(--muted); font-size:14px; }
+		.button { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:7px; padding:0 14px; border:1px solid transparent; border-radius:6px; color:#fff; background:var(--brand); font-size:13px; font-weight:700; cursor:pointer; }
+		.button.secondary { border-color:var(--line); color:var(--ink); background:#fff; }
+		.button.danger { border-color:#f1c4c0; color:var(--red); background:#fff; }
+		.button.small { min-height:32px; padding:0 9px; font-size:12px; }
+		.panel { margin-bottom:17px; padding:19px; border:1px solid var(--line); border-radius:9px; background:var(--white); box-shadow:0 8px 22px rgba(23,32,51,.05); }
+		.panel-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:15px; }
+		.panel-heading h2 { margin:0; font-size:18px; }
+		.panel-heading p { margin:5px 0 0; color:var(--muted); font-size:13px; }
+		.admin-dashboard { margin:0 0 18px; padding:15px; border:1px solid #cbd5e1; border-radius:8px; background:#f8faff; }
+		.dashboard-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+		.dashboard-heading h3,.dashboard-summary-title { margin:0; color:#1e3a8a; font-size:15px; }
+		.dashboard-heading span { color:var(--muted); font-size:12px; font-weight:700; }
+		.dashboard-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+		.dashboard-card { min-height:82px; padding:12px; border:1px solid #dbeafe; border-radius:7px; background:#fff; }
+		.dashboard-card span { display:block; color:#475569; font-size:12px; font-weight:700; }
+		.dashboard-card strong { display:block; margin-top:5px; color:#1e3a8a; font-size:23px; }
+		.dashboard-card small { display:block; margin-top:3px; color:var(--muted); font-size:10px; }
+		.dashboard-summary-title { margin-bottom:9px; }
+		.table-wrap .summary-table { min-width:650px; }
+		.summary-status { display:inline-block; padding:4px 8px; border-radius:12px; color:#1e3a8a; background:#eff6ff; font-size:11px; font-weight:700; white-space:nowrap; }
+		.summary-status.pending { color:#9a3412; background:#fff7ed; }
+		.summary-status.mixed { color:#1e3a8a; background:#dbeafe; }
+		.summary-status.missing { color:#475569; background:#f1f5f9; }
+		.form-grid,.filter-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; }
+		.field { min-width:0; }
+		.field.wide { grid-column:1 / -1; }
+		.field label { display:block; margin-bottom:6px; color:#334155; font-size:12px; font-weight:700; }
+		.field input,.field select,.field textarea { width:100%; min-height:42px; padding:9px 11px; border:1px solid #cbd5e1; border-radius:5px; color:var(--ink); background:#fff; font:inherit; font-size:14px; }
+		.field textarea { min-height:76px; resize:vertical; }
+		.field input:focus,.field select:focus,.field textarea:focus { outline:2px solid rgba(15,118,110,.15); border-color:var(--brand); }
+		.field small { display:block; margin-top:5px; color:var(--muted); font-size:11px; }
+		.copies-total { display:inline-block; margin-left:4px; padding:3px 7px; border:1px solid #bfdbfe; border-radius:12px; color:#1e3a8a; background:#eff6ff; font-size:11px; font-weight:800; white-space:nowrap; }
+		.weekday { display:flex; min-height:26px; align-items:center; color:var(--brand); font-size:13px; font-weight:700; }
+		.date-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+		.date-chips { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; }
+		.date-chip { display:inline-flex; align-items:center; gap:8px; padding:6px 9px; border:1px solid var(--selection-blue); border-radius:18px; color:#fff; background:var(--selection-blue); font-size:12px; }
+		.date-chip button { padding:0; border:0; color:#fff; background:transparent; font-size:17px; line-height:1; cursor:pointer; }
+		.absent-panel { padding:12px; border:1px solid var(--line); border-radius:6px; background:#fbfdff; }
+		.absent-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; color:#334155; font-size:12px; font-weight:700; }
+		.student-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; max-height:220px; overflow:auto; }
+		.student-option { display:flex; min-height:40px; align-items:center; gap:8px; padding:7px 9px; border:1px solid #e2e8f0; border-radius:5px; background:#fff; font-size:12px; cursor:pointer; }
+		.student-option input { width:17px; height:17px; margin:0; accent-color:var(--selection-blue); }
+		.student-meta { display:block; margin-top:2px; color:var(--muted); font-size:10px; }
+		.empty-students { grid-column:1/-1; padding:14px; color:var(--muted); font-size:13px; text-align:center; }
+		.form-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:17px; }
+		.notice { margin-bottom:15px; padding:11px 13px; border:1px solid #bfdbfe; border-radius:5px; color:var(--success); background:#eff6ff; font-size:14px; }
+		.notice.error { border-color:#f3c2bd; color:var(--red); background:#fff7f6; }
+		.filters { display:grid; grid-template-columns:1fr auto; gap:14px; align-items:end; }
+		.filter-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+		.table-tools { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; color:var(--muted); font-size:13px; }
+		.table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:6px; }
+		.pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; color:var(--muted); font-size:12px; }
+		.page-controls { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+		.page-link { display:inline-flex; min-width:34px; min-height:34px; align-items:center; justify-content:center; padding:0 9px; border:1px solid var(--line); border-radius:5px; color:var(--ink); background:#fff; font-weight:700; }
+		.page-link.active { border-color:var(--brand); color:#fff; background:var(--brand); }
+		.page-link.disabled { color:#94a3b8; background:#f8fafc; pointer-events:none; }
+		.table-wrap table { width:100%; min-width:1120px; border-collapse:collapse; text-align:left; }
+		.table-wrap th { padding:10px 9px; border-bottom:1px solid var(--line); color:#1e3a8a; background:#f1f5f9; font-size:11px; font-weight:800; text-transform:uppercase; white-space:nowrap; }
+		.table-wrap td { padding:10px 9px; border-bottom:1px solid #edf1f4; color:#000; font-size:12px; vertical-align:top; }
+		.table-wrap td .subtext { color:#000; }
+		.table-wrap tbody tr:last-child td { border-bottom:0; }
+		.subtext { display:block; margin-top:4px; color:var(--muted); font-size:11px; }
+		.count { display:inline-flex; min-width:26px; min-height:24px; align-items:center; justify-content:center; padding:0 6px; color:#dc2626; font-weight:700; }
+		.status { display:inline-flex; align-items:center; gap:5px; padding:5px 8px; border-radius:12px; color:#9a3412; background:#fff7ed; font-size:11px; font-weight:700; }
+		.status.verified { color:#1e3a8a; background:#eff6ff; }
+		.row-actions { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+		.inline-form { display:inline; margin:0; }
+		.empty { padding:25px; color:var(--muted); text-align:center; }
+		@media(max-width:1000px) { .form-grid,.filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .filters { grid-template-columns:1fr; } .student-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+		@media(max-width:768px) { .desktop-home-dashboard.register-dashboard { display:block!important; width:100%; min-height:100vh; margin:0; padding:12px 10px 16px; } }
+		@media(max-width:600px) { .page-header { align-items:flex-start; flex-direction:column; } h1 { font-size:23px; } .panel { padding:13px; } .form-grid,.filter-grid { grid-template-columns:1fr; gap:11px; } .field.wide { grid-column:auto; } .student-list { grid-template-columns:1fr; max-height:260px; } .form-actions { display:grid; grid-template-columns:1fr 1fr; } .table-tools { align-items:flex-start; flex-direction:column; } .panel-heading { flex-direction:column; } .admin-dashboard { padding:11px; } .dashboard-cards { grid-template-columns:1fr; } }
+	</style>
+</head>
+<body>
+<%- include('../partials/sidenavhome', { userrole, teacherName, schoolName, subjects, studentClassdata, userAllowedSubjects, currentPath }) %>
+<div class="desktop-home-dashboard register-dashboard">
+<main class="page">
+	<header class="page-header">
+		<div><p class="eyebrow">Teaching tools / Homework</p><h1>Homework Checking Register</h1><p class="subtitle">Record notebook checking, homework dates, and absent students.</p></div>
+		<a class="button secondary" href="/homework">← Homework</a>
+	</header>
+	<% if (error) { %><div class="notice error" role="alert"><%= error %></div><% } %>
+	<% if (success) { %><div class="notice" role="status"><%= success %></div><% } %>
+
+	<section class="panel">
+		<div class="panel-heading">
+			<div><h2><%= editing ? 'Edit register entry' : 'New checking entry' %></h2><p>Choose the date, class and subject. Absent count is calculated from the checked student names.</p></div>
+			<% if (editing) { %><a class="button secondary small" href="/homework/register">Cancel edit</a><% } %>
+		</div>
+		<% if (!classOptions.length) { %><div class="notice error" role="status">No class, section, and subject assignments are available for your account.</div><% } %>
+		<form method="post" action="<%= editing ? `/homework/register/${editing._id}/edit` : '/homework/register' %>" id="registerForm">
+			<div class="form-grid">
+				<div class="field"><label for="entryDateBs">Register date (B.S.)</label><input class="nepali-date" id="entryDateBs" name="entryDateBs" type="text" required autocomplete="off" value="<%= editing?.entryDateBs || todayBs %>"><div class="weekday" id="entryWeekday" aria-live="polite"><%= editing ? '' : todayWeekday %></div></div>
+				<div class="field"><label for="classSection">Class / Section</label><select id="classSection" required><option value="">Select class / section</option></select><input id="studentClass" name="studentClass" type="hidden"><input id="section" name="section" type="hidden"></div>
+				<div class="field"><label for="subject">Subject</label><select id="subject" name="subject" required disabled><option value="">Select subject</option></select></div>
+				<div class="field"><label for="copiesChecked">Copies checked <span class="copies-total">(out of <span id="classStudentCount">—</span>)</span></label><input id="copiesChecked" name="copiesChecked" type="number" min="0" max="1000" step="1" inputmode="numeric" required value="<%= editing ? editing.copiesChecked : '' %>"></div>
+				<div class="field wide">
+					<label for="givenDateInput">Homework given date(s) (B.S.)</label>
+					<div class="date-row"><input class="nepali-date" id="givenDateInput" type="text" autocomplete="off" placeholder="Select date"><button class="button secondary" id="addGivenDate" type="button">Add date</button></div>
+					<div class="date-chips" id="givenDateChips"></div>
+					<div id="givenDateHidden"><% (editing?.homeworkGivenDates || []).forEach(date => { %><input type="hidden" name="homeworkGivenDates" value="<%= date %>"><% }) %></div>
+				</div>
+				<div class="field wide">
+					<div class="absent-toolbar"><label for="studentList">Absent students</label><span><span id="absentCount">0</span> selected absent</span></div>
+					<div class="absent-panel"><div class="student-list" id="studentList" aria-live="polite"><div class="empty-students">Select a class and section to load students.</div></div></div>
+				</div>
+				<div class="field wide"><label for="remarks">Remarks (optional)</label><textarea id="remarks" name="remarks" maxlength="1000" placeholder="Add any note about today's checking"><%= editing?.remarks || '' %></textarea></div>
+			</div>
+			<div class="form-actions"><% if (editing) { %><a class="button secondary" href="/homework/register">Cancel</a><% } %><button class="button" type="submit"><%= editing ? 'Save changes' : 'Save register entry' %></button></div>
+		</form>
+	</section>
+
+	<section class="panel">
+		<div class="panel-heading"><div><h2>Register entries</h2></div></div>
+		<% if (admin && todaySummary) { %>
+		<div class="admin-dashboard">
+			<div class="dashboard-heading"><h3>Today's dashboard</h3><span>B.S. <%= todayBs %></span></div>
+			<div class="dashboard-cards">
+				<div class="dashboard-card"><span>Total copies checked</span><strong><%= todaySummary.totals.copiesChecked %></strong><small>Across today's register entries</small></div>
+				<div class="dashboard-card"><span>Total verified</span><strong><%= todaySummary.totals.verified %></strong><small>Entries verified today</small></div>
+				<div class="dashboard-card"><span>Total pending</span><strong><%= todaySummary.totals.pending %></strong><small>Entries awaiting verification</small></div>
+			</div>
+			<h4 class="dashboard-summary-title">Today's class / section summary</h4>
+			<div class="table-wrap">
+				<table class="summary-table">
+					<thead><tr><th>SN</th><th>Class / Section</th><th>Total copies checked</th><th>Absent</th><th>Verification status</th></tr></thead>
+					<tbody>
+					<% if (!todaySummary.rows.length) { %><tr><td colspan="5" class="empty">No class sections found.</td></tr><% } %>
+					<% todaySummary.rows.forEach((row, index) => { %>
+						<tr>
+							<td><%= index + 1 %></td>
+							<td><strong><%= row.studentClass %>-<%= row.section %></strong></td>
+							<td><%= row.totalCopiesChecked %></td>
+							<td><%= row.absentCount %></td>
+							<td>
+								<% if (!row.totalEntries) { %><span class="summary-status missing">No submission</span>
+								<% } else if (!row.pendingCount) { %><span class="summary-status">Verified</span>
+								<% } else if (!row.verifiedCount) { %><span class="summary-status pending">Pending</span>
+								<% } else { %><span class="summary-status mixed"><%= row.verifiedCount %> verified / <%= row.pendingCount %> pending</span><% } %>
+							</td>
+						</tr>
+					<% }) %>
+					</tbody>
+				</table>
+			</div>
+		</div>
+		<% } %>
+		<form class="filters" method="get" action="/homework/register">
+			<div class="filter-grid">
+				<div class="field"><label for="filterDate">Date (B.S.)</label><input class="nepali-date" id="filterDate" type="text" name="date" autocomplete="off" value="<%= filters.entryDateBs %>" placeholder="Any date"></div>
+				<div class="field"><label for="filterClassSection">Class / Section</label><select id="filterClassSection"><option value="">All classes / sections</option></select><input id="filterClass" type="hidden" name="studentClass"><input id="filterSection" type="hidden" name="section"></div>
+				<div class="field"><label for="filterSubject">Subject</label><select id="filterSubject" name="subject"><option value="">All subjects</option></select></div>
+				<% if (admin) { %><div class="field"><label for="filterTeacher">Teacher</label><select id="filterTeacher" name="teacherId"><option value="">All teachers</option><% teachers.forEach(teacher => { %><option value="<%= teacher.id %>" <%= filters.teacherId === teacher.id ? 'selected' : '' %>><%= teacher.name %></option><% }) %></select></div><% } %>
+			</div>
+			<div class="form-actions"><a class="button secondary" href="/homework/register">Clear</a><button class="button" type="submit">Apply filters</button></div>
+		</form>
+		<div class="table-tools"><span>Showing <%= totalRecords ? (currentPage - 1) * pageSize + 1 : 0 %>–<%= Math.min(currentPage * pageSize, totalRecords) %> of <%= totalRecords %> entr<%= totalRecords === 1 ? 'y' : 'ies' %></span></div>
+		<div class="table-wrap">
+			<table>
+				<thead><tr><th>Date / Weekday</th><th>Class / Section</th><th>Subject</th><th>Teacher</th><th>Copies checked</th><th>Homework given date(s)</th><th>Absent students / count</th><th>Remarks</th><th>Verified</th><th>Actions</th></tr></thead>
+				<tbody>
+				<% if (!records.length) { %><tr><td class="empty" colspan="10">No register entries match these filters.</td></tr><% } %>
+				<% records.forEach(record => { %>
+					<tr>
+						<td><strong><%= record.entryDateBs %></strong><span class="subtext"><%= record.entryDateAd ? new Date(`${record.entryDateAd}T12:00:00Z`).toLocaleDateString('en-US', { weekday:'long', timeZone:'UTC' }) : '' %></span></td>
+						<td><%= record.studentClass %><span class="subtext">Section <%= record.section %></span></td>
+						<td><%= record.subject %></td>
+						<td><%= record.teacherName %></td>
+						<td><strong><%= record.copiesChecked %>/<%= record.totalStudents %></strong><span class="subtext">checked / total students</span></td>
+						<td><%= (record.homeworkGivenDates || []).join(', ') %></td>
+						<td><span class="count"><%= record.absentCount %></span><% if (record.absentStudents?.length) { %><span class="subtext"><%= record.absentStudents.map(student => student.name).join(', ') %></span><% } %></td>
+						<td><%= record.remarks || '—' %></td>
+						<td><% if (record.verified) { %><span class="status verified">✓ Verified</span><span class="subtext"><%= record.verifierName %><% if (record.verifiedAt) { %> · <%= new Date(record.verifiedAt).toLocaleDateString() %><% } %></span><% } else { %><span class="status">Pending</span><% } %></td>
+						<td><div class="row-actions">
+							<% if (!record.verified && (admin || String(record.teacherId) === String(currentUserId))) { %><a class="button secondary small" href="/homework/register/<%= record._id %>/edit">Edit</a><% } %>
+							<% if (admin && !record.verified) { %><form class="inline-form" method="post" action="/homework/register/<%= record._id %>/verify"><button class="button small" type="submit">Verify</button></form><% } %>
+							<% if (!record.verified && (admin || String(record.teacherId) === String(currentUserId))) { %><form class="inline-form" method="post" action="/homework/register/<%= record._id %>/delete" onsubmit="return confirm('Delete this unverified entry?')"><button class="button danger small" type="submit">Delete</button></form><% } %>
+						</div></td>
+					</tr>
+				<% }) %>
+				</tbody>
+			</table>
+		</div>
+		<% if (totalPages > 1) { %>
+		<nav class="pagination" aria-label="Register pages">
+			<span>Page <%= currentPage %> of <%= totalPages %></span>
+			<div class="page-controls">
+				<% if (currentPage > 1) { %><a class="page-link" href="/homework/register?<%= paginationQuery ? `${paginationQuery}&` : '' %>page=<%= currentPage - 1 %>">Previous</a><% } else { %><span class="page-link disabled">Previous</span><% } %>
+				<% paginationPages.forEach(page => { %><a class="page-link <%= page === currentPage ? 'active' : '' %>" href="/homework/register?<%= paginationQuery ? `${paginationQuery}&` : '' %>page=<%= page %>" <%= page === currentPage ? 'aria-current="page"' : '' %>><%= page %></a><% }) %>
+				<% if (currentPage < totalPages) { %><a class="page-link" href="/homework/register?<%= paginationQuery ? `${paginationQuery}&` : '' %>page=<%= currentPage + 1 %>">Next</a><% } else { %><span class="page-link disabled">Next</span><% } %>
+			</div>
+		</nav>
+		<% } %>
+	</section>
+</main>
+</div>
+<%- include('../partials/mobile-bottom-nav') %>
+<script src="https://nepalidatepicker.sajanmaharjan.com.np/v5/nepali.datepicker/js/nepali.datepicker.v5.0.6.min.js"></script>
+<script>
+(() => {
+	const classOptions = <%- classOptionsJson %>;
+	const initialEntry = <%- JSON.stringify(editing ? {
+		studentClass: editing.studentClass,
+		section: editing.section,
+		subject: editing.subject,
+		absentIds: (editing.absentStudents || []).map(student => String(student.studentRecordId))
+	} : {}).replace(/</g, '\\u003c') %>;
+	const filterState = <%- JSON.stringify(filters).replace(/</g, '\\u003c') %>;
+	const editing = <%= editing ? 'true' : 'false' %>;
+	const byId = id => document.getElementById(id);
+	const key = value => String(value || '').trim().toLocaleLowerCase();
+	const fillOptions = (select, values, placeholder, selected = '') => {
+		select.innerHTML = '';
+		const first = document.createElement('option');
+		first.value = '';
+		first.textContent = placeholder;
+		select.appendChild(first);
+		values.forEach(value => {
+			const option = document.createElement('option');
+			option.value = value;
+			option.textContent = value;
+			option.selected = key(value) === key(selected);
+			select.appendChild(option);
+		});
+	};
+	const classSectionSelect = byId('classSection');
+	const classInput = byId('studentClass');
+	const sectionSelect = byId('section');
+	const subjectSelect = byId('subject');
+	const classSectionOptions = classOptions.flatMap((classItem, classIndex) => classItem.sections.map((section, sectionIndex) => ({
+		studentClass: classItem.studentClass,
+		section: section.name,
+		value: `${classIndex}-${sectionIndex}`,
+		label: `${classItem.studentClass}-${section.name}`,
+		subjects: section.subjects
+	})));
+	const selectedEntry = classSectionOptions.find(option =>
+		key(option.studentClass) === key(initialEntry.studentClass)
+		&& key(option.section) === key(initialEntry.section)
+	);
+	const fillClassSectionOptions = (select, placeholder, selectedValue = '') => {
+		select.innerHTML = '';
+		const first = document.createElement('option');
+		first.value = '';
+		first.textContent = placeholder;
+		select.appendChild(first);
+		classSectionOptions.forEach(option => {
+			const item = document.createElement('option');
+			item.value = option.value;
+			item.textContent = option.label;
+			item.selected = option.value === selectedValue;
+			select.appendChild(item);
+		});
+	};
+	const findSelectedClassSection = select => classSectionOptions.find(option => option.value === select.value);
+	const updateEntrySubjects = (selectedSubject = '') => {
+		const selected = findSelectedClassSection(classSectionSelect);
+		fillOptions(subjectSelect, selected ? selected.subjects : [], 'Select subject', selectedSubject);
+		subjectSelect.disabled = !selected;
+	};
+	fillClassSectionOptions(classSectionSelect, 'Select class / section', selectedEntry?.value || '');
+	if (selectedEntry) {
+		classInput.value = selectedEntry.studentClass;
+		sectionSelect.value = selectedEntry.section;
+	}
+	classSectionSelect.addEventListener('change', () => {
+		const selected = findSelectedClassSection(classSectionSelect);
+		classInput.value = selected?.studentClass || '';
+		sectionSelect.value = selected?.section || '';
+		loadStudents([]);
+		updateEntrySubjects();
+	});
+	updateEntrySubjects(initialEntry.subject || '');
+
+	const filterClassSectionSelect = byId('filterClassSection');
+	const filterClassInput = byId('filterClass');
+	const filterSectionInput = byId('filterSection');
+	const filterSubject = byId('filterSubject');
+	const selectedFilter = classSectionOptions.find(option =>
+		key(option.studentClass) === key(filterState.studentClass)
+		&& key(option.section) === key(filterState.section)
+	);
+	fillClassSectionOptions(filterClassSectionSelect, 'All classes / sections', selectedFilter?.value || '');
+	const updateFilterSubjects = (selectedSubject = '') => {
+		const selected = findSelectedClassSection(filterClassSectionSelect);
+		const subjects = selected
+			? selected.subjects
+			: classOptions.flatMap(classItem => classItem.sections.flatMap(sectionItem => sectionItem.subjects));
+		fillOptions(filterSubject, [...new Set(subjects)], 'All subjects', selectedSubject);
+	};
+	if (selectedFilter) {
+		filterClassInput.value = selectedFilter.studentClass;
+		filterSectionInput.value = selectedFilter.section;
+	}
+	filterClassSectionSelect.addEventListener('change', () => {
+		const selected = findSelectedClassSection(filterClassSectionSelect);
+		filterClassInput.value = selected?.studentClass || '';
+		filterSectionInput.value = selected?.section || '';
+		updateFilterSubjects();
+	});
+	updateFilterSubjects(filterState.subject || '');
+
+	const studentList = byId('studentList');
+	const absentCount = byId('absentCount');
+	const classStudentCount = byId('classStudentCount');
+	let rosterRequest = 0;
+	async function loadStudents(selectedIds) {
+		const requestId = ++rosterRequest;
+		const studentClass = classInput.value;
+		const section = sectionSelect.value;
+		if (!studentClass || !section) {
+			classStudentCount.textContent = '—';
+			studentList.innerHTML = '<div class="empty-students">Select a class and section to load students.</div>';
+			updateAbsentCount();
+			return;
+		}
+		classStudentCount.textContent = 'Loading…';
+		studentList.innerHTML = '<div class="empty-students">Loading students…</div>';
+		try {
+			const response = await fetch(`/homework/register/students?studentClass=${encodeURIComponent(studentClass)}&section=${encodeURIComponent(section)}`, { headers: { Accept:'application/json' } });
+			const payload = await response.json();
+			if (requestId !== rosterRequest) return;
+			if (!response.ok) throw new Error(payload.message || 'Unable to load this class roster.');
+			classStudentCount.textContent = String(payload.students.length);
+			studentList.replaceChildren();
+			if (!payload.students.length) {
+				studentList.innerHTML = '<div class="empty-students">No students found for this class and section.</div>';
+				updateAbsentCount();
+				return;
+			}
+			payload.students.forEach(student => {
+				const label = document.createElement('label');
+				label.className = 'student-option';
+				const checkbox = document.createElement('input');
+				checkbox.type = 'checkbox';
+				checkbox.name = 'absentStudentIds';
+				checkbox.value = student.id;
+				checkbox.checked = selectedIds.includes(student.id);
+				checkbox.addEventListener('change', updateAbsentCount);
+				const text = document.createElement('span');
+				text.textContent = student.name;
+				const meta = document.createElement('span');
+				meta.className = 'student-meta';
+				meta.textContent = [student.roll !== '' ? `Roll ${student.roll}` : '', student.reg ? `Reg ${student.reg}` : ''].filter(Boolean).join(' · ');
+				text.appendChild(meta);
+				label.append(checkbox, text);
+				studentList.appendChild(label);
+			});
+			updateAbsentCount();
+		} catch (error) {
+			if (requestId !== rosterRequest) return;
+			classStudentCount.textContent = '—';
+			studentList.replaceChildren();
+			const message = document.createElement('div');
+			message.className = 'empty-students';
+			message.textContent = error.message;
+			studentList.appendChild(message);
+		}
+	}
+	function updateAbsentCount() {
+		absentCount.textContent = String(studentList.querySelectorAll('input[name="absentStudentIds"]:checked').length);
+	}
+	if (editing) loadStudents(initialEntry.absentIds || []);
+
+	const hiddenDates = byId('givenDateHidden');
+	const chips = byId('givenDateChips');
+	const dateInput = byId('givenDateInput');
+	function renderGivenDates() {
+		chips.replaceChildren();
+		hiddenDates.querySelectorAll('input[name="homeworkGivenDates"]').forEach(input => {
+			const chip = document.createElement('span');
+			chip.className = 'date-chip';
+			chip.append(document.createTextNode(input.value));
+			const remove = document.createElement('button');
+			remove.type = 'button';
+			remove.setAttribute('aria-label', `Remove date ${input.value}`);
+			remove.textContent = '×';
+			remove.addEventListener('click', () => { input.remove(); renderGivenDates(); });
+			chip.appendChild(remove);
+			chips.appendChild(chip);
+		});
+	}
+	byId('addGivenDate').addEventListener('click', () => {
+		const date = dateInput.value.trim();
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { dateInput.focus(); return; }
+		if (![...hiddenDates.querySelectorAll('input')].some(input => input.value === date)) {
+			const hidden = document.createElement('input');
+			hidden.type = 'hidden';
+			hidden.name = 'homeworkGivenDates';
+			hidden.value = date;
+			hiddenDates.appendChild(hidden);
+			renderGivenDates();
+		}
+		dateInput.value = '';
+	});
+	renderGivenDates();
+	byId('registerForm').addEventListener('submit', event => {
+		if (!hiddenDates.querySelector('input[name="homeworkGivenDates"]')) {
+			event.preventDefault();
+			alert('Add at least one homework-given date.');
+		}
+	});
+
+	document.querySelectorAll('.nepali-date').forEach(input => {
+		if (typeof input.nepaliDatePicker === 'function') input.nepaliDatePicker({ dateFormat:'YYYY-MM-DD', language:'en' });
+		else if (typeof input.NepaliDatePicker === 'function') input.NepaliDatePicker({ dateFormat:'YYYY-MM-DD', language:'english' });
+	});
+	const entryDateInput = byId('entryDateBs');
+	const weekday = byId('entryWeekday');
+	async function updateWeekday() {
+		const dateBs = entryDateInput.value.trim();
+		if (!dateBs) { weekday.textContent = ''; return; }
+		weekday.textContent = 'Checking weekday…';
+		try {
+			const response = await fetch(`/homework/register/date-info?dateBs=${encodeURIComponent(dateBs)}`, { headers: { Accept:'application/json' } });
+			const payload = await response.json();
+			if (!response.ok) throw new Error(payload.message || 'Invalid date');
+			weekday.textContent = payload.weekday;
+		} catch (error) {
+			weekday.textContent = error.message;
+		}
+	}
+	entryDateInput.addEventListener('change', updateWeekday);
+	entryDateInput.addEventListener('input', updateWeekday);
+	updateWeekday();
+})();
+</script>
+</body>
+</html>

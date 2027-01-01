@@ -745,6 +745,7 @@
                 grid-template-columns: repeat(5, minmax(0, 1fr));
                 gap: 6px;
             }
+            .mobile-app-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
             .mobile-app-tile {
                 display: flex;
@@ -780,6 +781,7 @@
             .mobile-app-tile:nth-child(5n + 3) .mobile-app-icon { background: #3566a0; }
             .mobile-app-tile:nth-child(5n + 4) .mobile-app-icon { background: #bd8a2b; }
             .mobile-app-tile:nth-child(5n) .mobile-app-icon { background: #397f83; }
+            .mobile-app-tile:nth-child(6) .mobile-app-icon { background: #1e3a8a; }
 
             .mobile-app-name {
                 display: -webkit-box;
@@ -1156,6 +1158,9 @@
                 </a>
                 <a class="mobile-app-tile" data-app-link data-search="question format question paper" href="/admin/subject" aria-label="Question Format">
                     <span class="mobile-app-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span><span class="mobile-app-name">Question Format</span>
+                </a>
+                <a class="mobile-app-tile" data-app-link data-search="homework register notebook checking" href="/homework/register" aria-label="Homework Register">
+                    <span class="mobile-app-icon"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></span><span class="mobile-app-name">Homework Register</span>
                 </a>
             </div>
         </section>

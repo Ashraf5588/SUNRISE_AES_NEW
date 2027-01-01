@@ -89,6 +89,7 @@ const buildClassOptions = async (user) => {
 				.sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: 'base' }))
 		}));
 };
+exports.buildClassOptions = buildClassOptions;
 
 const validateHomeworkFields = (body, classOptions) => {
 	const studentClass = normalize(body.studentClass);
