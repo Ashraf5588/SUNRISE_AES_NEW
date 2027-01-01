@@ -25,7 +25,11 @@ const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema"
 const { calculateStudentGpaForMarksheetType } = require("../utils/overallGpaGradeReport");
 const { calculatePreprimaryGpa } = require("../utils/preprimaryGpa");
 const { calculatePrimaryGpa } = require("../utils/primaryGpa");
-const { calculateGradeCounterGP } = require("../utils/gradeCounter");
+const {
+  calculateGradeCounterGP,
+  resolveGradeCounterTerminal
+} = require("../utils/gradeCounter");
+const { summarizeStudentsPassingAllSubjects } = require("../utils/classPassRate");
 const { classSchema, subjectSchema,terminalSchema,newsubjectSchema } = require("../model/adminschema");
 const {examSchema}= require("../model/examschema");
 const { name } = require("ejs");
@@ -1540,6 +1544,39 @@ failcountpersection.forEach((item)=>{
         }
       }
     });
+    const requiredSubjectsByClass = new Map();
+    const addRequiredSubject = (classKey, subjectName) => {
+      const subjectKey = normalizeSubjectName(subjectName);
+      if (!classKey || !subjectKey) return;
+      if (!requiredSubjectsByClass.has(classKey)) requiredSubjectsByClass.set(classKey, new Map());
+      if (!requiredSubjectsByClass.get(classKey).has(subjectKey)) {
+        requiredSubjectsByClass.get(classKey).set(subjectKey, String(subjectName).trim());
+      }
+    };
+    subjects.forEach(config => {
+      if (String(config.subjectType || '').toLowerCase() === 'optional') return;
+      addRequiredSubject(comparisonClassKey(config.forClass), config.newsubject);
+    });
+    uniqueExamMarks.forEach(record => {
+      const classKey = comparisonClassKey(record.studentClass);
+      const subjectKey = normalizeSubjectName(record.subject);
+      if (optionalSubjectsByClass.get(classKey)?.has(subjectKey)) return;
+      addRequiredSubject(classKey, record.subject);
+    });
+    const optionalAssignmentsByStudent = new Map();
+    optionalAssignments.forEach(assignment => {
+      const registrationNumber = String(assignment.reg || '').trim();
+      if (!registrationNumber) return;
+      const assignmentKey = JSON.stringify([
+        comparisonClassKey(assignment.studentClass),
+        normalizeSubjectName(assignment.section),
+        registrationNumber
+      ]);
+      optionalAssignmentsByStudent.set(
+        assignmentKey,
+        new Set((assignment.optionalSubjects || []).map(normalizeSubjectName))
+      );
+    });
     const optionalMarksByTerminalClassSectionSubjectStudent = new Map();
     uniqueExamMarks.forEach(record => {
       const registrationNumber = String(record.reg || '').trim();
@@ -1621,6 +1658,80 @@ failcountpersection.forEach((item)=>{
             avgWeighted: totalMarks
           };
         });
+      });
+    });
+    comparisonGroups.forEach(group => {
+      const classKey = comparisonClassKey(group.classKey);
+      const groupRoster = activeStudentKeys.filter(student =>
+        comparisonClassKey(student.studentClass) === classKey
+        && (group.section === 'All Sections'
+          || normalizeSubjectName(student.section || 'Unassigned') === normalizeSubjectName(group.section))
+      );
+      const requiredSubjectKeys = new Set(requiredSubjectsByClass.get(classKey)?.keys() || []);
+
+      Object.keys(group.terminals).forEach(terminalName => {
+        const subjectResults = [];
+        const selectedSubjectKey = subject ? normalizeSubjectName(subject) : '';
+        const roster = groupRoster.filter(student => {
+          if (!selectedSubjectKey) return true;
+          const studentKey = JSON.stringify([
+            classKey,
+            normalizeSubjectName(student.section),
+            String(student.reg || '').trim()
+          ]);
+          const assignedOptionalSubjects = optionalAssignmentsByStudent.get(studentKey);
+          const isOptionalSubject = optionalSubjectsByClass.get(classKey)?.has(selectedSubjectKey);
+          return !isOptionalSubject || assignedOptionalSubjects?.has(selectedSubjectKey);
+        });
+
+        roster.forEach(student => {
+          const registrationNumber = String(student.reg || '').trim();
+          const studentAssignmentKey = JSON.stringify([
+            classKey,
+            normalizeSubjectName(student.section),
+            registrationNumber
+          ]);
+          const expectedSubjectKeys = new Set(requiredSubjectKeys);
+          (optionalAssignmentsByStudent.get(studentAssignmentKey) || []).forEach(subjectKey => {
+            if (optionalSubjectsByClass.get(classKey)?.has(subjectKey)) {
+              expectedSubjectKeys.add(subjectKey);
+            }
+          });
+          if (selectedSubjectKey) {
+            expectedSubjectKeys.clear();
+            if (roster.length && (requiredSubjectKeys.has(selectedSubjectKey)
+              || optionalAssignmentsByStudent.get(studentAssignmentKey)?.has(selectedSubjectKey))) {
+              expectedSubjectKeys.add(selectedSubjectKey);
+            }
+          }
+
+          expectedSubjectKeys.forEach(subjectKey => {
+            const recordKey = JSON.stringify([
+              terminalName,
+              classKey,
+              normalizeSubjectName(student.section),
+              subjectKey,
+              registrationNumber
+            ]);
+            const record = optionalMarksByTerminalClassSectionSubjectStudent.get(recordKey);
+            const subjectConfig = comparisonSubjectConfigs.get(JSON.stringify([classKey, subjectKey]))
+              || optionalSubjectsByClass.get(classKey)?.get(subjectKey)
+              || optionalSubjectsByName.get(subjectKey);
+            const passMarks = resolveComparisonPassMarks(record, subjectConfig);
+            const marks = record ? getComparableTheoryMarks(record) : 0;
+            subjectResults.push({
+              studentKey: registrationNumber,
+              passed: Boolean(record && passMarks !== null
+                && hasPassedComparisonTheory(record, marks, passMarks))
+            });
+          });
+        });
+
+        if (!group.overallPassByTerminal) group.overallPassByTerminal = {};
+        group.overallPassByTerminal[terminalName] = summarizeStudentsPassingAllSubjects(
+          roster.map(student => student.reg),
+          subjectResults
+        );
       });
     });
     const comparisonData = [...comparisonGroups.values()]
@@ -5344,7 +5455,9 @@ function isSecondary(cls) {
 
 exports.getGradeCounter = async (req, res) => {
     try {
-    const { terminal, academicYear, filterSubject, calcMode, classFilter, sectionFilter } = req.query;
+    const { academicYear, filterSubject, calcMode, classFilter, sectionFilter } = req.query;
+    const requestedTerminal = String(req.query.terminal || '').trim();
+    const hasTerminalQuery = Object.prototype.hasOwnProperty.call(req.query, 'terminal');
 
     const classSectionList = await studentClass.find({}, {
         studentClass: 1,
@@ -5367,7 +5480,6 @@ exports.getGradeCounter = async (req, res) => {
 
         // Build filter
         let filter = {};
-        if (terminal) filter.terminal = terminal;
         if (academicYear) filter.academicYear = academicYear;
     if (classFilter && classFilter !== 'all') {
       const normalizedClass = normalizeClassName(classFilter);
@@ -5383,6 +5495,20 @@ exports.getGradeCounter = async (req, res) => {
 
         // Get the exam model
         const Exammodel = await getSlipModel();
+        const terminalOptions = [...new Set((await Exammodel.distinct('terminal', filter))
+          .map(value => String(value || '').trim())
+          .filter(Boolean))]
+          .sort((a, b) => {
+            if (a.toUpperCase() === 'FIRST') return -1;
+            if (b.toUpperCase() === 'FIRST') return 1;
+            return a.localeCompare(b);
+          });
+        const terminal = resolveGradeCounterTerminal(
+          requestedTerminal,
+          hasTerminalQuery,
+          terminalOptions
+        );
+        if (terminal) filter.terminal = terminal;
 
         // Fetch all exam marks
         const examMarks = await Exammodel.find(filter).lean();
@@ -5420,11 +5546,11 @@ exports.getGradeCounter = async (req, res) => {
                 gradeData: {},
                 subjectList: [],
                 classList: [],
-                terminals: [],
+                terminals: terminalOptions,
                 years: [],
                 availableClasses,
                 classSectionMap,
-                selectedTerminal: terminal || '',
+                selectedTerminal: terminal,
                 selectedYear: academicYear || '',
                 filterSubject: filterSubject || '',
                 classFilter: classFilter || 'all',
@@ -5436,7 +5562,7 @@ exports.getGradeCounter = async (req, res) => {
         // Get all subjects for filter
         const subjectList = await Exammodel.distinct('subject', filter);
         const classList = await Exammodel.distinct('studentClass', filter);
-        const terminals = await Exammodel.distinct('terminal', filter);
+        const terminals = terminalOptions;
         const years = await Exammodel.distinct('academicYear', filter);
 
         // Process grade data

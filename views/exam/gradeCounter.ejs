@@ -361,10 +361,10 @@
             <div class="header-controls">
                 <form method="GET" action="/gradecounter" style="display: contents;">
                     <select name="terminal">
-                        <option value="">All Terminals</option>
+                        <option value="" <%= !selectedTerminal ? 'selected' : '' %>>All Terminals</option>
                         <% if (terminals && terminals.length > 0) { %>
                             <% terminals.forEach(t => { %>
-                                <option value="<%= t %>" <%= selectedTerminal === t ? 'selected' : '' %>><%= t %></option>
+                                <option value="<%= t %>" <%= String(selectedTerminal || '') === String(t) ? 'selected' : '' %>><%= t %></option>
                             <% }) %>
                         <% } %>
                     </select>

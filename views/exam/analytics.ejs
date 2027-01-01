@@ -1377,17 +1377,10 @@
       <%
         const chartSubjects = group.subjects.filter(subjectName => !selectedSubject || selectedSubject === 'all' || selectedSubject === subjectName);
         const terminalPassSummaries = comparisonTerminals.map(terminalName => {
-          let totalPass = 0;
-          let totalStudents = 0;
-          chartSubjects.forEach(subjectName => {
-            const row = group.terminals[terminalName]?.[subjectName];
-            if (!row) return;
-            totalPass += Number(row.pass) || 0;
-            totalStudents += Number(row.totalStudents) || 0;
-          });
+          const summary = group.overallPassByTerminal?.[terminalName];
           return {
             name: terminalName,
-            passPercent: totalStudents ? (totalPass / totalStudents) * 100 : null
+            passPercent: summary?.totalStudents ? Number(summary.passPercent) : null
           };
         });
         const chartData = {

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {
   calculateGradeCounterGP,
+  resolveGradeCounterTerminal,
   shouldUseTheoryOnlyGrade
 } = require('../utils/gradeCounter');
 
@@ -88,4 +89,12 @@ test('primary practical-only mode uses the average worksheet grade point', () =>
     theoryFullMarks: 100,
     worksheetGrades: ['A+', 'B']
   }), 3.4);
+});
+
+test('grade counter defaults to FIRST and preserves explicit all-terminal selection', () => {
+  const terminals = ['', 'SECOND', 'FIRST'];
+  assert.equal(resolveGradeCounterTerminal('', false, terminals), 'FIRST');
+  assert.equal(resolveGradeCounterTerminal('', true, terminals), '');
+  assert.equal(resolveGradeCounterTerminal('SECOND', true, terminals), 'SECOND');
+  assert.equal(resolveGradeCounterTerminal('UNKNOWN', true, terminals), 'FIRST');
 });

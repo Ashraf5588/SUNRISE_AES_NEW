@@ -4,6 +4,20 @@ function shouldUseTheoryOnlyGrade(calcMode, examMode) {
     && String(examMode || '').toUpperCase() === 'THEORY_ONLY';
 }
 
+function resolveGradeCounterTerminal(requestedTerminal, hasTerminalQuery, terminalOptions) {
+  const options = (terminalOptions || [])
+    .map(value => String(value || '').trim())
+    .filter(Boolean);
+  const firstTerminal = options.find(value => value.toUpperCase() === 'FIRST')
+    || options[0]
+    || '';
+  const requested = String(requestedTerminal || '').trim();
+
+  if (!hasTerminalQuery) return firstTerminal;
+  if (!requested) return '';
+  return options.includes(requested) ? requested : firstTerminal;
+}
+
 const worksheetGradePoints = {
   'A+': 4,
   A: 3.6,
@@ -100,5 +114,6 @@ module.exports = {
   calculateGradeCounterGP,
   getPercentageGradePoint,
   getWorksheetGradePoint,
+  resolveGradeCounterTerminal,
   shouldUseTheoryOnlyGrade
 };
