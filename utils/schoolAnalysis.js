@@ -8,7 +8,7 @@ function isStudentAbsentFromRecords(subjects, {
   subjectHasPractical = () => false
 } = {}) {
   const relevantSubjects = (subjects || []).filter(isRelevantSubject);
-  return relevantSubjects.length > 0 && relevantSubjects.every(subject =>
+  return relevantSubjects.some(subject =>
     String(subject.status || '').trim().toUpperCase() === 'ABSENT'
     && isZeroMark(subject.theoryMarks)
     && (!subjectHasPractical(subject) || isZeroMark(subject.practicalMarks))

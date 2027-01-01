@@ -4559,6 +4559,7 @@ exports.schoolanalysis = async (req, res, next) => {
                 classAnalytics: [],
                 analysisType: 'both',
                 classSubjects: [],
+                optionalSubjectSummary: [],
                 terminal: terminal || '',
                 academicYear: academicYear || '',
                 hasData: false,
@@ -4647,16 +4648,82 @@ exports.schoolanalysis = async (req, res, next) => {
         const optionalAssignments = await OptionalSubStudent.find({
             studentClass: { $in: [...new Set(Object.values(classAliases).flat())] },
             academicYear: String(academicYear)
-        }).select('reg studentClass section optionalSubjects').lean();
-        const assignmentsByClassAndStudent = new Map();
+        }).select('reg name studentClass section optionalSubjects').lean();
+        const assignmentsByClassSectionAndName = new Map();
+        const assignmentsByClassSectionAndReg = new Map();
+        const addAssignedOptionalSubjects = (map, key, subjects) => {
+            if (!map.has(key)) map.set(key, new Set());
+            subjects.forEach(subject => map.get(key).add(subject));
+        };
+        const optionalSubjectRosterByClass = new Map();
+        classes.forEach(classNum => {
+            const configuredSubjects = subjectConfigByClass.get(classNum) || new Map();
+            const optionalRoster = new Map([...configuredSubjects.entries()]
+                .filter(([, config]) => String(config.subjectType || '').toLowerCase() === 'optional')
+                .map(([subjectName, config]) => [
+                    subjectName,
+                    { subject: config.subject, students: new Map() }
+                ]));
+            if (classNum === '9' || classNum === '10') {
+                ['OPT.MATH', 'O.MATH', 'ENV.SCIENCE', 'E.SCIENCE'].forEach(subject => {
+                    const subjectName = normalizeAnalysisSubject(subject);
+                    if (!optionalRoster.has(subjectName)) {
+                        optionalRoster.set(subjectName, { subject, students: new Map() });
+                    }
+                });
+            }
+            optionalSubjectRosterByClass.set(classNum, optionalRoster);
+        });
         optionalAssignments.forEach(assignment => {
             const classNum = classes.find(value =>
                 classAliases[value].some(alias => normalizeClassName(alias) === normalizeClassName(assignment.studentClass))
             );
             if (!classNum) return;
-            const key = `${classNum}|${normalizeSubjectName(assignment.section)}|${String(assignment.reg || '').trim()}`;
-            assignmentsByClassAndStudent.set(key, new Set((assignment.optionalSubjects || []).map(normalizeAnalysisSubject)));
+            const sectionName = normalizeSubjectName(assignment.section);
+            const studentName = String(assignment.name || '').trim();
+            const normalizedName = normalizeSubjectName(studentName);
+            const registrationNumber = String(assignment.reg || '').trim();
+            const assignedSubjects = [...new Set((assignment.optionalSubjects || []).map(normalizeAnalysisSubject))];
+            if (normalizedName) {
+                addAssignedOptionalSubjects(
+                    assignmentsByClassSectionAndName,
+                    JSON.stringify([classNum, sectionName, normalizedName]),
+                    assignedSubjects
+                );
+            }
+            if (registrationNumber) {
+                addAssignedOptionalSubjects(
+                    assignmentsByClassSectionAndReg,
+                    JSON.stringify([classNum, sectionName, registrationNumber]),
+                    assignedSubjects
+                );
+            }
+
+            const subjectRoster = optionalSubjectRosterByClass.get(classNum);
+            assignedSubjects.forEach(subjectName => {
+                const subjectData = subjectRoster.get(subjectName);
+                if (!subjectData) return;
+                const studentIdentity = JSON.stringify([
+                    sectionName,
+                    normalizedName || registrationNumber
+                ]);
+                const displayName = studentName
+                    ? `${studentName}${assignment.section ? ` (${assignment.section})` : ''}`
+                    : registrationNumber;
+                subjectData.students.set(studentIdentity, displayName);
+            });
         });
+        const optionalSubjectSummary = classes.flatMap(classNum =>
+            [...optionalSubjectRosterByClass.get(classNum).values()]
+                .filter(subjectData => subjectData.students.size > 0)
+                .map(subjectData => ({
+                    classNum,
+                    className: getClassName(classNum),
+                    subject: subjectData.subject,
+                    totalStudents: subjectData.students.size,
+                    studentNames: [...subjectData.students.values()].sort((a, b) => a.localeCompare(b))
+                }))
+        );
 
         const allClassValues = [...new Set(Object.values(classAliases).flat())];
         const classNumberByValue = new Map(
@@ -4730,9 +4797,17 @@ exports.schoolanalysis = async (req, res, next) => {
                     optionalSubjects.add(normalizeAnalysisSubject(subject));
                 });
             }
-            const selectedOptionalForStudent = student => assignmentsByClassAndStudent.get(
-                `${classNum}|${normalizeSubjectName(student.section)}|${String(student.reg || '').trim()}`
-            ) || new Set();
+            const selectedOptionalForStudent = student => {
+                const sectionName = normalizeSubjectName(student.section);
+                const normalizedName = normalizeSubjectName(student.name);
+                const nameKey = JSON.stringify([classNum, sectionName, normalizedName]);
+                if (normalizedName && assignmentsByClassSectionAndName.has(nameKey)) {
+                    return assignmentsByClassSectionAndName.get(nameKey);
+                }
+                const registrationNumber = String(student.reg || '').trim();
+                const regKey = JSON.stringify([classNum, sectionName, registrationNumber]);
+                return assignmentsByClassSectionAndReg.get(regKey) || new Set();
+            };
             const practicalSubjects = selectedPracticalByClass.get(classNum) || new Set();
             const configuredMarksheetType = marksheetTypeByClass.get(classNum) || 'auto';
             const marksheetType = configuredMarksheetType !== 'auto'
@@ -4898,6 +4973,7 @@ exports.schoolanalysis = async (req, res, next) => {
             classAnalytics,
             analysisType,
             classSubjects,
+            optionalSubjectSummary,
             terminal,
             academicYear,
             hasData: true,
@@ -4912,6 +4988,7 @@ exports.schoolanalysis = async (req, res, next) => {
             groupAnalytics: [],
             classAnalytics: [],
             classSubjects: [],
+            optionalSubjectSummary: [],
             analysisType: req.query.analysisType || 'both',
             terminal: req.query.terminal || '',
             academicYear: req.query.academicYear || '',

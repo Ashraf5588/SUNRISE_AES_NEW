@@ -5,10 +5,10 @@ const {
   isStudentAbsentFromRecords
 } = require('../utils/schoolAnalysis');
 
-test('only explicitly absent zero-mark subjects make a student absent', () => {
+test('an explicit zero-mark ABSENT in any relevant subject makes a student absent', () => {
   assert.equal(isStudentAbsentFromRecords([
     { status: 'ABSENT', theoryMarks: 0, practicalMarks: 0 },
-    { status: 'ABSENT', theoryMarks: 0.000001, practicalMarks: 0 }
+    { status: 'PRESENT', theoryMarks: 40, practicalMarks: 0 }
   ], { subjectHasPractical: () => true }), true);
 
   assert.equal(isStudentAbsentFromRecords([
@@ -17,6 +17,15 @@ test('only explicitly absent zero-mark subjects make a student absent', () => {
   assert.equal(isStudentAbsentFromRecords([
     { status: 'ABSENT', theoryMarks: 5, practicalMarks: 0 }
   ]), false);
+  assert.equal(isStudentAbsentFromRecords([
+    { status: 'ABSENT', theoryMarks: 0.000001 }
+  ]), true);
+  assert.equal(isStudentAbsentFromRecords([
+    { subject: 'Required', status: 'PRESENT', theoryMarks: 0 },
+    { subject: 'Optional', status: 'ABSENT', theoryMarks: 0 }
+  ], {
+    isRelevantSubject: subject => subject.subject !== 'Optional'
+  }), false);
 });
 
 test('school analysis grades use Grade Counter labels without D+', () => {
