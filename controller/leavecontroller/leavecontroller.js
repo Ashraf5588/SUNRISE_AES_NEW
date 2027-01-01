@@ -215,12 +215,13 @@ const getDepartmentAdmins = (users, profiles) => users.map(user => {
 		username: String(user.username || '').trim(),
 		role: getRole(user),
 		employeeCode: String(profile.employeeCode || user.employeeCode || '').trim(),
-		department: String(profile.department || user.department || '').trim()
+		department: String(profile.department || user.department || '').trim(),
+		isManager: profile.isManager === true
 	};
 }).filter(admin => admin.name);
 const getAdminDepartmentStaff = (users, profiles) => [...new Map(
 	getDepartmentAdmins(users, profiles)
-		.filter(admin => normalizeName(admin.department) === 'admin' || admin.role === 'ADMIN')
+		.filter(admin => normalizeName(admin.department) === 'admin' || admin.role === 'ADMIN' || admin.isManager)
 		.map(admin => [admin.id, admin])
 ).values()];
 const resolveDepartmentAdmin = (value, users, profiles) => {
@@ -259,7 +260,7 @@ const authorizeAssignedApprover = async (req, res, application) => {
 		res.status(403).send('Only the assigned leave approver can perform this action.');
 		return false;
 	}
-	const profiles = await Staff.find({}).select('employeeCode staffName department').lean();
+	const profiles = await Staff.find({}).select('employeeCode staffName department isManager').lean();
 	const eligibleAdmins = getAdminDepartmentStaff(users, profiles);
 	const admin = eligibleAdmins.find(candidate => candidate.id === String(user._id));
 	if (!admin || !getAssignedApprover(application, admin, eligibleAdmins)) {
@@ -357,7 +358,7 @@ exports.updateLeaveType = async (req, res) => {
 exports.leavePage = async (req, res) => {
 	try {
 		const admin = isAdmin(req.user);
-		const profiles = await Staff.find({}).select('employeeCode deviceCode staffName companyName branchName designation department section employeePhoto').lean();
+		const profiles = await Staff.find({}).select('employeeCode deviceCode staffName companyName branchName designation department section employeePhoto isManager').lean();
 		const approverUsers = await User.find({}).select('teacherName username role employeeCode department').sort({ teacherName: 1, username: 1 }).lean();
 		const currentUser = approverUsers.find(user => String(user._id) === String(req.user._id));
 		const eligibleApprovers = getAdminDepartmentStaff(approverUsers, profiles);
@@ -875,7 +876,7 @@ exports.submitLeaveApplication = [handleLeaveDocumentUpload, async (req, res) =>
 		const allocations = await getDateAllocations(startDate, endDate, { halfDay, sandwichLeave });
 		const requestedDays = totalAllocations(allocations.years);
 		if (!requestedDays) return res.status(400).send('The selected dates contain no chargeable leave days.');
-		const profiles = await Staff.find({}).select('employeeCode deviceCode staffName companyName branchName designation department section employeePhoto').lean();
+		const profiles = await Staff.find({}).select('employeeCode deviceCode staffName companyName branchName designation department section employeePhoto isManager').lean();
 		const profile = findStaffProfile(applicant, profiles);
 		const applicantLeaveFilter = getEmployeeLeaveFilter(applicant, profile);
 		const department = String(profile.department || applicant.department || '').trim();
@@ -1023,7 +1024,7 @@ exports.updateLeaveApplication = [handleLeaveDocumentUpload, async (req, res) =>
 		if (leaveType.requiresDocument && !req.file && !application.supportingDocument) return res.status(400).send('A supporting document is required for this leave type.');
 		const startDateNepali = String(bs.ADToBS(startDate) || '').trim();
 		const endDateNepali = String(bs.ADToBS(endDate) || '').trim();
-		const profiles = await Staff.find({}).select('employeeCode staffName companyName branchName designation department section').lean();
+		const profiles = await Staff.find({}).select('employeeCode staffName companyName branchName designation department section isManager').lean();
 		const profile = findStaffProfile(applicant, profiles);
 		const applicantLeaveFilter = getEmployeeLeaveFilter(applicant, profile);
 		const overlapping = await LeaveApplication.findOne({
@@ -1099,7 +1100,7 @@ exports.transferLeaveApplication = async (req, res) => {
 		const application = await LeaveApplication.findOne({ _id: req.params.id, status: 'pending' });
 		if (!application) return res.status(404).send('Pending leave application not found.');
 		if (!await authorizeAssignedApprover(req, res, application)) return;
-		const profiles = await Staff.find({}).select('employeeCode staffName companyName branchName designation department section').lean();
+		const profiles = await Staff.find({}).select('employeeCode staffName companyName branchName designation department section isManager').lean();
 		const approverUsers = await User.find({}).select('teacherName username role employeeCode department').lean();
 		const transferredApprover = resolveDepartmentAdmin(req.body.employeeId, approverUsers, profiles);
 		if (!transferredApprover) return res.status(400).send('Choose another eligible administrator to receive this leave approval.');

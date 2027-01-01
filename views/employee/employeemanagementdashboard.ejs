@@ -93,6 +93,7 @@
 		<header class="page-header">
 			<div><p class="breadcrumb">People / Human resources</p><h1>Employee dashboard</h1><p class="dashboard-asof">Showing attendance for <strong><%= dashboardDate %></strong></p></div>
 			<div class="header-actions">
+				<a class="button" href="/" title="Go back to home"><i class="fa-solid fa-house" aria-hidden="true"></i> Back to Home</a>
 				<form class="date-filter" method="get" action="/employeemanagementdashboard">
 					<label for="dashboardDateBs">Date (BS)</label>
 					<input id="dashboardDateBs" class="nepali-date-input" type="text" name="dateBs" value="<%= selectedDateBs %>" placeholder="YYYY-MM-DD" inputmode="numeric" autocomplete="off" pattern="[0-9०-९]{4}-[0-9०-९]{1,2}-[0-9०-९]{1,2}" required>
