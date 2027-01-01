@@ -8,7 +8,10 @@ const mongoose = require("mongoose");
 const TotalAttendance = mongoose.models.attendanceTotal || require("../model/totalattendanceSchema");
 const bodyParser = require("body-parser");
 const { rootDir } = require("../utils/path");
-const { getOptionalSubjectRoster } = require("../utils/optionalSubjectAnalytics");
+const {
+  getOptionalSubjectRoster,
+  prepareOptionalSubjectRecords
+} = require("../utils/optionalSubjectAnalytics");
 const {
   hasPassedComparisonTheory,
   isComparisonAbsent,
@@ -5022,11 +5025,13 @@ function processQuantumAnalysis(examMarks, subjectFullMarksMap) {
 
         // Get full marks from subject config
         let fullMarks = 0;
+        let configuredPassMarks = 0;
         
         // Try with normalized class name first
         const key1 = (normalizedCls + '||' + subject).toUpperCase();
         if (subjectFullMarksMap && subjectFullMarksMap[key1]) {
             fullMarks = subjectFullMarksMap[key1].theory || 0;
+            configuredPassMarks = subjectFullMarksMap[key1].passingMarks || 0;
         }
         
         // If not found, try with original class name
@@ -5034,6 +5039,7 @@ function processQuantumAnalysis(examMarks, subjectFullMarksMap) {
             const key2 = (cls + '||' + subject).toUpperCase();
             if (subjectFullMarksMap && subjectFullMarksMap[key2]) {
                 fullMarks = subjectFullMarksMap[key2].theory || 0;
+                configuredPassMarks = subjectFullMarksMap[key2].passingMarks || 0;
             }
         }
         
@@ -5057,7 +5063,7 @@ function processQuantumAnalysis(examMarks, subjectFullMarksMap) {
         classGroups[normalizedCls].subjects[subject].marks.push(theoryMarks);
 
         // Check pass/fail
-        const passMarks = parseFloat(record.passMarks) || 0;
+        const passMarks = parseFloat(record.passMarks) || parseFloat(configuredPassMarks) || 0;
         if (theoryMarks >= passMarks) {
             classGroups[normalizedCls].subjects[subject].passCount++;
         } else {
@@ -5212,13 +5218,26 @@ exports.quantamanalysis = async (req, res) => {
         const allClasses = await Exammodel.distinct('studentClass', filter);
         const terminals = await Exammodel.distinct('terminal', filter);
         const years = await Exammodel.distinct('academicYear', filter);
+        const optionalAcademicYears = [...new Set(examMarks
+            .map(record => String(record.academicYear || '').trim())
+            .filter(Boolean))];
+        const optionalAssignments = optionalAcademicYears.length
+            ? await OptionalSubStudent.find({ academicYear: { $in: optionalAcademicYears } })
+                .select('reg studentClass section optionalSubjects academicYear')
+                .lean()
+            : [];
+        const analysisMarks = prepareOptionalSubjectRecords(
+            examMarks,
+            subjectConfigs,
+            optionalAssignments
+        );
 
         // Process data
-        const classwiseData = processQuantumAnalysis(examMarks, subjectFullMarksMap);
+        const classwiseData = processQuantumAnalysis(analysisMarks, subjectFullMarksMap);
         let analysisData = classwiseData;
         if (viewMode === 'sectionwise') {
             const recordsByClassAndSection = new Map();
-            examMarks.forEach(record => {
+            analysisMarks.forEach(record => {
                 const className = normalizeClassName(String(record.studentClass || '').trim());
                 if (!className) return;
                 const sectionName = String(record.section || '').trim() || 'No Section';
@@ -5560,19 +5579,33 @@ exports.getGradeCounter = async (req, res) => {
         }
 
         // Get all subjects for filter
-        const subjectList = await Exammodel.distinct('subject', filter);
+        const storedSubjectList = await Exammodel.distinct('subject', filter);
         const classList = await Exammodel.distinct('studentClass', filter);
         const terminals = terminalOptions;
         const years = await Exammodel.distinct('academicYear', filter);
+        const optionalAcademicYears = [...new Set(examMarks
+          .map(record => String(record.academicYear || '').trim())
+          .filter(Boolean))];
+        const optionalAssignments = optionalAcademicYears.length
+          ? await OptionalSubStudent.find({ academicYear: { $in: optionalAcademicYears } })
+            .select('reg studentClass section optionalSubjects academicYear')
+            .lean()
+          : [];
+        const analysisMarks = prepareOptionalSubjectRecords(
+          examMarks,
+          subjectConfigs,
+          optionalAssignments
+        );
 
         // Process grade data
         const gradeData = processGradeCounter(
-          examMarks,
+          analysisMarks,
           subjectConfigMap,
           calcMode,
           configurationsByScope,
           marksheetTypeByClass
         );
+        const subjectList = [...new Set([...storedSubjectList, ...Object.keys(gradeData)])];
 
         res.render('./exam/gradeCounter', {
             title: 'Grade Counter - Subject Wise Analysis',
