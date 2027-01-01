@@ -46,6 +46,8 @@ const { get } = require("http");
 const marksheetSetup = mongoose.models.marksheetSetup || mongoose.model("marksheetSetup", marksheetsetupschemaForAdmin, "marksheetSetup");
 const TotalAttendance = mongoose.models.attendanceTotal || require("../model/totalattendanceSchema");
 const { calculateAttendanceMarks } = require("../utils/attendanceMarks");
+const { calculateFourFiveTotalPracticalMarks } = require("../utils/examMarks");
+const examConfigurationController = require("./examConfigurationController");
 
 const { BlobServiceClient } = require("@azure/storage-blob");
 const sharp = require("sharp");
@@ -401,6 +403,7 @@ exports.entryform = async (req,res,next)=>
   const {studentClass,section,subject,terminal,worksheet}= req.query;
   const marksheetSetups = await marksheetSetup.find({}).sort({ academicYear: -1 }).lean();
   const academicYear = String(req.query.academicYear || marksheetSetups[0]?.academicYear || '').trim();
+  const examConfiguration = await examConfigurationController.getExamConfiguration(req, academicYear, terminal);
   const totalAttendanceRecords = studentClass && section && terminal && academicYear
     ? await TotalAttendance.find({
         academicYear,
@@ -412,6 +415,10 @@ exports.entryform = async (req,res,next)=>
   const totalAttendanceByReg = Object.fromEntries(totalAttendanceRecords.map((record) => [String(record.reg), Number(record.presentDays) || 0]));
   const model = getSubjectModel(subject, studentClass, section, terminal);
   const theoryData = await model.find({}).lean();
+  const savedExamMarks = studentClass && section && subject && terminal && academicYear
+    ? await getSlipModel().find({ studentClass, section, subject, terminal, academicYear })
+      .select('reg terminalmarks').lean()
+    : [];
 
   // Normalize query params and use case-insensitive matching to ensure all students are returned
   const normalizedClass = String(studentClass || '').trim();
@@ -462,11 +469,11 @@ exports.entryform = async (req,res,next)=>
         configuredWorksheetCount: worksheetSetting?.totalWorksheet});
     }
     if (configuredFormType === 'entryformlocalsubject') {
-      return res.render("./exam/entryformlocalsubject",{studentData,studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,user,theoryData});
+      return res.render("./exam/entryformlocalsubject",{studentData,studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,user,theoryData,savedExamMarks,totalAttendanceByReg,examConfiguration});
     }
     if (configuredFormType === 'entryformfourfive') {
       const savedMarks = await getSlipModel().find({ subject, terminal, academicYear, studentClass, section }).select('reg status').lean();
-      return res.render("./exam/entryformfourfive",{studentData,studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,user,theoryData,savedMarks,totalAttendanceByReg});
+      return res.render("./exam/entryformfourfive",{studentData,studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,user,theoryData,savedMarks,savedExamMarks,totalAttendanceByReg,examConfiguration});
     }
     if (configuredFormType === 'entryformprimary') {
       const existingData = await getSlipModel().find({studentClass, section, subject, terminal, academicYear}).lean();
@@ -478,27 +485,27 @@ exports.entryform = async (req,res,next)=>
         totalAttendanceByReg,
         worksheet: Number(worksheet) || 1, configuredWorksheetCount: worksheetSetting?.totalWorksheet});
     }
-    return res.render("./exam/entryform",{studentData,studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,theoryData,totalAttendanceByReg});
+    return res.render("./exam/entryform",{studentData,studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,theoryData,savedExamMarks,totalAttendanceByReg,examConfiguration});
   }
 
   if(studentClass>3|| studentClass=="SIX" || studentClass=="Six" || studentClass=="six" || studentClass=="6" || studentClass=="SEVEN" || studentClass=="Seven" || studentClass=="seven" || studentClass=="7" || studentClass=="EIGHT" || studentClass=="Eight" || studentClass=="eight" || studentClass=="8" || studentClass=="NINE" || studentClass=="Nine" || studentClass=="nine" || studentClass=="9" || studentClass=="TEN" || studentClass=="Ten" || studentClass=="ten" || studentClass=="10")
   {
 
-  res.render("./exam/entryform",{studentData,studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,theoryData,totalAttendanceByReg});
+  res.render("./exam/entryform",{studentData,studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,theoryData,savedExamMarks,totalAttendanceByReg,examConfiguration});
   }
   if(studentClass=="FOUR" || studentClass=="Four" || studentClass=="four" || studentClass=="4" || studentClass=="FIVE" || studentClass=="Five" || studentClass=="five" || studentClass=="5")
   {
     if (subjectData.some((subjectRecord) => subjectRecord.subjectType === 'local'))
     {
-      res.render("./exam/entryformlocalsubject",{studentData,studentClass:studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,user,theoryData});
+      res.render("./exam/entryformlocalsubject",{studentData,studentClass:studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,user,theoryData,savedExamMarks,totalAttendanceByReg,examConfiguration});
     }
     else if(subject.toUpperCase()==="SCIENCE" || subject.toUpperCase()==="MATHEMATICS" || subject.toUpperCase()==="ENGLISH" || subject.toUpperCase()==="NEPALI" || subject.toUpperCase()==="SOCIAL" || subject.toUpperCase()==="HEALTH")
     {
     const savedMarks = await getSlipModel().find({ subject, terminal, academicYear, studentClass, section }).select('reg status').lean();
-    res.render("./exam/entryformfourfive",{studentData,studentClass:studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,user,theoryData,savedMarks,totalAttendanceByReg});
+    res.render("./exam/entryformfourfive",{studentData,studentClass:studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,user,theoryData,savedMarks,savedExamMarks,totalAttendanceByReg,examConfiguration});
     }else
     {
-      res.render("./exam/entryform",{studentData,studentClass:studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,theoryData,totalAttendanceByReg});
+      res.render("./exam/entryform",{studentData,studentClass:studentClass,section,subject,academicYear,terminal,subjectData,subjects:accessibleSubject,studentClassdata:accessibleClass,terminals, marksheetSetups,theoryData,savedExamMarks,totalAttendanceByReg,examConfiguration});
     }
   }
   else if (studentClass<=3 || studentClass=="THREE" || studentClass=="Three" || studentClass=="three" || studentClass=="3" || studentClass=="TWO" || studentClass=="Two" || studentClass=="two" || studentClass=="2" || studentClass=="ONE" || studentClass=="One" || studentClass=="one" || studentClass=="1")
@@ -544,12 +551,16 @@ exports.saveEntryform = async (req, res, next) => {
     const model = getSlipModel();
     const marksheetSetupDoc = await marksheetSetup.findOne({ academicYear: String(academicYear) }).lean();
     const terminalSetup = marksheetSetupDoc?.terminals?.find((item) => normalizeText(item.name) === normalizeText(terminal));
-    const attendanceMarks = calculateAttendanceMarks({
-      attendance: req.body.attendance,
-      workingDays: terminalSetup?.workingDays,
-      subject,
-      theoryFullMarks: req.body.theoryfullmarks
-    });
+    const examConfiguration = await examConfigurationController.getExamConfiguration(req, academicYear, terminal);
+    const attendanceMarks = examConfiguration.cas?.attendanceMarksEnabled
+      ? calculateAttendanceMarks({
+        attendance: req.body.attendance,
+        workingDays: terminalSetup?.workingDays,
+        subject,
+        theoryFullMarks: req.body.theoryfullmarks,
+        convertedMarksValue: examConfiguration.cas.attendanceConvertedMarksValue
+      })
+      : 0;
     const normalizedClass = normalizeText(studentClass);
     const mainFourFiveSubjects = new Set(['nepali', 'english', 'mathematics', 'science', 'social', 'health']);
     const classConfiguration = await mongoose.models.studentClass.findOne({
@@ -558,7 +569,13 @@ exports.saveEntryform = async (req, res, next) => {
     const isFourFiveEntryForm = classConfiguration?.entryFormType === 'entryformfourfive'
       || (['4', 'four', '5', 'five'].includes(normalizedClass) && mainFourFiveSubjects.has(normalizeText(subject)));
     const totalPracticalMarks = isFourFiveEntryForm
-      ? Number(req.body.practicalmarks) || 0
+      ? calculateFourFiveTotalPracticalMarks({
+        practicalMarks: req.body.practicalmarks,
+        attendanceMarks,
+        participationMarks: req.body.participationMarks,
+        terminalMarks: req.body.terminalmarks,
+        manualTerminalMarksEntry: examConfiguration.exam?.manualTerminalMarksEntry
+      })
       : (Number(req.body.practicalmarks) || 0)
         + attendanceMarks
         + (Number(req.body.terminalmarks) || 0)

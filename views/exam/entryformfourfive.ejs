@@ -211,7 +211,14 @@ input[type="number"] {
 </script>
 
 <% const configuredPracticalMarks = Number(subjectData?.[0]?.practical); %>
-<% const practicalFullMarks = Number.isFinite(configuredPracticalMarks) && configuredPracticalMarks >= 0 ? configuredPracticalMarks : 50; %>
+<% const configuredCasConvertedMarks = Number(examConfiguration?.cas?.convertedMarksValue); %>
+<% const practicalFullMarks = examConfiguration?.hasConfiguration && Number.isFinite(configuredCasConvertedMarks)
+  ? configuredCasConvertedMarks
+  : Number.isFinite(configuredPracticalMarks) && configuredPracticalMarks >= 0 ? configuredPracticalMarks : 0; %>
+<% const examAttendanceEnabled = Boolean(examConfiguration?.cas?.attendanceMarksEnabled); %>
+<% const examAttendanceConvertedMarks = Number(examConfiguration?.cas?.attendanceConvertedMarksValue) || 0; %>
+<% const examManualTerminalMarksEntry = Boolean(examConfiguration?.exam?.manualTerminalMarksEntry); %>
+<% const isFourFiveCoreSubject = ['NEPALI', 'ENGLISH', 'MATHEMATICS', 'SCIENCE', 'SOCIAL', 'HEALTH'].includes(String(subject || '').toUpperCase()); %>
 <div class="entry-container">
   <div class="entry-title">Enter Marks Data</div>
   <center>
@@ -250,16 +257,13 @@ input[type="number"] {
         )
         </th>
         <th>
-          Pr Marks (<%= subjectData[0].practical %>)
+          Pr Marks (<%= practicalFullMarks %>)
         </th>
       
         <th>Attendance</th>
-        <% if (subject.toUpperCase()!="ENGLISH" && subject.toUpperCase()!="NEPALI" && subject.toUpperCase()!="MATHEMATICS" && subject.toUpperCase()!="SCIENCE" && subject.toUpperCase()!="SOCIAL" && subject.toUpperCase()!="HEALTH") 
-        {%>
-          <th>Participation</th>
-          <th>Attendance Marks</th>
-          <th>Terminal Marks</th>
-        <%}%>
+        <% if (examAttendanceEnabled) { %><th>Attendance Marks</th><% } %>
+        <% if (!isFourFiveCoreSubject) { %><th>Participation</th><% } %>
+        <% if (!isFourFiveCoreSubject || examManualTerminalMarksEntry) { %><th>Terminal Marks</th><% } %>
         
  
      
@@ -294,14 +298,10 @@ input[type="number"] {
                    data-percentage=""
                    oninput="handlePracticalMarksChange(this)">
           </td>
-          <td><input type="number" id="attendance" name="attendance[<%=student.reg%>]" value="<%= totalAttendanceByReg?.[String(student.reg)] ?? '' %>" data-reg="<%= student.reg %>" oninput="handleAttendanceChange(this)"></td>
-          <input type="hidden" id="attendancemarks_<%=student.reg%>" name="attendanceMarks[<%=student.reg%>]" readonly value="0">
-   <% if (subject.toUpperCase()==="ENGLISH" || subject.toUpperCase()==="NEPALI" || subject.toUpperCase()==="MATHEMATICS" || subject.toUpperCase()==="SCIENCE" || subject.toUpperCase()==="SOCIAL" || subject.toUpperCase()==="HEALTH") 
-{%>
-<input type="hidden" id="participationMarks_<%=student.reg%>" name="participationMarks[<%=student.reg%>]" value="" oninput="autoSave(this)">
-         
-<%}%>
-       <input type="hidden" id="terminalmarks_<%=student.reg%>" name="terminalmarks[<%=student.reg%>]" readonly value="0">
+          <td><input type="number" id="attendance" name="attendance[<%=student.reg%>]" value="<%= totalAttendanceByReg?.[String(student.reg)] ?? '' %>" data-reg="<%= student.reg %>" oninput="handleAttendanceChange(this)"><% if (!examAttendanceEnabled) { %><input type="hidden" id="attendancemarks_<%=student.reg%>" name="attendanceMarks[<%=student.reg%>]" value="0"><% } %><% if (isFourFiveCoreSubject) { %><input type="hidden" id="participationMarks_<%=student.reg%>" name="participationMarks[<%=student.reg%>]" value=""><% } %><% if (isFourFiveCoreSubject && !examManualTerminalMarksEntry) { %><input type="hidden" id="terminalmarks_<%=student.reg%>" name="terminalmarks[<%=student.reg%>]" readonly value="0"><% } %></td>
+          <% if (examAttendanceEnabled) { %><td><input type="number" id="attendancemarks_<%=student.reg%>" name="attendanceMarks[<%=student.reg%>]" readonly value="0"></td><% } %>
+          <% if (!isFourFiveCoreSubject) { %><td><input type="number" id="participationMarks_<%=student.reg%>" name="participationMarks[<%=student.reg%>]" value="" data-reg="<%=student.reg%>" oninput="autoSave(this)"></td><% } %>
+          <% if (!isFourFiveCoreSubject || examManualTerminalMarksEntry) { %><td><input type="number" id="terminalmarks_<%=student.reg%>" name="terminalmarks[<%=student.reg%>]" data-reg="<%=student.reg%>" min="0" step="any" value="<%= savedExamMarks.find(mark => String(mark.reg) === String(student.reg))?.terminalmarks ?? '' %>" <%= examManualTerminalMarksEntry ? '' : 'readonly' %> oninput="handleTerminalMarksChange(this)"></td><% } %>
           <td><input type="number" id="totalpractical_<%=student.reg%>" name="totalpracticalmarks[<%=student.reg%>]" data-reg="<%=student.reg%>" readonly></td>
         </tr>
       <%})%>
@@ -333,12 +333,16 @@ input[type="number"] {
 <script>
   const terminal = document.getElementById('terminal').value;
   const compulsorySubjects = JSON.parse(document.getElementById('practicalSlipSubjectList').dataset.subjects);
-  const practicalFullMarks = Number(document.getElementById('practicalfullmarks')?.value) || 50;
+  const practicalFullMarks = Number(document.getElementById('practicalfullmarks')?.value) || 0;
+  const attendanceMarksEnabled = <%- JSON.stringify(examAttendanceEnabled) %>;
+  const attendanceConvertedMarksValue = <%- JSON.stringify(examAttendanceConvertedMarks) %>;
+  const manualTerminalMarksEntry = <%- JSON.stringify(examManualTerminalMarksEntry) %>;
   const saveTimers = new Map();
   let practicalDataSource = 'db'; // 'db', 'theme', 'api'
 
   function ceilNumberInput(input) {
     if (!input || String(input.value).trim() === '') return;
+    if (input.name.startsWith('attendanceMarks[') || input.name.startsWith('terminalmarks[')) return;
     const numericValue = Number(input.value);
     if (Number.isFinite(numericValue)) input.value = String(Math.ceil(numericValue));
   }
@@ -417,7 +421,7 @@ input[type="number"] {
         // Check if percentage is valid (greater than 0)
         if (percentage > 0) {
           hasValidPercentage = true;
-          // Convert percentage to marks out of 50
+          // Convert percentage to the configured CAS marks maximum.
           const convertedMarks = (percentage / 100) * practicalFullMarks;
           marksMap[reg] = {
             marks: convertedMarks,
@@ -431,7 +435,7 @@ input[type="number"] {
           marksMap[reg] = {
             marks: null,
             percentage: 0,
-            maxMarks: 50,
+            maxMarks: practicalFullMarks,
             hasPercentage: false
           };
           console.log(`Reg: ${reg}, Subject: ${currentSubject}, Percentage: 0% - will use database marks`);
@@ -441,7 +445,7 @@ input[type="number"] {
         marksMap[reg] = {
           marks: null,
           percentage: 0,
-          maxMarks: 50,
+          maxMarks: practicalFullMarks,
           hasPercentage: false
         };
         console.log(`Reg: ${reg}, Subject: ${currentSubject}, No subject result found - will use database marks`);
@@ -630,7 +634,7 @@ input[type="number"] {
           // Calculate practical marks with multiplier
           const practicalMarks = ((item.totalObtainedAllPractical || 0) + (item.totalObtainedAllProject || 0)) * multiplier;
           
-          // Set the value (out of 50)
+          // Set the value within the configured CAS marks maximum.
           practicalInput.value = practicalMarks.toFixed(2);
           practicalInput.dataset.source = 'api';
           practicalInput.readOnly = false;
@@ -766,58 +770,56 @@ input[type="number"] {
 
   function calculateTotal(reg) {
     const practicalInput = document.getElementById(`practicalmarks_${reg}`);
+    const attendanceMarksInput = document.getElementById(`attendancemarks_${reg}`);
+    const participationMarksInput = document.getElementById(`participationMarks_${reg}`);
     const terminalMarksInput = document.getElementById(`terminalmarks_${reg}`);
     const totalPracticalInput = document.getElementById(`totalpractical_${reg}`);
 
     const practical = parseFloat(practicalInput?.value) || 0;
+    const attendanceMarks = Number(attendanceMarksInput?.value) || 0;
+    const participationMarks = Number(participationMarksInput?.value) || 0;
 
-    // Terminal marks is always 0
-    let terminalMarks = 0;
-    
-    if (terminalMarksInput) {
-      terminalMarksInput.value = terminalMarks.toFixed(2);
+    if (terminalMarksInput && !manualTerminalMarksEntry) {
+      terminalMarksInput.value = '0';
     }
 
     if (totalPracticalInput) {
-      totalPracticalInput.value = String(Math.ceil(practical));
+      const terminalMarks = manualTerminalMarksEntry ? Number(terminalMarksInput?.value) || 0 : 0;
+      totalPracticalInput.value = String(Number((
+        Math.ceil(practical) + attendanceMarks + participationMarks + terminalMarks
+      ).toFixed(2)));
     }
   }
 
   // ==================== ATTENDANCE MARKS ====================
 
   function calculateAttendanceMarks(reg) {
-    const subject = document.getElementById('subjectHidden')?.value || '';
     const attendanceInput = document.querySelector(`input[name="attendance[${reg}]"]`);
     const attendanceDays = parseFloat(attendanceInput?.value) || 0;
     const workingDays = parseFloat(document.getElementById('workingDays')?.value);
-    const fullMarks = parseFloat(document.getElementById('fullMarks')?.value);
-    
-    if (!workingDays || !fullMarks) return;
-    
-    let attendancePercent = (attendanceDays / workingDays) * 100;
-    if (attendancePercent > 100) {
-      attendancePercent = 100;
-    }
-    
-    let attendanceMarks = 0;
-    const isMainSubject = ['NEPALI', 'ENGLISH', 'MATHEMATICS', 'SCIENCE', 'SOCIAL', 'HEALTH'].includes(subject.toUpperCase());
-    
-    if (attendancePercent >= 90) {
-      attendanceMarks = isMainSubject ? 2 : (fullMarks <= 25 ? 2 : 4);
-    } else if (attendancePercent >= 80) {
-      attendanceMarks = isMainSubject ? 1.5 : (fullMarks <= 25 ? 1.5 : 3);
-    } else if (attendancePercent >= 70) {
-      attendanceMarks = isMainSubject ? 1 : (fullMarks <= 25 ? 1 : 2);
-    } else if (attendancePercent >= 60) {
-      attendanceMarks = isMainSubject ? 0.5 : (fullMarks <= 25 ? 0.5 : 1);
-    }
+    const attendancePercent = workingDays > 0
+      ? Math.min(100, (attendanceDays / workingDays) * 100)
+      : 0;
+    const attendanceMarks = !attendanceMarksEnabled ? 0
+      : attendancePercent >= 90 ? attendanceConvertedMarksValue
+        : attendancePercent >= 80 ? attendanceConvertedMarksValue * 0.75
+          : attendancePercent >= 70 ? attendanceConvertedMarksValue * 0.5
+            : attendancePercent >= 60 ? attendanceConvertedMarksValue * 0.25
+              : 0;
     
     const attendanceMarksInput = document.getElementById(`attendancemarks_${reg}`);
     if (attendanceMarksInput) {
-      attendanceMarksInput.value = String(Math.ceil(attendanceMarks));
+      attendanceMarksInput.value = String(Number(attendanceMarks.toFixed(2)));
     }
     
     calculateTotal(reg);
+  }
+
+  function handleTerminalMarksChange(input) {
+    const reg = input?.dataset.reg;
+    if (!manualTerminalMarksEntry || !reg) return;
+    calculateTotal(reg);
+    autoSave(input);
   }
 
   // ==================== AUTO SAVE ====================
@@ -892,7 +894,7 @@ input[type="number"] {
         const academicYear = param.get('academicYear') || "<%= academicYear %>";
         const terminal = param.get('terminal');
         const passMarks = document.getElementById('passMarks')?.value || '';
-        const practicalfullmarks = document.getElementById('practicalfullmarks')?.value || '50';
+        const practicalfullmarks = document.getElementById('practicalfullmarks')?.value || '0';
         const theoryfullmarks = document.getElementById('fullMarks')?.value || '';
         
         // Only save if reg is valid
@@ -978,7 +980,7 @@ input[type="number"] {
 
   function checkMax(element) {
     if (!element) return;
-    const maxMarks = element.dataset.max || 50;
+    const maxMarks = element.dataset.max === undefined ? practicalFullMarks : Number(element.dataset.max);
     if (Number(element.value) > Number(maxMarks)) {
       element.style.backgroundColor = '#fee2e2';
       element.style.borderColor = '#f87171';

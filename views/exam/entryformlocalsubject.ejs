@@ -137,6 +137,9 @@ input[type="number"] {
   <center><div style="font-weight: 800;">Class <%= studentClass %> - <%= section %> | <%= subject %> | <%= terminal %> Terminal- <%= academicYear %></div></center>
   
 
+  <% const examAttendanceEnabled = Boolean(examConfiguration?.cas?.attendanceMarksEnabled); %>
+  <% const examAttendanceConvertedMarks = Number(examConfiguration?.cas?.attendanceConvertedMarksValue) || 0; %>
+  <% const examManualTerminalMarksEntry = Boolean(examConfiguration?.exam?.manualTerminalMarksEntry); %>
   <form action="/entryform?<%= `studentClass=${studentClass}&section=${section}&subject=${subject}&academicYear=${academicYear}&terminal=${terminal}` %>" method="POST">
    <% if (!subjectData || subjectData.length === 0) { %>
       <div style="color:red;font-weight:600;margin-top:10px;text-align:center;">Theory Marks and Practical Marks are not setup. Please contact the admin to add subject details.</div>
@@ -173,11 +176,9 @@ input[type="number"] {
   <% } %>
   )
 </th>
-
         <th>Attendance</th>
-        
-        <th>Attendance Marks</th>
-        <th>Terminal Marks</th>
+<% if (examAttendanceEnabled) { %><th>Attendance Marks</th><% } %>
+<th>Terminal Marks</th>
         
         <th>Total PR</th>
       </tr>
@@ -201,10 +202,9 @@ input[type="number"] {
           <td><img src="/student.png" alt="photo"></td>
           <td><input type="number" id="theorymarks" name="theorymarks[<%=student.reg%>]" value="<%= theoryData.find(t => t.reg === student.reg)?.totalMarks || '' %>" data-reg="<%= student.reg %>" min="0" max="<%=subjectData[0].theory%>" data-max="<%=subjectData[0].theory%>" oninput="handleTheoryChange(this)"></td>
            <td><input type="number" data-reg="<%= student.reg %>"  id="practicalmarks" name="practicalmarks[<%=student.reg%>]" value="" data-max="<%=subjectData[0].practical*0.72%>" oninput="handlePracticalChange(this)"></td>
-          <td><input type="number" id="attendance" name="attendance[<%=student.reg%>]" value="" data-reg="<%= student.reg %>" oninput="handleAttendanceChange(this)"></td>
-         
-          <td><input type="number" id="attendancemarks_<%=student.reg%>" name="attendanceMarks[<%=student.reg%>]" readonly></td>
-          <td><input type="number" id="terminalmarks_<%=student.reg%>" name="terminalmarks[<%=student.reg%>]" readonly></td>
+          <td><input type="number" id="attendance" name="attendance[<%=student.reg%>]" value="<%= totalAttendanceByReg?.[String(student.reg)] ?? '' %>" data-reg="<%= student.reg %>" oninput="handleAttendanceChange(this)"><% if (!examAttendanceEnabled) { %><input type="hidden" id="attendancemarks_<%=student.reg%>" name="attendanceMarks[<%=student.reg%>]" value="0"><% } %></td>
+          <% if (examAttendanceEnabled) { %><td><input type="number" id="attendancemarks_<%=student.reg%>" name="attendanceMarks[<%=student.reg%>]" readonly></td><% } %>
+          <td><input type="number" id="terminalmarks_<%=student.reg%>" name="terminalmarks[<%=student.reg%>]" data-reg="<%=student.reg%>" min="0" step="any" value="<%= savedExamMarks.find(mark => String(mark.reg) === String(student.reg))?.terminalmarks ?? '' %>" <%= examManualTerminalMarksEntry ? '' : 'readonly' %> oninput="handleTerminalMarksChange(this)"></td>
             <td><input type="number" id="totalpractical" name="totalpracticalmarks[<%=student.reg%>]" data-reg="<%=student.reg%>" readonly></td>
          
 
@@ -241,6 +241,9 @@ input[type="number"] {
 
 <script>
   const terminal = document.getElementById('terminal').value;
+  const attendanceMarksEnabled = <%- JSON.stringify(examAttendanceEnabled) %>;
+  const attendanceConvertedMarksValue = <%- JSON.stringify(examAttendanceConvertedMarks) %>;
+  const manualTerminalMarksEntry = <%- JSON.stringify(examManualTerminalMarksEntry) %>;
   const fullMarks = parseFloat(document.getElementById('fullMarks')?.value) || 0;
   const workingDays = parseFloat(document.getElementById('workingDays')?.value) || 0;
 
@@ -250,38 +253,19 @@ input[type="number"] {
     const attendanceInput = document.querySelector(`input[name="attendance[${reg}]"]`);
     const attendanceDays = parseFloat(attendanceInput?.value) || 0;
     
-    if (!workingDays || workingDays === 0) {
-      console.warn("Working days not set");
-      return 0;
-    }
-    
-    let attendancePercent = (attendanceDays / workingDays) * 100;
-    if (attendancePercent > 100) {
-      attendancePercent = 100;
-    }
-    
-    let attendanceMarks = 0;
-    
-    // Check if this is a main subject
-    const subject = document.getElementById('subjectHidden')?.value || '';
-    const mainSubjects = ['NEPALI', 'ENGLISH', 'MATHEMATICS', 'SCIENCE', 'SOCIAL', 'HEALTH'];
-    const isMainSubject = mainSubjects.includes(subject.toUpperCase());
-    
-    if (attendancePercent >= 90 && attendancePercent <= 100) {
-      attendanceMarks = isMainSubject ? 2 : (fullMarks <= 25 ? 2 : 4);
-    } else if (attendancePercent >= 80 && attendancePercent <= 89) {
-      attendanceMarks = isMainSubject ? 1.5 : (fullMarks <= 25 ? 1.5 : 3);
-    } else if (attendancePercent >= 70 && attendancePercent <= 79) {
-      attendanceMarks = isMainSubject ? 1 : (fullMarks <= 25 ? 1 : 2);
-    } else if (attendancePercent >= 60 && attendancePercent <= 69) {
-      attendanceMarks = isMainSubject ? 0.5 : (fullMarks <= 25 ? 0.5 : 1);
-    } else {
-      attendanceMarks = 0;
-    }
+    const attendancePercent = workingDays > 0
+      ? Math.min(100, (attendanceDays / workingDays) * 100)
+      : 0;
+    const attendanceMarks = !attendanceMarksEnabled ? 0
+      : attendancePercent >= 90 ? attendanceConvertedMarksValue
+        : attendancePercent >= 80 ? attendanceConvertedMarksValue * 0.75
+          : attendancePercent >= 70 ? attendanceConvertedMarksValue * 0.5
+            : attendancePercent >= 60 ? attendanceConvertedMarksValue * 0.25
+              : 0;
     
     const attendanceMarksInput = document.getElementById(`attendancemarks_${reg}`);
     if (attendanceMarksInput) {
-      attendanceMarksInput.value = attendanceMarks.toFixed(2);
+      attendanceMarksInput.value = String(Number(attendanceMarks.toFixed(2)));
       console.log(`Attendance marks for ${reg}: ${attendanceMarks.toFixed(2)} (${attendancePercent.toFixed(2)}%)`);
     }
     
@@ -292,10 +276,14 @@ input[type="number"] {
   
   function calculateTerminalMarks(reg) {
     const theoryInput = document.querySelector(`input[name="theorymarks[${reg}]"]`);
+    const terminalMarksInput = document.getElementById(`terminalmarks_${reg}`);
     const theory = parseFloat(theoryInput?.value) || 0;
     
-    let terminalMarks = 0;
-    if (fullMarks > 0) {
+    let terminalMarks = parseFloat(terminalMarksInput?.value) || 0;
+    if (!manualTerminalMarksEntry) {
+      terminalMarks = 0;
+    }
+    if (!manualTerminalMarksEntry && fullMarks > 0) {
       if (fullMarks <= 25) {
         terminalMarks = (theory / fullMarks) * 5;
       } else if (fullMarks > 25) {
@@ -303,8 +291,7 @@ input[type="number"] {
       }
     }
     
-    const terminalMarksInput = document.getElementById(`terminalmarks_${reg}`);
-    if (terminalMarksInput) {
+    if (terminalMarksInput && !manualTerminalMarksEntry) {
       terminalMarksInput.value = terminalMarks.toFixed(2);
       console.log(`Terminal marks for ${reg}: ${terminalMarks.toFixed(2)}`);
     }
@@ -363,6 +350,13 @@ input[type="number"] {
       calculateTotal(reg);
       autoSave(el);
     }
+  }
+
+  function handleTerminalMarksChange(el) {
+    const reg = el?.dataset.reg;
+    if (!manualTerminalMarksEntry || !reg) return;
+    calculateTotal(reg);
+    autoSave(el);
   }
 
   // ==================== POPULATE DATA ====================

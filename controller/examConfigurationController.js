@@ -241,6 +241,36 @@ function parseBoolean(value) {
   return value === true || ['on', 'true', '1'].includes(String(value || '').toLowerCase());
 }
 
+exports.getExamConfiguration = async (req, academicYear, terminal) => {
+  const defaults = {
+    hasConfiguration: false,
+    cas: {
+      convertedMarksValue: 0,
+      attendanceMarksEnabled: false,
+      attendanceConvertedMarksValue: 0
+    },
+    exam: { manualTerminalMarksEntry: false }
+  };
+  const year = String(academicYear || '').trim();
+  const terminalName = String(terminal || '').trim();
+  if (!year || !terminalName) return defaults;
+
+  const organization = await resolveOrganization(req);
+  const configuration = await ExamConfiguration.findOne({
+    organizationId: organization.organizationId,
+    academicYear: year,
+    terminal: terminalName
+  }).select('cas exam').lean();
+  if (configuration) return { ...configuration, hasConfiguration: true };
+
+  const legacyConfiguration = await ExamConfiguration.findOne({
+    organizationId: organization.organizationId,
+    academicYear: { $exists: false },
+    terminal: { $exists: false }
+  }).select('cas exam').lean();
+  return legacyConfiguration ? { ...legacyConfiguration, hasConfiguration: true } : defaults;
+};
+
 exports.showExamConfiguration = async (req, res) => {
   try {
     const pageData = await loadPageData(req);

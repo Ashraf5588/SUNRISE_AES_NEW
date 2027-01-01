@@ -216,18 +216,41 @@
 
     .student-info {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name roll"
+        "class section";
       margin-top: -5px;
-      gap: 8px;
+      column-gap: 24px;
+      row-gap: 8px;
+      align-items: center;
       font-size: 16px;
       border: 1px solid #000;
       padding: 10px;
     }
 
+    .student-name-row {
+      grid-area: name;
+      display: flex;
+      min-width: 0;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .student-roll-row {
+      grid-area: roll;
+      justify-self: end;
+      white-space: nowrap;
+    }
+
+    .student-class-row { grid-area: class; }
+    .student-section-row { grid-area: section; justify-self: end; white-space: nowrap; }
+
     .info-label {
       font-weight: 700;
       color: #000;
-      min-width: 120px;
+      flex: 0 0 auto;
+      white-space: nowrap;
       font-size: 17px;
     }
 
@@ -240,6 +263,7 @@
     .student-name {
       font-size: 18px;
       font-weight: 700;
+      white-space: nowrap;
     }
 
     table {
@@ -568,6 +592,22 @@
 
       .student-info {
         grid-template-columns: 1fr;
+        grid-template-areas:
+          "name"
+          "roll"
+          "class"
+          "section";
+        column-gap: 0;
+      }
+
+      .student-roll-row,
+      .student-section-row {
+        justify-self: start;
+      }
+
+      .student-name {
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
 
       table {
@@ -669,7 +709,11 @@
             'SOCIAL': 'SOCIAL STUDIES AND HUMAN VALUE EDUCATION',
             'SOCIAL STUDIES': 'SOCIAL STUDIES AND HUMAN VALUE EDUCATION',
             'HEALTH': 'HEALTH PHYSICAL AND CREATIVE ARTS',
-            'DELIGHT': 'ENGLISH-II'
+            'DELIGHT': 'ENGLISH-II',
+            'OPT.MATH': 'OPTIONAL-I:MATHEMATICS',
+            'O.MATH': 'OPTIONAL-I:MATHEMATICS',
+            'ENV.SCIENCE': 'OPTIONAL-II:SCIENCE',
+            'E.SCIENCE': 'OPTIONAL-II:SCIENCE',
           };
           
           function getDisplaySubjectName(subjectName) {
@@ -858,10 +902,10 @@
 
         <!-- Student Info -->
         <div class="student-info">
-          <div><span class="info-label">Student Name:</span> <span class="info-value student-name"><%= data.name %></span></div>
-          <div><span class="info-label">Roll No:</span> <span class="info-value"><%= data.roll %></span></div>
-          <div><span class="info-label">Class:</span> <span class="info-value"><%= studentClass %></span></div>
-          <div><span class="info-label">Section:</span> <span class="info-value"><%= section %></span></div>
+          <div class="student-name-row"><span class="info-label">Student Name:</span><span class="info-value student-name"><%= data.name %></span></div>
+          <div class="student-roll-row"><span class="info-label">Roll No:</span> <span class="info-value"><%= data.roll %></span></div>
+          <div class="student-class-row"><span class="info-label">Class:</span> <span class="info-value"><%= studentClass %></span></div>
+          <div class="student-section-row"><span class="info-label">Section:</span> <span class="info-value"><%= section %></span></div>
         </div>
 
         <!-- SUBJECT TABLE -->
@@ -935,7 +979,7 @@
                 <td class="col-gp"><%= isAbsent ? '-' : thGP.toFixed(2) %></td>
                 <td class="col-grade"><%= isAbsent ? '-' : finalGrade %></td>
                 
-                <td class="col-remarks"><%= isAbsent ? '-' : getSubjectRemark(finalGrade) %></td>
+                <td class="col-remarks"><%= isAbsent ? 'Absent' : getSubjectRemark(finalGrade) %></td>
               </tr>
             <% }) %>
             <tr>
@@ -984,7 +1028,7 @@
           <div><span class="info-label">Attendance:</span> <span class="info-value"><%= studentAttendance %>/<%= attendanceWorkingDays || 'N/A' %></span></div>
           <%
             let gpaForRemark = totalCredit > 0 ? (totalGradePoints / totalCredit) : 0;
-            let overallRemark = getOverallRemark(gpaForRemark, hasActualNG);
+            let overallRemark = hasAbsent ? 'Absent' : getOverallRemark(gpaForRemark, hasActualNG);
           %>
           <div><b>Remarks:</b> <%= overallRemark %></div>
         </div>
