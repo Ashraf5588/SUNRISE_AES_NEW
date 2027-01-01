@@ -1324,8 +1324,8 @@
                                                                 </td>
                                                                 <td><%= student.overallGPA || '0.00' %></td>
                                                                 <td>
-                                                                    <strong class="<%= student.overallGrade === 'F' ? 'text-danger' : 'text-success' %>">
-                                                                        <%= student.overallGrade || 'F' %>
+                                                                    <strong class="<%= student.overallGrade === 'NG' ? 'text-danger' : 'text-success' %>">
+                                                                        <%= student.overallGrade || 'NG' %>
                                                                     </strong>
                                                                 </td>
                                                             </tr>

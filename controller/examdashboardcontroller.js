@@ -32,6 +32,10 @@ const {
   calculateGradeCounterGP,
   resolveGradeCounterTerminal
 } = require("../utils/gradeCounter");
+const {
+  getSchoolAnalysisGrade,
+  isStudentAbsentFromRecords
+} = require("../utils/schoolAnalysis");
 const { summarizeStudentsPassingAllSubjects } = require("../utils/classPassRate");
 const { classSchema, subjectSchema,terminalSchema,newsubjectSchema } = require("../model/adminschema");
 const {examSchema}= require("../model/examschema");
@@ -4173,70 +4177,43 @@ exports.schoolanalysis = async (req, res, next) => {
             return result;
         }
 
-        // Helper function to calculate GPA and grade
-        function calculateGPA(theoryMarks, practicalMarks, passMarks, theoryFullMarks, practicalFullMarks, includePractical = true) {
-            let totalMarks = theoryMarks || 0;
-            let totalFullMarks = theoryFullMarks || 0;
-            
-            if (includePractical) {
-                totalMarks += practicalMarks || 0;
-                totalFullMarks += practicalFullMarks || 0;
-            }
-            
+        function calculateGPA(subject, marksheetType, examMode, calcMode) {
+            const theoryMarks = Number(subject.theoryMarks) || 0;
+            const practicalMarks = Number(subject.practicalMarks) || 0;
+            const theoryFullMarks = Number(subject.theoryFullMarks) || 0;
+            const practicalFullMarks = Number(subject.practicalFullMarks) || 0;
+            const includePractical = calcMode !== 'theory'
+                && String(examMode || '').toUpperCase() !== 'THEORY_ONLY';
+            const totalMarks = theoryMarks + (includePractical ? practicalMarks : 0);
+            const totalFullMarks = theoryFullMarks + (includePractical ? practicalFullMarks : 0);
             const percentage = totalFullMarks > 0 ? (totalMarks / totalFullMarks) * 100 : 0;
-            let gpa = 0;
-            let grade = 'F';
-            let isPassed = false;
-            
-            // Check if passed in theory and practical separately
-            let theoryPassed = (theoryMarks || 0) >= (passMarks || 0);
-            let practicalPassed = true;
-            
-            if (includePractical && practicalFullMarks > 0) {
-                practicalPassed = (practicalMarks || 0) >= ((passMarks || 0) / 2);
-            }
-            
-            // Check overall pass status
-            if (includePractical) {
-                isPassed = theoryPassed && practicalPassed;
-            } else {
-                isPassed = theoryPassed;
-            }
-            
-            // Calculate GPA based on percentage
-            if (percentage >= 90 && percentage <= 100) {
-                gpa = 4.0;
-                grade = 'A+';
-            } else if (percentage >= 80 && percentage < 90) {
-                gpa = 3.6;
-                grade = 'A';
-            } else if (percentage >= 70 && percentage < 80) {
-                gpa = 3.2;
-                grade = 'B+';
-            } else if (percentage >= 60 && percentage < 70) {
-                gpa = 2.8;
-                grade = 'B';
-            } else if (percentage >= 50 && percentage < 60) {
-                gpa = 2.4;
-                grade = 'C+';
-            } else if (percentage >= 40 && percentage < 50) {
-                gpa = 2.0;
-                grade = 'C';
-            } else if (percentage >= 35 && percentage < 40  ) {
-                gpa = 1.6;
-                grade = 'D';
-            } else if (percentage < 35 && percentage >= 0) {
-                gpa = 0.0;
-                grade = 'NG';
-            } 
-            
+            const gpa = calculateGradeCounterGP({
+                marksheetType,
+                calcMode,
+                examMode,
+                subject: subject.subject,
+                theoryMarks,
+                theoryFullMarks,
+                practicalMarks,
+                practicalFullMarks,
+                theoryCredit: Number(subject.theoryCredit) || 1,
+                practicalCredit: Number(subject.practicalCredit) || 1,
+                worksheetGrades: subject.worksheetGrades
+            });
+            const passMarks = Number(subject.passMarks) || 0;
+            const theoryPassed = theoryMarks >= passMarks;
+            const practicalPassed = !includePractical
+                || ['preprimary', 'primary'].includes(marksheetType)
+                || practicalFullMarks <= 0
+                || practicalMarks >= passMarks / 2;
+
             return {
                 totalMarks,
                 totalFullMarks,
                 percentage,
                 gpa,
-                grade,
-                isPassed,
+                grade: getSchoolAnalysisGrade(gpa),
+                isPassed: includePractical ? theoryPassed && practicalPassed : theoryPassed,
                 theoryPassed,
                 practicalPassed
             };
@@ -4289,8 +4266,9 @@ exports.schoolanalysis = async (req, res, next) => {
                     if ((!existingSubject.theoryMarks || existingSubject.theoryMarks === 0) && doc.theorymarks > 0) {
                         existingSubject.theoryMarks = doc.theorymarks;
                     }
-                    if ((!existingSubject.practicalMarks || existingSubject.practicalMarks === 0) && doc.practicalmarks > 0) {
-                        existingSubject.practicalMarks = doc.practicalmarks;
+                    const practicalMarks = doc.totalpracticalmarks ?? doc.practicalmarks;
+                    if ((!existingSubject.practicalMarks || existingSubject.practicalMarks === 0) && practicalMarks > 0) {
+                        existingSubject.practicalMarks = practicalMarks;
                     }
                     if ((!existingSubject.passMarks || existingSubject.passMarks === 0) && doc.passMarks > 0) {
                         existingSubject.passMarks = doc.passMarks;
@@ -4301,15 +4279,25 @@ exports.schoolanalysis = async (req, res, next) => {
                     if ((!existingSubject.practicalFullMarks || existingSubject.practicalFullMarks === 0) && doc.practicalfullmarks > 0) {
                         existingSubject.practicalFullMarks = doc.practicalfullmarks;
                     }
+                    if ((!existingSubject.worksheetGrades || !existingSubject.worksheetGrades.length)
+                        && Array.isArray(doc.worksheetGrades)) {
+                        existingSubject.worksheetGrades = doc.worksheetGrades;
+                    }
+                    if (String(doc.status || '').trim().toUpperCase() === 'PRESENT'
+                        || !existingSubject.status) {
+                        existingSubject.status = doc.status || existingSubject.status;
+                    }
                 } else {
                     // Add new subject
                     const subjectEntry = {
                         subject: doc.subject,
                         theoryMarks: doc.theorymarks || 0,
-                        practicalMarks: doc.practicalmarks || 0,
+                        practicalMarks: doc.totalpracticalmarks ?? doc.practicalmarks ?? 0,
                         passMarks: doc.passMarks || 0,
-                        theoryFullMarks: doc.theoryfullmarks || 25,
-                        practicalFullMarks: doc.practicalfullmarks || 25,
+                        theoryFullMarks: doc.theoryfullmarks || 0,
+                        practicalFullMarks: doc.practicalfullmarks || 0,
+                        worksheetGrades: Array.isArray(doc.worksheetGrades) ? doc.worksheetGrades : [],
+                        status: doc.status || 'PRESENT',
                         terminalMarks: doc.terminalmarks || 0
                     };
                     studentEntry.subjects.push(subjectEntry);
@@ -4355,39 +4343,32 @@ exports.schoolanalysis = async (req, res, next) => {
             return Array.from(studentMap.values()).map(item => item.student);
         }
 
-        // Check if student is absent (all subjects have 0 marks or no valid subjects)
-        function isStudentAbsent(student, practicalSubjects, optionalSubjects, selectedOptionalSubjects) {
-            let totalMarks = 0;
-            let hasValidSubject = false;
-            
-            student.subjects.forEach(subject => {
-                const subjectName = normalizeAnalysisSubject(subject.subject);
-                if (optionalSubjects.has(subjectName) && !selectedOptionalSubjects.has(subjectName)) {
-                    return;
-                }
-
-                // Check if subject has valid data (not blank)
-                const hasTheory = subject.theoryMarks !== undefined && subject.theoryMarks !== null && !isNaN(subject.theoryMarks);
-                const hasPractical = subject.practicalMarks !== undefined && subject.practicalMarks !== null && !isNaN(subject.practicalMarks);
-                
-                if (hasTheory) {
-                    totalMarks += subject.theoryMarks || 0;
-                    hasValidSubject = true;
-                }
-                if (practicalSubjects.has(subjectName) && hasPractical) {
-                    totalMarks += subject.practicalMarks || 0;
-                    hasValidSubject = true;
+        function isStudentAbsent(student, practicalSubjects, optionalSubjects, selectedOptionalSubjects, examModeBySubject, analysisType) {
+            return isStudentAbsentFromRecords(student.subjects, {
+                isRelevantSubject: subject => {
+                    const subjectName = normalizeAnalysisSubject(subject.subject);
+                    return !optionalSubjects.has(subjectName) || selectedOptionalSubjects.has(subjectName);
+                },
+                subjectHasPractical: subject => {
+                    const subjectName = normalizeAnalysisSubject(subject.subject);
+                    return analysisType === 'both'
+                        && practicalSubjects.has(subjectName)
+                        && examModeBySubject.get(subjectName) !== 'THEORY_ONLY';
                 }
             });
-            
-            // If no valid subjects, consider as absent
-            if (!hasValidSubject) return true;
-            
-            return totalMarks === 0;
         }
 
         // Calculate student result with optional subject handling
-        function calculateStudentResult(student, practicalSubjects, optionalSubjects, selectedOptionalSubjects) {
+        function calculateStudentResult(
+            student,
+            practicalSubjects,
+            optionalSubjects,
+            selectedOptionalSubjects,
+            configuredSubjects,
+            examModeBySubject,
+            marksheetType,
+            analysisType
+        ) {
             const subjectResults = [];
             let passedSubjects = 0;
             let failedSubjects = 0;
@@ -4402,7 +4383,9 @@ exports.schoolanalysis = async (req, res, next) => {
                 const subjectName = normalizeAnalysisSubject(subject.subject);
                 const isOptional = optionalSubjects.has(subjectName);
                 const isSelectedOptional = selectedOptionalSubjects.has(subjectName);
-                const includeSubjectPractical = practicalSubjects.has(subjectName);
+                const includeSubjectPractical = analysisType === 'both' && practicalSubjects.has(subjectName);
+                const config = configuredSubjects.get(subjectName) || {};
+                const examMode = examModeBySubject.get(subjectName) || 'THEORY_ONLY';
                 const hasTheoryMarks = subject.theoryMarks !== undefined && subject.theoryMarks !== null && !isNaN(subject.theoryMarks);
                 const hasPracticalMarks = subject.practicalMarks !== undefined && subject.practicalMarks !== null && !isNaN(subject.practicalMarks);
                 const hasMarks = hasTheoryMarks || (includeSubjectPractical && hasPracticalMarks);
@@ -4437,6 +4420,15 @@ exports.schoolanalysis = async (req, res, next) => {
                     isCounted: true,
                     theoryMarks: subject.theoryMarks || 0,
                     practicalMarks: subject.practicalMarks || 0,
+                    theoryFullMarks: Number(config.theoryFullMarks ?? subject.theoryFullMarks) || 0,
+                    practicalFullMarks: Number(config.practicalFullMarks ?? subject.practicalFullMarks) || 0,
+                    theoryCredit: Number(config.theoryCredit) || 1,
+                    practicalCredit: Number(config.practicalCredit) || 1,
+                    passMarks: Number(config.passingMarks) > 0
+                        ? Number(config.passingMarks)
+                        : Number(subject.passMarks) || 0,
+                    worksheetGrades: Array.isArray(subject.worksheetGrades) ? subject.worksheetGrades : [],
+                    examMode,
                     includePractical: includeSubjectPractical
                 };
             });
@@ -4479,12 +4471,10 @@ exports.schoolanalysis = async (req, res, next) => {
                 }
                 
                 const result = calculateGPA(
-                    subject.theoryMarks || 0,
-                    subject.practicalMarks || 0,
-                    subject.passMarks || 0,
-                    subject.theoryFullMarks || 25,
-                    subject.practicalFullMarks || 25,
-                    subject.includePractical
+                    subject,
+                    marksheetType,
+                    subject.examMode,
+                    subject.includePractical ? 'combined' : 'theory'
                 );
                 
                 // Check if subject has valid pass marks
@@ -4503,9 +4493,9 @@ exports.schoolanalysis = async (req, res, next) => {
                 // Count only if subject is counted and has valid data
                 if (subject.isCounted) {
                     totalSubjects++;
+                    totalGPA += result.gpa;
                     if (isPassed) {
                         passedSubjects++;
-                        totalGPA += result.gpa;
                     } else {
                         failedSubjects++;
                     }
@@ -4516,17 +4506,7 @@ exports.schoolanalysis = async (req, res, next) => {
             const isPassedAll = failedSubjects === 0 && totalSubjects > 0;
             const hasFailedAny = failedSubjects > 0;
             
-            // Determine overall grade
-            let overallGrade = 'F';
-            if (overallGPA >= 3.6) overallGrade = 'A+';
-            else if (overallGPA >= 3.2) overallGrade = 'A';
-            else if (overallGPA >= 2.8) overallGrade = 'B+';
-            else if (overallGPA >= 2.4) overallGrade = 'B';
-            else if (overallGPA >= 2.0) overallGrade = 'C+';
-            else if (overallGPA >= 1.6) overallGrade = 'C';
-            else if (overallGPA >= 1.2) overallGrade = 'D+';
-            else if (overallGPA >= 0.8) overallGrade = 'D';
-            else overallGrade = 'F';
+            const overallGrade = getSchoolAnalysisGrade(Number(overallGPA.toFixed(2)));
             
             return {
                 reg: student.reg,
@@ -4597,7 +4577,7 @@ exports.schoolanalysis = async (req, res, next) => {
             '10': ['10', 'Ten']
         };
         const subjectConfigs = await newsubject.find({})
-            .select('newsubject forClass subjectType practical practicalCreditHour displayorder')
+            .select('newsubject forClass subjectType theory practical passingMarks theoryCreditHour practicalCreditHour displayorder')
             .lean();
         const classSubjects = classes.map(classNum => {
             const configuredSubjects = subjectConfigs
@@ -4614,6 +4594,11 @@ exports.schoolanalysis = async (req, res, next) => {
                         subject,
                         subjectType: config.subjectType,
                         hasPractical,
+                        theoryFullMarks: Number(config.theory) || 0,
+                        practicalFullMarks: Number(config.practical) || 0,
+                        passingMarks: Number(config.passingMarks) || 0,
+                        theoryCredit: Number(config.theoryCreditHour) || 1,
+                        practicalCredit: Number(config.practicalCreditHour) || 1,
                         value: JSON.stringify([classNum, subject])
                     };
                 })
@@ -4674,18 +4659,39 @@ exports.schoolanalysis = async (req, res, next) => {
         });
 
         const allClassValues = [...new Set(Object.values(classAliases).flat())];
+        const classNumberByValue = new Map(
+            Object.entries(classAliases).flatMap(([classNum, aliases]) =>
+                aliases.map(alias => [alias, classNum])
+            )
+        );
+        const classSettings = await studentClass.find({
+            studentClass: { $in: allClassValues }
+        }).select('studentClass marksheetType').lean();
+        const marksheetTypeByClass = new Map();
+        const validMarksheetTypes = new Set(['auto', 'preprimary', 'primary', 'secondary']);
+        classSettings.forEach(classSetting => {
+            const classNum = classNumberByValue.get(String(classSetting.studentClass));
+            const marksheetType = String(classSetting.marksheetType || 'auto').trim().toLowerCase();
+            if (!classNum || !validMarksheetTypes.has(marksheetType)) return;
+            const currentType = marksheetTypeByClass.get(classNum);
+            if (!currentType || (currentType === 'auto' && marksheetType !== 'auto')) {
+                marksheetTypeByClass.set(classNum, marksheetType);
+            }
+        });
         const examMarkDocs = await ExamMark.find({
             studentClass: { $in: allClassValues },
             terminal,
             academicYear,
             name: { $nin: ['', null, 'N/A', '—', '-', 'null'] },
             reg: { $nin: ['', null, 'N/A', '—', '-', 'null'] }
-        }).select('studentClass reg name roll gender section subject theorymarks practicalmarks passMarks theoryfullmarks practicalfullmarks terminalmarks').lean();
-        const classNumberByValue = new Map(
-            Object.entries(classAliases).flatMap(([classNum, aliases]) =>
-                aliases.map(alias => [alias, classNum])
-            )
-        );
+        }).select('studentClass reg name roll gender section subject status theorymarks practicalmarks totalpracticalmarks passMarks theoryfullmarks practicalfullmarks terminalmarks worksheetGrades').lean();
+        const configurationsByScope = await examConfigurationController.getExamAnalysisConfigurations(req, [{
+            academicYear,
+            terminal
+        }]);
+        const examAnalysis = configurationsByScope.get(
+            `${String(academicYear).trim()}\u0000${String(terminal).trim()}`
+        )?.examAnalysis || [];
         const documentsByClass = new Map(classes.map(classNum => [classNum, []]));
         examMarkDocs.forEach(doc => {
             const classNum = classNumberByValue.get(String(doc.studentClass));
@@ -4728,10 +4734,50 @@ exports.schoolanalysis = async (req, res, next) => {
                 `${classNum}|${normalizeSubjectName(student.section)}|${String(student.reg || '').trim()}`
             ) || new Set();
             const practicalSubjects = selectedPracticalByClass.get(classNum) || new Set();
+            const configuredMarksheetType = marksheetTypeByClass.get(classNum) || 'auto';
+            const marksheetType = configuredMarksheetType !== 'auto'
+                ? configuredMarksheetType
+                : isPrePrimary(classNum) ? 'preprimary'
+                    : isPrimary(classNum) ? 'primary' : 'secondary';
+            const classExamAnalysis = examAnalysis.filter(item =>
+                normalizeClassName(item.studentClass).toString().trim().toUpperCase()
+                    === normalizeClassName(classNum).toString().trim().toUpperCase()
+            );
+            const examModeBySubject = new Map();
+            const allSubjectNames = new Set([
+                ...configuredSubjects.keys(),
+                ...studentsWithClass.flatMap(student =>
+                    student.subjects.map(subject => normalizeAnalysisSubject(subject.subject))
+                )
+            ]);
+            allSubjectNames.forEach(subjectName => {
+                const config = configuredSubjects.get(subjectName);
+                const savedExamMode = classExamAnalysis.find(item =>
+                    normalizeAnalysisSubject(item.subject) === subjectName
+                )?.examMode;
+                const recordPracticalFullMarks = studentsWithClass
+                    .flatMap(student => student.subjects)
+                    .find(subject => normalizeAnalysisSubject(subject.subject) === subjectName)
+                    ?.practicalFullMarks;
+                const practicalFullMarks = Number(config?.practicalFullMarks ?? recordPracticalFullMarks) || 0;
+                examModeBySubject.set(
+                    subjectName,
+                    String(savedExamMode || (practicalFullMarks > 0 ? 'THEORY_PRACTICAL' : 'THEORY_ONLY'))
+                        .trim()
+                        .toUpperCase()
+                );
+            });
             
-            // Filter out absent students (all subjects have 0 marks or no valid subjects)
+            // Only explicit zero-mark ABSENT records make a student absent.
             const activeStudents = studentsWithClass.filter(student => {
-                return !isStudentAbsent(student, practicalSubjects, optionalSubjects, selectedOptionalForStudent(student));
+                return !isStudentAbsent(
+                    student,
+                    practicalSubjects,
+                    optionalSubjects,
+                    selectedOptionalForStudent(student),
+                    examModeBySubject,
+                    analysisType
+                );
             });
             
             const absentStudents = studentsWithClass.length - activeStudents.length;
@@ -4769,7 +4815,11 @@ exports.schoolanalysis = async (req, res, next) => {
                     student,
                     practicalSubjects,
                     optionalSubjects,
-                    selectedOptionalForStudent(student)
+                    selectedOptionalForStudent(student),
+                    configuredSubjects,
+                    examModeBySubject,
+                    marksheetType,
+                    analysisType
                 );
                 result.isAbsent = false;
                 return result;

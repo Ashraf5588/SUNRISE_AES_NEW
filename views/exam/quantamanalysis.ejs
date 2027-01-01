@@ -319,6 +319,11 @@
         return classMap[key] || cls;
     }
 
+    function isSameClass(left, right) {
+        return String(displayClassName(left)).trim().toLowerCase()
+            === String(displayClassName(right)).trim().toLowerCase();
+    }
+
     function getClassOrder(cls) {
         if (!cls) return 999;
         const orderMap = {
@@ -384,14 +389,14 @@
         <!-- Class Selector (if showing all classes) -->
         <% if (!filterClass) { %>
             <div class="class-selector no-print">
-                <button class="active" onclick="showAllClasses()">All Classes</button>
+                <button class="active" data-all-classes onclick="showAllClasses()">All Classes</button>
                 <%
                     const sortedClasses = Object.keys(analysisData || {}).sort((a, b) => {
                         return getClassOrder(a) - getClassOrder(b);
                     });
                     sortedClasses.forEach(cls => {
                 %>
-                    <button onclick="showClass('<%= cls %>')"><%= displayClassName(cls) %></button>
+                    <button data-class-key="<%= cls %>" onclick="showClass('<%= cls %>')"><%= displayClassName(cls) %></button>
                 <% }) %>
             </div>
         <% } %>
@@ -410,7 +415,7 @@
                         ? (classData.sections || [])
                         : [{ groupedSubjects: classData.groupedSubjects || {}, totalStudents }];
             %>
-                <div id="class-<%= cls %>" class="class-section class-content <%= !filterClass ? 'active' : '' %>">
+                <div id="class-<%= cls %>" class="class-section class-content <%= (!filterClass || isSameClass(cls, filterClass)) ? 'active' : '' %>">
                     <div class="class-title">
                         <span>Class <%= displayName %></span>
                         <% if (viewMode === 'sectionwise') { %>
@@ -569,7 +574,7 @@
             });
             document.querySelectorAll('.class-selector button').forEach(btn => {
                 btn.classList.remove('active');
-                if (btn.textContent.trim() === 'All Classes') {
+                if (btn.hasAttribute('data-all-classes')) {
                     btn.classList.add('active');
                 }
             });
@@ -586,7 +591,7 @@
             }
             document.querySelectorAll('.class-selector button').forEach(btn => {
                 btn.classList.remove('active');
-                if (btn.textContent.trim() === 'Class ' + cls) {
+                if (btn.dataset.classKey === cls) {
                     btn.classList.add('active');
                 }
             });
@@ -604,8 +609,6 @@
             const filterClass = '<%= filterClass %>';
             if (!filterClass) {
                 showAllClasses();
-            } else {
-                showClass(filterClass);
             }
         });
     </script>
