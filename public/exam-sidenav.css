@@ -89,7 +89,7 @@
 .exam-sidenav-collapse i { width: 18px; flex: 0 0 18px; color: #6d819f; text-align: center; }
 .exam-sidenav-link:hover,
 .exam-sidenav-link.active,
-.exam-sidenav-collapse:hover { border-color: #ffe0d6; background: #fff3ef; color: #0056b9; }
+.exam-sidenav-collapse:hover { border-color: #d6edff; background: #eff5ff; color: #0056b9; }
 .exam-sidenav-link.active i,
 .exam-sidenav-link:hover i { color: #006fb9; }
 .exam-sidenav-section-label { display: flex; min-height: 30px; align-items: center; gap: 9px; padding: 6px 9px 2px; color: #0056b9; font-size: 12px; font-weight: 700; white-space: nowrap; }
