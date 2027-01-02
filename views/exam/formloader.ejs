@@ -7,8 +7,20 @@
 <link rel="manifest" href="/site.webmanifest">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <title>Select Class & Terminal</title>
   <style>
+    :root {
+      --home-ink: #1b2b33;
+      --home-muted: #687981;
+      --home-line: #dce5e7;
+      --home-canvas: #f1f5fa;
+      --home-blue: #245ea8;
+      --home-blue-deep: #173765;
+    }
+
     * {
       margin: 0;
       padding: 0;
@@ -16,8 +28,12 @@
     }
 
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background: linear-gradient(135deg, #fc9929 0%, #d79169 100%);
+      font-family: 'Lexend', sans-serif;
+      color: var(--home-ink);
+      background:
+        radial-gradient(circle at top left, rgba(36, 94, 168, .1), transparent 30%),
+        radial-gradient(circle at top right, rgba(189, 102, 63, .1), transparent 26%),
+        var(--home-canvas);
       min-height: 100vh;
       display: flex;
       align-items: center;
@@ -26,19 +42,24 @@
     }
 
     .container {
-      background: white;
-      border-radius: 16px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-      padding: 40px;
-      max-width: 900px;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid var(--home-line);
+      border-radius: 8px;
+      box-shadow: 0 8px 28px rgba(23, 54, 90, .1);
+      max-width: 880px;
       width: 100%;
       animation: fadeIn 0.5s ease-in;
+    }
+
+    .form-content {
+      padding: 28px 32px 30px;
     }
 
     .form-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 20px;
+      gap: 18px;
     }
 
     @keyframes fadeIn {
@@ -53,60 +74,111 @@
     }
 
     .header {
-      text-align: center;
-      margin-bottom: 30px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 18px 24px;
+      background: var(--home-blue-deep);
+      border-bottom: 1px solid #294d78;
+      color: #f2f6fc;
+    }
+
+    .brand-logo {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      flex: 0 0 42px;
+      place-items: center;
+      overflow: hidden;
+      border-radius: 5px;
+      background: #fff;
+    }
+
+    .brand-logo img {
+      width: 100%;
+      height: 100%;
+      padding: 2px;
+      object-fit: contain;
+    }
+
+    .header-copy {
+      min-width: 0;
+      flex: 1;
     }
 
     .header h1 {
-      color: #333;
-      font-size: 28px;
-      font-weight: 700;
-      margin-bottom: 8px;
+      color: #f2f6fc;
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 4px;
     }
 
     .header p {
-      color: #666;
-      font-size: 14px;
+      color: #c4d6ed;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .home-link {
+      display: inline-flex;
+      min-height: 36px;
+      align-items: center;
+      gap: 7px;
+      padding: 0 11px;
+      border: 1px solid rgba(255, 255, 255, .28);
+      border-radius: 5px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .home-link:hover {
+      background: rgba(255, 255, 255, .1);
+      color: #fff;
     }
 
     .form-group {
-      margin-bottom: 20px;
+      min-width: 0;
+      margin-bottom: 17px;
     }
 
     .form-group label {
       display: block;
-      color: #333;
-      font-weight: 600;
-      margin-bottom: 8px;
-      font-size: 14px;
+      color: #52636d;
+      font-weight: 700;
+      margin-bottom: 7px;
+      font-size: 11px;
     }
 
     select {
       width: 100%;
-      padding: 14px 16px;
-      border: 2px solid #e0e0e0;
-      border-radius: 8px;
-      font-size: 15px;
-      color: #333;
+      min-height: 44px;
+      padding: 9px 38px 9px 11px;
+      border: 1px solid #cbd9e8;
+      border-radius: 5px;
+      font: 12px 'Lexend', sans-serif;
+      color: #263a48;
       background-color: #fff;
-      transition: all 0.3s ease;
+      transition: border-color .18s ease, box-shadow .18s ease;
       cursor: pointer;
       appearance: none;
       background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
       background-repeat: no-repeat;
-      background-position: right 12px center;
-      background-size: 20px;
-      padding-right: 40px;
+      background-position: right 11px center;
+      background-size: 17px;
     }
 
     select:hover {
-      border-color: #667eea;
+      border-color: #8eacd0;
     }
 
     select:focus {
       outline: none;
-      border-color: #667eea;
-      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      border-color: var(--home-blue);
+      box-shadow: 0 0 0 3px rgba(36, 94, 168, .12);
     }
 
     select:disabled {
@@ -116,50 +188,54 @@
     }
 
     .btn-container {
-      margin-top: 30px;
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 8px;
+      padding-top: 18px;
+      border-top: 1px solid #edf1f5;
     }
 
     .default-toggle {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      color: #52636d;
+      font-size: 11px;
       font-weight: 600;
-      color: #333;
-      margin-top: 10px;
     }
 
     .default-toggle input {
-      width: 16px;
-      height: 16px;
-      accent-color: #ffc822;
+      width: 15px;
+      height: 15px;
+      accent-color: var(--home-blue);
     }
 
-    button {
-      background: linear-gradient(135deg, #ffc822 0%, #e8a920 100%);
-      color: white;
+    .load-form-button {
+      min-height: 42px;
+      padding: 0 21px;
+      background: var(--home-blue);
+      color: #fff;
       border: none;
-      padding: 16px 48px;
-      font-size: 16px;
-      font-weight: 600;
-      border-radius: 8px;
+      border-radius: 5px;
+      font: 700 12px 'Lexend', sans-serif;
       cursor: pointer;
-      transition: all 0.3s ease;
-      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      transition: background .18s ease, box-shadow .18s ease, transform .18s ease;
+      box-shadow: 0 3px 9px rgba(36, 94, 168, .18);
     }
 
-    button:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+    .load-form-button:hover {
+      background: #1a477f;
+      transform: translateY(-1px);
+      box-shadow: 0 5px 12px rgba(36, 94, 168, .24);
     }
 
-    button:active {
+    .load-form-button:active {
       transform: translateY(0);
     }
 
-    button:disabled {
+    .load-form-button:disabled {
       background: #ccc;
       cursor: not-allowed;
       box-shadow: none;
@@ -177,15 +253,44 @@
     }
 
     @media (max-width: 600px) {
+      body {
+        align-items: flex-start;
+        padding: 18px 12px;
+      }
+
       .container {
-        padding: 25px;
+        margin: auto 0;
+      }
+
+      .form-content {
+        padding: 20px 18px;
+      }
+
+      .header {
+        flex-wrap: wrap;
+        padding: 15px 17px;
+      }
+
+      .brand-logo {
+        width: 36px;
+        height: 36px;
+        flex-basis: 36px;
       }
 
       .header h1 {
-        font-size: 24px;
+        font-size: 16px;
       }
 
-      button {
+      .home-link {
+        margin-left: 49px;
+      }
+
+      .btn-container {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .load-form-button {
         width: 100%;
       }
     }
@@ -194,9 +299,14 @@
 <body>
   <div class="container">
     <div class="header">
-      <h1>Exam Marks Entry</h1>
-      <p>Choose class, section and terminal for marks entry</p>
+      <span class="brand-logo"><img src="/image.png" alt=""></span>
+      <div class="header-copy">
+        <h1>Exam Marks Entry</h1>
+        <p>Choose class, section and terminal for marks entry</p>
+      </div>
+      <a class="home-link" href="/">&#8592; Home</a>
     </div>
+    <div class="form-content">
     <div class="form-row">
       <div class="form-group">
         <label for="subject">Subject <span class="required">*</span></label>
@@ -248,7 +358,8 @@
         <input type="checkbox" id="saveClassDefault">
         Set class/section as default
       </label>
-      <button onclick="loadform()">Load Form</button>
+      <button class="load-form-button" type="button" onclick="loadform()">Load Form</button>
+    </div>
     </div>
   </div>
 
