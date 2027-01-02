@@ -6,45 +6,46 @@
   <title>Overall GPA Grade</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 28px 16px; background: #f2f5f4; color: #1d2b2a; font-family: 'Segoe UI', sans-serif; }
+    body { margin: 0; padding: 28px 16px; background: #f3f6fa; color: #1f2d3d; font-family: 'Segoe UI', sans-serif; }
     main { max-width: 1180px; margin: 0 auto; }
     .page-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
     h1 { margin: 0; font-size: 27px; }
     .links { display: flex; gap: 16px; flex-wrap: wrap; }
-    a { color: #176b5b; font-weight: 600; text-decoration: none; }
-    .filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding: 16px; background: #fff; border: 1px solid #dce5e2; border-radius: 8px; }
-    label { display: grid; gap: 6px; color: #40534e; font-size: 13px; font-weight: 600; }
-    select { min-width: 190px; padding: 9px 11px; border: 1px solid #b9cac5; border-radius: 5px; background: #fff; color: #1d2b2a; font: inherit; }
+    a { color: #173b6c; font-weight: 600; text-decoration: none; }
+    .filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding: 16px; background: #fff; border: 1px solid #d6e0ed; border-radius: 8px; }
+    label { display: grid; gap: 6px; color: #40536b; font-size: 13px; font-weight: 600; }
+    select { min-width: 190px; padding: 9px 11px; border: 1px solid #bdcbe0; border-radius: 5px; background: #fff; color: #1f2d3d; font: inherit; }
     button { border: 0; border-radius: 5px; padding: 10px 18px; background: #29466f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
     button:hover { background: #203959; }
-    .class-picker { flex: 1 1 100%; min-width: 0; margin: 0; padding: 12px; border: 1px solid #dce5e2; border-radius: 6px; }
-    .class-picker legend { padding: 0 5px; color: #23423b; font-size: 13px; font-weight: 700; }
+    .class-picker { flex: 1 1 100%; min-width: 0; margin: 0; padding: 12px; border: 1px solid #d6e0ed; border-radius: 6px; }
+    .class-picker legend { padding: 0 5px; color: #1d3f68; font-size: 13px; font-weight: 700; }
     .class-picker-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
     .class-picker-actions { display: flex; gap: 8px; }
-    .class-picker-actions button { padding: 6px 10px; background: #eaf2ef; color: #23423b; font-size: 12px; }
-    .class-picker-actions button:hover { background: #dce9e4; }
+    .class-picker-actions button { padding: 6px 10px; background: #e7eff9; color: #1d3f68; font-size: 12px; }
+    .class-picker-actions button:hover { background: #d7e5f5; }
     .class-picker-options { display: flex; flex-wrap: wrap; gap: 8px 16px; }
     .class-option { display: inline-flex; grid-template-columns: none; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
-    .class-option input { margin: 0; accent-color: #176b5b; }
-    .note { margin: 0 0 12px; color: #52635f; font-size: 13px; }
+    .class-option input { margin: 0; accent-color: #244b7a; }
+    .note { margin: 0 0 12px; color: #52637a; font-size: 13px; }
     .summary-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-    .summary-card { min-width: 0; padding: 12px; border: 1px solid #dce5e2; border-radius: 7px; background: #fff; }
-    .summary-card-label { display: block; margin-bottom: 5px; color: #52635f; font-size: 12px; font-weight: 600; }
-    .summary-card-value { color: #176b5b; font-size: 21px; font-weight: 700; }
-    .table-shell { overflow: visible; background: #fff; border: 1px solid #dce5e2; border-radius: 8px; }
+    .summary-card { min-width: 0; padding: 12px; border: 1px solid #d6e0ed; border-radius: 7px; background: #fff; }
+    .summary-card-label { display: block; margin-bottom: 5px; color: #52637a; font-size: 12px; font-weight: 600; }
+    .summary-card-value { color: #173b6c; font-size: 21px; font-weight: 700; }
+    .table-shell { overflow: visible; background: #fff; border: 1px solid #d6e0ed; border-radius: 8px; }
     table { width: 100%; min-width: 760px; border-collapse: collapse; }
-    th, td { padding: 11px 13px; border: 1px solid #c9d2cf; text-align: center; }
-    th { position: sticky; top: 0; z-index: 2; background: #fff; color: #23423b; box-shadow: 0 1px 0 #c9d2cf; }
+    th, td { padding: 11px 13px; border: 1px solid #bdcbe0; text-align: center; }
+    th { position: sticky; top: 0; z-index: 2; background: #17365d; color: #fff; box-shadow: 0 1px 0 #bdcbe0; }
+    td { background: #eaf1fa; }
     td:first-child, th:first-child { text-align: left; }
-    tbody tr:nth-child(even) { background: #f8faf9; }
+    tbody tr:nth-child(even) td { background: #e2ebf6; }
     .class-cell { min-width: 160px; font-weight: 600; }
-    .combined-cell { background: #f0f4f2; font-weight: 700; }
+    .combined-cell { background: #d6e3f3 !important; font-weight: 700; }
     tfoot { font-weight: 700; }
-    tfoot td { background: #eaf2ef; }
-    .empty { padding: 24px; color: #657470; text-align: center; }
-    .page-loader { position: fixed; inset: 0; z-index: 2000; display: grid; place-content: center; gap: 12px; background: rgba(242, 245, 244, .94); color: #176b5b; text-align: center; font-weight: 600; }
+    tfoot td { background: #d0def0; }
+    .empty { padding: 24px; color: #65758a; text-align: center; }
+    .page-loader { position: fixed; inset: 0; z-index: 2000; display: grid; place-content: center; gap: 12px; background: rgba(243, 246, 250, .94); color: #173b6c; text-align: center; font-weight: 600; }
     .page-loader[hidden] { display: none; }
-    .loader-spinner { width: 42px; height: 42px; margin: 0 auto; border: 4px solid #cfe0da; border-top-color: #176b5b; border-radius: 50%; animation: loader-spin .8s linear infinite; }
+    .loader-spinner { width: 42px; height: 42px; margin: 0 auto; border: 4px solid #cfdaea; border-top-color: #244b7a; border-radius: 50%; animation: loader-spin .8s linear infinite; }
     @keyframes loader-spin { to { transform: rotate(360deg); } }
     @media (max-width: 600px) {
       body { padding: 20px 10px; }
@@ -73,6 +74,7 @@
       .table-shell { overflow: visible; border: 0; }
       table { min-width: 0; font-size: 7.5pt; }
       th, td { padding: 3px 4px; }
+      th, td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       th { position: static; box-shadow: none; }
       .class-cell { min-width: 0; }
       tr { break-inside: avoid; }

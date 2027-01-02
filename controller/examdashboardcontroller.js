@@ -826,8 +826,8 @@ exports.overallGpaGrade = async (req, res) => {
           const includedSubjects = [];
           student.subjects.forEach((record, subjectKey) => {
             const optionalKey = `${classKey}|${subjectKey}`;
-            if (optionalSubjectNames.has(optionalKey) && selectedOptional
-              && !selectedOptional.has(subjectKey)) return;
+            if (optionalSubjectNames.has(optionalKey)
+              && (!selectedOptional || !selectedOptional.has(subjectKey))) return;
             const config = subjectConfigMap.get(optionalKey) || {};
             const configuredExamMode = examModeBySubject.get(optionalKey)
               || (Number(config.practical) > 0 ? 'THEORY_PRACTICAL' : 'THEORY_ONLY');
