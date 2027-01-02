@@ -4940,17 +4940,21 @@ exports.reportprint = async (req, res, next) => {
              });
            });
 
-           terminalResults[terminalName] = Object.fromEntries(Object.entries(chapterTotals).map(([chapterName, totals]) => [
-             chapterName,
-             totals.totalPossible > 0
-               ? ((totals.totalPossible - totals.totalObtained) / totals.totalPossible) * 100
-               : null
-           ]));
+           terminalResults[terminalName] = Object.fromEntries(Object.entries(chapterTotals).map(([chapterName, totals]) => {
+             if (totals.totalPossible <= 0) return [chapterName, null];
+             const totalMarksLost = totals.totalPossible - totals.totalObtained;
+             return [chapterName, {
+               errorRate: (totalMarksLost / totals.totalPossible) * 100,
+               totalMarksLost,
+               totalObtained: totals.totalObtained,
+               totalPossible: totals.totalPossible
+             }];
+           }));
          }
 
          const chapters = [...chapterNames].sort((chapterA, chapterB) => {
-           const errorA = terminalResults[terminal]?.[chapterA];
-           const errorB = terminalResults[terminal]?.[chapterB];
+           const errorA = terminalResults[terminal]?.[chapterA]?.errorRate;
+           const errorB = terminalResults[terminal]?.[chapterB]?.errorRate;
            const hasErrorA = typeof errorA === 'number';
            const hasErrorB = typeof errorB === 'number';
            if (hasErrorA !== hasErrorB) return hasErrorA ? -1 : 1;

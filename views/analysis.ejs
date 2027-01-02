@@ -2246,17 +2246,27 @@
       results.forEach(r => {
           const ch = r.chapterName || 'Uncategorized';
           if(!chapterStats[ch]) {
-              chapterStats[ch] = { name: ch, totalWrong: 0, questionCount: 0 };
+              chapterStats[ch] = {
+                  name: ch,
+                  totalWrong: 0,
+                  questionCount: 0,
+                  totalObtained: 0,
+                  totalPossible: 0
+              };
           }
           chapterStats[ch].totalWrong += (r.wrong || 0);
           chapterStats[ch].questionCount += 1;
+          chapterStats[ch].totalObtained += Number(r.totalMarks) || 0;
+          chapterStats[ch].totalPossible += (Number(r.fullMarks) || 0) * totalStudent;
       });
   }
 
   const chapterAnalysis = Object.values(chapterStats).map(stat => {
-      const maxPossibleWrong = stat.questionCount * totalStudent;
-      const errorRate = maxPossibleWrong > 0 ? (stat.totalWrong / maxPossibleWrong) * 100 : 0;
-      return { ...stat, errorRate };
+      const totalMarksLost = stat.totalPossible - stat.totalObtained;
+      const errorRate = stat.totalPossible > 0
+          ? (totalMarksLost / stat.totalPossible) * 100
+          : 0;
+      return { ...stat, totalMarksLost, errorRate };
   });
 
   // Sort by error rate descending
@@ -2271,13 +2281,14 @@
                  <h5 class="fw-bold text-center" style="color: var(--primary-800);">
                     <i class="fas fa-layer-group me-2"></i>Chapter-wise Weakness Analysis
                  </h5>
-                 <p class="text-center text-muted small mb-0">Chapters sorted by student error rate (highest to lowest)</p>
+                 <p class="text-center text-muted small mb-0">Error rate = marks lost ÷ available marks × 100; question marks are weighted by their full marks.</p>
             </div>
             <div class="card-body bg-light">
                 <% if(chapterAnalysis.length > 0) { %>
                     <% chapterAnalysis.forEach((chap, index) => { 
                         let barColor = 'bg-success';
                         let textColor = 'text-success';
+                        const progressRate = Math.max(0, Math.min(100, chap.errorRate));
                         if(chap.errorRate > 50) { barColor = 'bg-danger'; textColor='text-danger'; }
                         else if(chap.errorRate > 30) { barColor = 'bg-warning'; textColor='text-warning'; }
                         
@@ -2300,15 +2311,18 @@
                             </div>
                             <div class="progress" style="height: 12px; background-color: #e9ecef; border-radius: 6px;">
                                 <div class="progress-bar <%= barColor %>" role="progressbar" 
-                                     style="width: <%= chap.errorRate %>%; border-radius: 6px;" 
-                                     aria-valuenow="<%= chap.errorRate %>" aria-valuemin="0" aria-valuemax="100"></div>
+                                     style="width: <%= progressRate %>%; border-radius: 6px;"
+                                     aria-valuenow="<%= progressRate %>" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                             <div class="d-flex justify-content-between mt-2">
                                 <small class="text-muted" style="font-size: 0.75rem;">
                                     <i class="fas fa-file-alt me-1"></i> <%= chap.questionCount %> Questions
                                 </small>
                                 <small class="text-muted" style="font-size: 0.75rem;">
-                                    Avg <strong class="<%= textColor %>"><%= (chap.totalWrong / chap.questionCount).toFixed(1) %></strong> students wrong per question
+                                    Marks lost <strong><%= chap.totalMarksLost.toFixed(1) %></strong> / <%= chap.totalPossible.toFixed(1) %> available
+                                </small>
+                                <small class="text-muted" style="font-size: 0.75rem;">
+                                    Avg <strong class="<%= textColor %>"><%= (chap.totalWrong / chap.questionCount).toFixed(1) %></strong> zero-score responses / question
                                 </small>
                             </div>
                         </div>
@@ -2328,7 +2342,7 @@
     <div class="card shadow-sm border-0">
       <div class="card-header bg-white border-bottom">
         <h5 class="fw-bold mb-1" style="color: var(--primary-800);">Chapter-wise Error Rate by Set</h5>
-        <p class="text-muted small mb-0">Combined is weighted across all recorded responses in the available sets.</p>
+        <p class="text-muted small mb-0">Error rate = marks lost ÷ available marks × 100. Rates are weighted by full marks.</p>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -2346,10 +2360,20 @@
               <% setChapterComparison.chapters.forEach(chapter => { %>
                 <tr>
                   <td class="fw-semibold"><%= chapter.name %></td>
-                  <% setChapterComparison.sets.forEach(set => { const value = chapter.errorRates[set.key]; %>
-                    <td class="text-center"><%= typeof value === 'number' ? `${value.toFixed(1)}%` : '-' %></td>
+                  <% setChapterComparison.sets.forEach(set => { const value = chapter.setMetrics[set.key]; %>
+                      <td class="text-center">
+                        <% if (value) { %>
+                          <%= value.errorRate.toFixed(1) %>%
+                          <br><small>Lost <%= value.totalMarksLost.toFixed(1) %> / <%= value.totalPossible.toFixed(1) %> marks</small>
+                        <% } else { %>-<% } %>
+                      </td>
                   <% }) %>
-                  <td class="text-center fw-semibold"><%= typeof chapter.combinedErrorRate === 'number' ? `${chapter.combinedErrorRate.toFixed(1)}%` : '-' %></td>
+                    <td class="text-center fw-semibold">
+                      <% if (chapter.combinedMetrics) { %>
+                        <%= chapter.combinedMetrics.errorRate.toFixed(1) %>%
+                        <br><small>Lost <%= chapter.combinedMetrics.totalMarksLost.toFixed(1) %> / <%= chapter.combinedMetrics.totalPossible.toFixed(1) %> marks</small>
+                      <% } else { %>-<% } %>
+                    </td>
                 </tr>
               <% }) %>
             </tbody>
@@ -2367,14 +2391,14 @@
     <div class="card shadow-sm border-0">
       <div class="card-header bg-white border-bottom">
         <h5 class="fw-bold mb-1" style="color: var(--primary-800);">Terminal Comparison by Chapter</h5>
-        <p class="text-muted small mb-0">Error rates are aligned by chapter and sorted by the first terminal.</p>
+        <p class="text-muted small mb-0">Error rate = marks lost ÷ available marks × 100. Each terminal includes its total marks for verification.</p>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-sm table-striped table-hover mb-0 align-middle">
             <thead class="table-dark"><tr><th>Chapter name</th><% terminalChapterComparison.terminalNames.forEach((terminalName) => { %><th class="text-center"><%= terminalName %><br><small>Error rate</small></th><% }) %></tr></thead>
             <tbody>
-              <% terminalChapterComparison.chapters.forEach((chapterName) => { %><tr><td class="fw-semibold"><%= chapterName %></td><% terminalChapterComparison.terminalNames.forEach((terminalName) => { const value = terminalChapterComparison.terminalResults[terminalName]?.[chapterName]; %><td class="text-center"><%= value === null || typeof value === 'undefined' ? '-' : `${value.toFixed(1)}%` %></td><% }) %></tr><% }) %>
+              <% terminalChapterComparison.chapters.forEach((chapterName) => { %><tr><td class="fw-semibold"><%= chapterName %></td><% terminalChapterComparison.terminalNames.forEach((terminalName) => { const value = terminalChapterComparison.terminalResults[terminalName]?.[chapterName]; %><td class="text-center"><% if (value) { %><%= value.errorRate.toFixed(1) %>%<br><small>Lost <%= value.totalMarksLost.toFixed(1) %> / <%= value.totalPossible.toFixed(1) %> marks</small><% } else { %>-<% } %></td><% }) %></tr><% }) %>
             </tbody>
           </table>
         </div>

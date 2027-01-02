@@ -556,21 +556,27 @@ const getTerminalChapterComparison = async (subjectName, studentClassValue, sect
       chapterNames.add(chapterName);
       if (!chapterTotals[chapterName]) chapterTotals[chapterName] = { totalObtained: 0, totalPossible: 0 };
       records.forEach((record) => {
-        chapterTotals[chapterName].totalObtained += Number(record[question] || 0);
+        chapterTotals[chapterName].totalObtained += Number(record[question]) || 0;
         chapterTotals[chapterName].totalPossible += fullMarks;
       });
     });
 
-    terminalResults[terminalName] = Object.fromEntries(Object.entries(chapterTotals).map(([chapterName, totals]) => [
-      chapterName,
-      totals.totalPossible > 0 ? ((totals.totalPossible - totals.totalObtained) / totals.totalPossible) * 100 : null
-    ]));
+    terminalResults[terminalName] = Object.fromEntries(Object.entries(chapterTotals).map(([chapterName, totals]) => {
+      if (totals.totalPossible <= 0) return [chapterName, null];
+      const totalMarksLost = totals.totalPossible - totals.totalObtained;
+      return [chapterName, {
+        errorRate: (totalMarksLost / totals.totalPossible) * 100,
+        totalMarksLost,
+        totalObtained: totals.totalObtained,
+        totalPossible: totals.totalPossible
+      }];
+    }));
   }
 
   const firstTerminal = terminalNames[0];
   const chapters = [...chapterNames].sort((chapterA, chapterB) => {
-    const errorA = terminalResults[firstTerminal]?.[chapterA];
-    const errorB = terminalResults[firstTerminal]?.[chapterB];
+    const errorA = terminalResults[firstTerminal]?.[chapterA]?.errorRate;
+    const errorB = terminalResults[firstTerminal]?.[chapterB]?.errorRate;
     const hasErrorA = typeof errorA === 'number';
     const hasErrorB = typeof errorB === 'number';
     if (hasErrorA !== hasErrorB) return hasErrorA ? -1 : 1;
@@ -664,20 +670,26 @@ const getSetChapterComparison = async (subjectName, studentClassValue, sectionVa
 
   const sets = reportFormats.map(({ key, label }) => ({ key, label }));
   const chapters = [...chapterNames].sort((a, b) => a.localeCompare(b)).map(chapterName => {
-    const errorRateFor = totals => {
+    const metricsFor = totals => {
       const chapterTotals = totals[chapterName];
-      return chapterTotals && chapterTotals.totalPossible > 0
-        ? ((chapterTotals.totalPossible - chapterTotals.totalObtained) / chapterTotals.totalPossible) * 100
-        : null;
+      if (!chapterTotals || chapterTotals.totalPossible <= 0) return null;
+      const totalMarksLost = chapterTotals.totalPossible - chapterTotals.totalObtained;
+      return {
+        errorRate: (totalMarksLost / chapterTotals.totalPossible) * 100,
+        totalMarksLost,
+        totalObtained: chapterTotals.totalObtained,
+        totalPossible: chapterTotals.totalPossible
+      };
     };
-    const errorRates = Object.fromEntries(sets.map(set => [
+    const setMetrics = Object.fromEntries(sets.map(set => [
       set.key,
-      errorRateFor(chapterTotalsBySet[set.key] || {})
+      metricsFor(chapterTotalsBySet[set.key] || {})
     ]));
+    const combinedMetrics = metricsFor(combinedTotals);
     return {
       name: chapterName,
-      errorRates,
-      combinedErrorRate: errorRateFor(combinedTotals)
+      setMetrics,
+      combinedMetrics
     };
   });
 
@@ -1308,6 +1320,7 @@ for (const key in subjectData) {
       for (let i = 0; i < subpartsCount; i++) {
         const subKey = `${key}_${roman[i]}`;
         keyValues[subKey] = marksPerSubpart;
+        questionToChapter[subKey] = questionToChapter[key] || 'Uncategorized';
       }
     } else if (!hasSubparts && !isNaN(marks) && marks > 0) {
       keyValues[key] = marks;

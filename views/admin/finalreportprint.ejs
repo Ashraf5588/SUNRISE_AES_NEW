@@ -483,6 +483,7 @@ table thead
           <div class="card">
             <div class="card-header py-2" style="background-color:#f1f5f9;">
               <h6 class="mb-0">Terminal Comparison by Chapter - <%= subjectReport.subject %></h6>
+              <small class="text-muted">Error rate = marks lost ÷ available marks × 100.</small>
             </div>
             <div class="card-body p-0">
               <div class="table-responsive">
@@ -502,7 +503,12 @@ table thead
                         <% subjectReport.terminalChapterComparison.terminalNames.forEach(function(terminalName) {
                           const value = subjectReport.terminalChapterComparison.terminalResults[terminalName]?.[chapterName];
                         %>
-                          <td class="text-center"><%= value === null || typeof value === 'undefined' ? '-' : `${value.toFixed(1)}%` %></td>
+                          <td class="text-center">
+                            <% if (value) { %>
+                              <%= value.errorRate.toFixed(1) %>%
+                              <br><small>Lost <%= value.totalMarksLost.toFixed(1) %> / <%= value.totalPossible.toFixed(1) %> marks</small>
+                            <% } else { %>-<% } %>
+                          </td>
                         <% }); %>
                       </tr>
                     <% }); %>
