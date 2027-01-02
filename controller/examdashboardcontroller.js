@@ -674,6 +674,8 @@ exports.overallGpaGrade = async (req, res) => {
     const terminal = String(req.query.terminal || '').trim()
       || String(marksheetSetups.find(setup => String(setup.academicYear || '').trim() === academicYear)
         ?.terminals?.[0]?.name || terminals[0] || '').trim();
+    const requestedCalculationMode = String(req.query.calculationMode || '').trim().toLowerCase();
+    const calculationMode = requestedCalculationMode === 'theory' ? 'theory' : 'theory_practical';
 
     const classGroups = new Map();
     classRecords.forEach(record => {
@@ -715,13 +717,24 @@ exports.overallGpaGrade = async (req, res) => {
           .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
           .map(section => ({ section, stats: { students: 0, passed: 0, gradePoints: 0, credits: 0 } }))
       }));
+    const selectedClassQuery = req.query.selectedClasses;
+    const hasClassSelection = req.query.classSelectionSubmitted === '1'
+      || selectedClassQuery !== undefined;
+    const selectedClassValues = selectedClassQuery === undefined
+      ? []
+      : Array.isArray(selectedClassQuery) ? selectedClassQuery : [selectedClassQuery];
+    const selectedClassKeys = hasClassSelection
+      ? new Set(selectedClassValues.map(normalize))
+      : new Set(classList.map(group => group.classKey));
+    const reportClassList = classList.filter(group => selectedClassKeys.has(group.classKey));
 
     let records = [];
     let subjectConfigs = [];
     let optionalAssignments = [];
+    let examAnalysis = [];
     if (academicYear && terminal) {
       const ExamMark = await getSlipModel();
-      [records, subjectConfigs, optionalAssignments] = await Promise.all([
+      const [examRecords, configuredSubjects, assignments, configurationsByScope] = await Promise.all([
         ExamMark.find({ academicYear, terminal })
           .select('reg name roll studentClass section subject status theorymarks practicalmarks totalpracticalmarks theoryfullmarks practicalfullmarks worksheetGrades')
           .lean(),
@@ -730,8 +743,13 @@ exports.overallGpaGrade = async (req, res) => {
           .lean(),
         OptionalSubStudent.find({ academicYear })
           .select('reg studentClass section optionalSubjects')
-          .lean()
+          .lean(),
+        examConfigurationController.getExamAnalysisConfigurations(req, [{ academicYear, terminal }])
       ]);
+      records = examRecords;
+      subjectConfigs = configuredSubjects;
+      optionalAssignments = assignments;
+      examAnalysis = configurationsByScope.get(`${academicYear}\u0000${terminal}`)?.examAnalysis || [];
     }
 
     const subjectConfigMap = new Map();
@@ -743,6 +761,17 @@ exports.overallGpaGrade = async (req, res) => {
       subjectConfigMap.set(`${classKey}|${subjectKey}`, config);
       if (String(config.subjectType || '').trim().toLowerCase() === 'optional') {
         optionalSubjectNames.add(`${classKey}|${subjectKey}`);
+      }
+    });
+    const examModeBySubject = new Map();
+    examAnalysis.forEach(item => {
+      const classKey = normalize(item.studentClass);
+      const subjectKey = normalizeSubjectName(item.subject);
+      if (classKey && subjectKey) {
+        examModeBySubject.set(
+          `${classKey}|${subjectKey}`,
+          String(item.examMode || '').trim().toUpperCase()
+        );
       }
     });
     const optionalAssignmentMap = new Map(optionalAssignments.map(item => [
@@ -770,6 +799,7 @@ exports.overallGpaGrade = async (req, res) => {
 
     const classStats = new Map();
     classList.forEach(group => {
+      if (!selectedClassKeys.has(group.classKey)) return;
       const classKey = group.classKey;
       const groupStats = { students: 0, passed: 0, gradePoints: 0, credits: 0 };
       group.sections.forEach(section => {
@@ -783,7 +813,11 @@ exports.overallGpaGrade = async (req, res) => {
             const optionalKey = `${classKey}|${subjectKey}`;
             if (optionalSubjectNames.has(optionalKey) && selectedOptional
               && !selectedOptional.has(subjectKey)) return;
-            includedSubjects.push({ record, config: subjectConfigMap.get(optionalKey) || {} });
+            const config = subjectConfigMap.get(optionalKey) || {};
+            const configuredExamMode = examModeBySubject.get(optionalKey)
+              || (Number(config.practical) > 0 ? 'THEORY_PRACTICAL' : 'THEORY_ONLY');
+            const examMode = calculationMode === 'theory' ? 'THEORY_ONLY' : configuredExamMode;
+            includedSubjects.push({ record, config, examMode });
           });
           const studentResult = calculateStudentGpaForMarksheetType(group.marksheetType, includedSubjects);
           if (!studentResult.hasSubjects) return;
@@ -801,7 +835,7 @@ exports.overallGpaGrade = async (req, res) => {
     });
 
     const allStats = { students: 0, passed: 0, gradePoints: 0, credits: 0 };
-    classList.forEach(group => group.sections.forEach(section => {
+    reportClassList.forEach(group => group.sections.forEach(section => {
       allStats.students += section.stats.students;
       allStats.passed += section.stats.passed;
       allStats.gradePoints += section.stats.gradePoints;
@@ -811,6 +845,9 @@ exports.overallGpaGrade = async (req, res) => {
     const formatGpa = (stats) => stats.credits ? (stats.gradePoints / stats.credits).toFixed(2) : '';
     res.render('./exam/overallgpagrade', {
       classList,
+      reportClassList,
+      selectedClassKeys,
+      calculationMode,
       classStats,
       academicYears,
       terminals,

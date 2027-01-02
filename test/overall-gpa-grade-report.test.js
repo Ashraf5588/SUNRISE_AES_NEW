@@ -35,4 +35,31 @@ const absent = calculateStudentGpaForMarksheetType('secondary', [{
 assert.strictEqual(absent.passed, false);
 assert.strictEqual(absent.credits, 0);
 
+const theoryOnly = calculateStudentGpaForMarksheetType('secondary', [{
+  record: { subject: 'Math', theorymarks: 80, totalpracticalmarks: 0 },
+  config: { theory: 100, practical: 100, theoryCreditHour: 1, practicalCreditHour: 3 },
+  examMode: 'THEORY_ONLY'
+}]);
+assertClose(theoryOnly.gradePoints, 3.6);
+assert.strictEqual(theoryOnly.credits, 1);
+assert.strictEqual(theoryOnly.passed, true);
+
+const theoryOnlyPreprimary = calculateStudentGpaForMarksheetType('preprimary', [{
+  record: { subject: 'Math', theorymarks: 2.5, worksheetGrades: ['NG'] },
+  config: { theoryCreditHour: 2, practicalCreditHour: 1 },
+  examMode: 'THEORY_ONLY'
+}]);
+assertClose(theoryOnlyPreprimary.gradePoints, 5);
+assert.strictEqual(theoryOnlyPreprimary.credits, 2);
+assert.strictEqual(theoryOnlyPreprimary.passed, true);
+
+const configuredCombined = calculateStudentGpaForMarksheetType('secondary', [{
+  record: { subject: 'Math', theorymarks: 80, totalpracticalmarks: 50 },
+  config: { theory: 100, practical: 100, theoryCreditHour: 1, practicalCreditHour: 3 },
+  examMode: 'THEORY_PRACTICAL'
+}]);
+assertClose(configuredCombined.gradePoints, 10.8);
+assert.strictEqual(configuredCombined.credits, 4);
+assert.strictEqual(configuredCombined.passed, true);
+
 console.log('Overall GPA grade report tests passed.');

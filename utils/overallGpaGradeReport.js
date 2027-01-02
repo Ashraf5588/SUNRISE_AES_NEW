@@ -34,10 +34,11 @@ function calculateStudentGpaForMarksheetType(marksheetType, subjects) {
   let credits = 0;
   let passed = true;
 
-  subjects.forEach(({ record, config }) => {
+  subjects.forEach(({ record, config, examMode }) => {
     const theoryCredit = Number(config.theoryCreditHour) || 0;
     const practicalCredit = Number(config.practicalCreditHour) || 0;
     const totalCredit = theoryCredit + practicalCredit;
+    const theoryOnly = String(examMode || '').trim().toUpperCase() === 'THEORY_ONLY';
     const grades = Array.isArray(record.worksheetGrades) ? record.worksheetGrades : [];
     const theoryFull = Number(config.theory ?? record.theoryfullmarks) || 0;
     const practicalFull = Number(config.practical ?? record.practicalfullmarks) || 0;
@@ -49,12 +50,15 @@ function calculateStudentGpaForMarksheetType(marksheetType, subjects) {
 
     if (isAbsent(record)) {
       passed = false;
-      if (marksheetType === 'preprimary') credits += totalCredit;
+      if (marksheetType === 'preprimary') credits += theoryOnly ? theoryCredit : totalCredit;
       return;
     }
 
     let finalGradePoint = theoryGradePoint;
-    if (marksheetType === 'preprimary') {
+    if (theoryOnly) {
+      gradePoints += theoryGradePoint * theoryCredit;
+      credits += theoryCredit;
+    } else if (marksheetType === 'preprimary') {
       const noWorksheetSubjects = ['ORAL', 'HYGIENE', 'HYGINE', 'ECA'];
       const worksheetPoints = noWorksheetSubjects.includes(String(record.subject || '').trim().toUpperCase())
         ? []
