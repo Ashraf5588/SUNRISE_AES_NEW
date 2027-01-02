@@ -237,11 +237,6 @@ table thead
         content: "" !important;
       }
 
-      table.dataTable th.dtr-hidden,
-      table.dataTable td.dtr-hidden {
-        display: table-cell !important;
-      }
-
       table {
         table-layout: fixed !important;
         width: 100% !important;
@@ -539,7 +534,7 @@ table thead
 
             var dtInstance = $("#example<%= subjectIndex %>").DataTable({
               data: persons,
-              responsive: true,
+              responsive: false,
               columns: [
                 { data: "questionNo", title: "Question No", type: "question-num" },
                 { data: "chapterName", title: "Chapter" },
