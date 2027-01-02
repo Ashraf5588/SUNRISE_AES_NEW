@@ -121,7 +121,29 @@ table thead
 {
  background-color: #70d2ff;
 }
+    @page {
+      size: A4 landscape;
+      margin: 7mm;
+    }
+
     @media print {
+      html,
+      body {
+        font-size: 9px !important;
+      }
+
+      .container-fluid {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .print-context {
+        margin: 0 0 4px !important;
+        font-size: 9px !important;
+      }
+
       .print-all-btn,
       .print-sort-controls,
       .subject-filter-controls,
@@ -141,12 +163,67 @@ table thead
         display: block;
         page-break-after: auto;
         break-after: auto;
-        margin: 0;
+        margin: 0 !important;
       }
 
       .subject-section:not(.subject-print-start) {
         page-break-before: right;
         break-before: right;
+      }
+
+      .subject-header {
+        padding: 0 0 3px !important;
+        margin: 0 0 4px !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+      }
+
+      .subject-header h3 {
+        margin: 0 !important;
+        font-size: 12px !important;
+        line-height: 1.2 !important;
+      }
+
+      .subject-header > div {
+        margin-top: 2px !important;
+        font-size: 8px !important;
+      }
+
+      .row.mb-4 {
+        margin-bottom: 4px !important;
+      }
+
+      .card {
+        border: 0 !important;
+        margin: 0 !important;
+      }
+
+      .card-header {
+        padding: 3px 5px !important;
+        color: #111 !important;
+        background: #f1f5f9 !important;
+      }
+
+      .card-header h5,
+      .card-header h6 {
+        margin: 0 !important;
+        font-size: 9px !important;
+        line-height: 1.2 !important;
+      }
+
+      .table-dark {
+        --bs-table-bg: #e9eef3 !important;
+        --bs-table-color: #111 !important;
+        --bs-table-border-color: #cbd5e1 !important;
+      }
+
+      .card-body {
+        padding: 0 !important;
+      }
+
+      .table-responsive {
+        overflow: visible !important;
       }
 
       .dtr-control,
@@ -160,6 +237,11 @@ table thead
         content: "" !important;
       }
 
+      table.dataTable th.dtr-hidden,
+      table.dataTable td.dtr-hidden {
+        display: table-cell !important;
+      }
+
       table {
         table-layout: fixed !important;
         width: 100% !important;
@@ -168,9 +250,19 @@ table thead
       }
 
       th, td {
-        font-size: 12px !important;
-        padding: 6px !important;
+        font-size: 8px !important;
+        line-height: 1.1 !important;
+        padding: 2px 3px !important;
         word-break: break-word !important;
+      }
+
+      thead {
+        display: table-header-group;
+      }
+
+      tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
     }
   </style>
@@ -230,7 +322,7 @@ table thead
     function applyPrintSort() {
       const value = document.getElementById('printSort')?.value || 'question-asc';
       const order = value.endsWith('-desc') ? 'desc' : 'asc';
-      const column = value.startsWith('average') ? 11 : value.startsWith('wrong') ? 3 : 0;
+      const column = value.startsWith('average') ? 7 : value.startsWith('wrong') ? 3 : 0;
       window._dtTables.forEach(function(dt) {
         dt.order([[column, order]]).draw();
       });
@@ -375,7 +467,10 @@ table thead
         <div class="col-12">
           <div class="card">
             <div class="card-header py-3" style="background-color: #0ea5e9; color: white;">
-              <h5 class="mb-0"><i class="fas fa-table me-2"></i> Question Analysis - <%= subjectReport.subject %> <center>Total Student : <%= subjectReport.totalStudents%></center></h5>
+              <h5 class="mb-0 d-flex justify-content-between align-items-center flex-wrap">
+                <span><i class="fas fa-table me-2"></i>Question Analysis - <%= subjectReport.subject %></span>
+                <span class="small fw-normal">Total students: <%= subjectReport.totalStudents %></span>
+              </h5>
             </div>
             <div class="card-body">
               <div class="table-responsive">
@@ -450,13 +545,9 @@ table thead
                 { data: "chapterName", title: "Chapter" },
                 { data: "correct", title: "Correct" },
                 { data: "wrong", title: "Wrong" },
-                { data: null, title: "Now", defaultContent: "" },
                 { data: "fifty", title: "50% Correct" },
-                { data: null, title: "Now", defaultContent: "" },
                 { data: "correctabove50", title: "Above 50%" },
-                { data: null, title: "Now", defaultContent: "" },
                 { data: "correctbelow50", title: "Below 50%" },
-                { data: null, title: "Now", defaultContent: "" },
                 { 
                     data: "averagePercentage", 
                     title: "Average %",
