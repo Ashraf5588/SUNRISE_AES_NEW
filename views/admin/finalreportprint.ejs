@@ -111,27 +111,11 @@
       font-size: 12px;
     }
 
-    .subject-print-page {
-      page-break-after: always;
-      break-after: page;
-      min-height: 245mm;
-    }
-
-    .subject-print-pages {
-      width: 100%;
-    }
-
     .print-context {
       text-align: center;
       font-size: 16px;
       font-weight: 600;
       margin: 12px 0 18px;
-    }
-
-    .print-page-header {
-      font-size: 16px;
-      font-weight: 700;
-      margin-bottom: 10px;
     }
 table thead
 {
@@ -141,6 +125,7 @@ table thead
       .print-all-btn,
       .print-sort-controls,
       .subject-filter-controls,
+      .question-analysis-block,
       .no-print,
       .btn,
       .dt-buttons,
@@ -163,16 +148,6 @@ table thead
       .subject-section:not(.subject-print-start) {
         page-break-before: right;
         break-before: right;
-      }
-
-      .subject-print-page {
-        page-break-after: always;
-        break-after: page;
-        min-height: 245mm;
-      }
-
-      .subject-print-page:last-child {
-        page-break-after: always;
       }
 
       .dtr-control,
@@ -241,8 +216,6 @@ table thead
     // store DataTable APIs for each subject table
     window._dtTables = [];
 
-    const PRINT_ROWS_PER_PAGE = 22;
-
     function toggleSubject(subjectIndex, isVisible) {
       const section = document.getElementById(`subject-${subjectIndex}`);
       if (section) section.style.display = isVisible ? '' : 'none';
@@ -264,108 +237,27 @@ table thead
       });
     }
 
-    function restoreOriginalSubjectLayout() {
-      document.querySelectorAll('.subject-section').forEach(function(section) {
-        section.classList.remove('subject-print-start');
-        if (!section.dataset.originalHtml) return;
-        section.innerHTML = section.dataset.originalHtml;
-        section.dataset.printPrepared = 'false';
-      });
-    }
-
-    function buildSubjectPrintPages() {
-      const visibleSections = Array.from(document.querySelectorAll('.subject-section')).filter(function(section) {
+    function setFirstVisibleSubjectForPrint() {
+      const sections = Array.from(document.querySelectorAll('.subject-section'));
+      sections.forEach(section => section.classList.remove('subject-print-start'));
+      const firstVisibleSection = sections.find(function(section) {
         const styleDisplay = section.style.display || getComputedStyle(section).display;
         return styleDisplay !== 'none';
       });
-
-      if (visibleSections.length) {
-        visibleSections[0].classList.add('subject-print-start');
+      if (firstVisibleSection) {
+        firstVisibleSection.classList.add('subject-print-start');
       }
-
-      visibleSections.forEach(function(section) {
-        if (!section.dataset.originalHtml) {
-          section.dataset.originalHtml = section.innerHTML;
-        }
-
-        const table = section.querySelector('table');
-        const tbody = table && table.querySelector('tbody');
-        const header = table && table.querySelector('thead');
-        if (!table || !tbody || !header) return;
-
-        const rows = Array.from(tbody.querySelectorAll('tr'));
-        if (!rows.length) return;
-
-        const pageHost = document.createElement('div');
-        pageHost.className = 'subject-print-pages';
-        const subjectTitle = section.querySelector('.subject-header h3')?.textContent.trim() || '';
-        const printContext = 'Class <%= studentClass %> - <%= section %> | <%= terminal %> Terminal';
-        const subjectPages = [];
-
-        for (let start = 0; start < rows.length; start += PRINT_ROWS_PER_PAGE) {
-          const page = document.createElement('div');
-          page.className = 'subject-print-page';
-          const pageTitle = document.createElement('div');
-          pageTitle.className = 'print-page-header';
-          pageTitle.textContent = `${printContext} | ${subjectTitle}`;
-          page.appendChild(pageTitle);
-
-          const pageTable = table.cloneNode(false);
-          const pageHead = header.cloneNode(true);
-          const pageBody = document.createElement('tbody');
-          rows.slice(start, start + PRINT_ROWS_PER_PAGE).forEach(row => pageBody.appendChild(row.cloneNode(true)));
-          pageTable.appendChild(pageHead);
-          pageTable.appendChild(pageBody);
-          page.appendChild(pageTable);
-          subjectPages.push(page);
-        }
-
-        const chapterBlocks = Array.from(section.querySelectorAll('.chapter-comparison-block'));
-        if (chapterBlocks.length && subjectPages.length) {
-          const finalPage = subjectPages[subjectPages.length - 1];
-          chapterBlocks.forEach(block => {
-            finalPage?.appendChild(block.cloneNode(true));
-          });
-        }
-
-        subjectPages.forEach(page => pageHost.appendChild(page));
-        section.innerHTML = '';
-        section.appendChild(pageHost);
-        section.dataset.printPrepared = 'true';
-      });
     }
 
     function printAllReports() {
+      setFirstVisibleSubjectForPrint();
+      document.body.style.webkitPrintColorAdjust = 'exact';
       try {
-        const restore = [];
-        window._dtTables.forEach(function(dt) {
-          try {
-            const api = dt;
-            restore.push({ api: api, len: api.page.len(), page: api.page() });
-            api.page.len(-1).draw();
-          } catch (e) { console.warn('dt expand failed', e); }
+        window.print();
+      } finally {
+        document.querySelectorAll('.subject-section').forEach(section => {
+          section.classList.remove('subject-print-start');
         });
-
-        restoreOriginalSubjectLayout();
-        applyPrintSort();
-        buildSubjectPrintPages();
-        document.body.style.webkitPrintColorAdjust = 'exact';
-
-        function restoreAfterPrint() {
-          setTimeout(function() {
-            restoreOriginalSubjectLayout();
-            restore.forEach(function(r) {
-              try { r.api.page.len(r.len).draw(false); r.api.page(r.page).draw(false); } catch(e){}
-            });
-            window.removeEventListener('afterprint', restoreAfterPrint);
-          }, 500);
-        }
-
-        window.addEventListener('afterprint', restoreAfterPrint);
-        window.print();
-      } catch (err) {
-        console.error(err);
-        window.print();
       }
     }
 
@@ -381,16 +273,12 @@ table thead
       });
 
       try {
-        restoreOriginalSubjectLayout();
-        applyPrintSort();
-        buildSubjectPrintPages();
+        setFirstVisibleSubjectForPrint();
         window.print();
       } finally {
         sections.forEach((section, idx) => {
           section.style.display = originalDisplay[idx];
-          if (section.dataset.printPrepared === 'true') {
-            restoreOriginalSubjectLayout();
-          }
+          section.classList.remove('subject-print-start');
         });
       }
     }
@@ -446,7 +334,7 @@ table thead
           <div style="font-size:13px;color:#444;margin-top:6px;">Class: <%= studentClass %> - <%= section %> &nbsp; | &nbsp; Terminal: <%= terminal %></div>
       </div>
 
-      <div class="row mb-4">
+      <div class="row mb-4 question-analysis-block">
         <div class="col-12">
           <div class="card">
             <div class="card-header py-3" style="background-color: #0ea5e9; color: white;">
