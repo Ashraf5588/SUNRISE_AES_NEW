@@ -7,43 +7,66 @@
       <span>Collapse</span>
     </button>
   </div>
-  <a class="exam-sidenav-brand" href="/" aria-label="Sunrise AES home">
-    <img src="/image.png" alt="">
+  <a class="exam-sidenav-brand" href="/exammanagement" aria-label="Exam management">
+    <span class="exam-sidenav-brand-mark"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span>
     <span class="exam-sidenav-brand-copy">
-      <small>Exam Management</small>
+      <strong>Exam Panel</strong>
+      <small>Academic Workspace</small>
     </span>
   </a>
 
   <div class="exam-sidenav-label">Workspace</div>
   <nav class="exam-sidenav-nav">
-    <a class="exam-sidenav-link <%= typeof currentPage !== 'undefined' && currentPage === 'exammanagement' ? 'active' : '' %>" href="/exammanagement" title="Exam dashboard">
+    <a class="exam-sidenav-link" href="/exammanagement" title="Exam dashboard">
       <i class="fa-solid fa-house" aria-hidden="true"></i>
       <span>Exam Dashboard</span>
+    </a>
+    <a class="exam-sidenav-link" href="/ledger" title="Student ledger">
+      <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+      <span>Generate Ledger</span>
     </a>
     <a class="exam-sidenav-link" href="/formatchoose" title="Generate marksheet">
       <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
       <span>Generate Marksheet</span>
     </a>
-    <a class="exam-sidenav-link" href="/ledger" title="Student ledger">
-      <i class="fa-solid fa-book-open" aria-hidden="true"></i>
-      <span>Student Ledger</span>
-    </a>
     <a class="exam-sidenav-link" href="/entry-counter" title="Entry counter">
       <i class="fa-solid fa-list-check" aria-hidden="true"></i>
       <span>Entry Counter</span>
     </a>
-    <a class="exam-sidenav-link" href="/analytics" title="Exam analytics">
+    <div class="exam-sidenav-section-label">
       <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
-      <span>Exam Analytics</span>
-    </a>
-    <a class="exam-sidenav-link" href="/admin/entrypagesetup" title="Entry form setup">
-      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-      <span>Entry Form Setup</span>
-    </a>
-    <a class="exam-sidenav-link <%= typeof currentPage !== 'undefined' && currentPage === 'overallgpagrade' ? 'active' : '' %>" href="/overallgpagrade" title="Overall GPA grade">
-      <i class="fa-solid fa-chart-pie" aria-hidden="true"></i>
-      <span>Overall GPA Grade</span>
-    </a>
+      <span>Analysis</span>
+    </div>
+    <div class="exam-sidenav-subnav" role="group" aria-label="Analysis">
+      <a class="exam-sidenav-link" href="/analytics" title="Detailed comparison analysis">
+        <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+        <span>Detailed Comparison Analysis</span>
+      </a>
+      <a class="exam-sidenav-link" href="/gradecounter" title="Grade count report">
+        <i class="fa-solid fa-ranking-star" aria-hidden="true"></i>
+        <span>Grade Count Report</span>
+      </a>
+      <a class="exam-sidenav-link" href="/quantamanalysis" title="Marks distribution report">
+        <i class="fa-solid fa-chart-simple" aria-hidden="true"></i>
+        <span>Marks Distribution Report</span>
+      </a>
+      <a class="exam-sidenav-link" href="/subjectwiseanalysis" title="Subject-wise analysis">
+        <i class="fa-solid fa-book-open-reader" aria-hidden="true"></i>
+        <span>Subject Wise Analysis</span>
+      </a>
+      <a class="exam-sidenav-link" href="/subjectwisefail" title="Subject-wise fail names">
+        <i class="fa-solid fa-user-xmark" aria-hidden="true"></i>
+        <span>Subject Wise Fail Name</span>
+      </a>
+      <a class="exam-sidenav-link" href="/teacheranalysis" title="Teacher achievement analysis">
+        <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>
+        <span>Teacher Achievement Analysis</span>
+      </a>
+      <a class="exam-sidenav-link" href="/overallgpagrade" title="Overall GPA and pass percentage analysis">
+        <i class="fa-solid fa-chart-pie" aria-hidden="true"></i>
+        <span>Overall GPA &amp; Pass% Analysis</span>
+      </a>
+    </div>
   </nav>
 
   <div class="exam-sidenav-footer">
@@ -72,6 +95,15 @@
       collapse.setAttribute('aria-label', 'Expand exam navigation');
       collapse.innerHTML = '<i class="fa-solid fa-angles-right" aria-hidden="true"></i><span>Expand</span>';
     }
+
+    var currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    sidenav.querySelectorAll('.exam-sidenav-link').forEach(function (link) {
+      var linkPath = link.pathname.replace(/\/+$/, '') || '/';
+      var isCurrentPage = linkPath === currentPath;
+      link.classList.toggle('active', isCurrentPage);
+      if (isCurrentPage) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
 
     function updateCollapse() {
       var collapsed = body.classList.toggle('exam-sidenav-collapsed');

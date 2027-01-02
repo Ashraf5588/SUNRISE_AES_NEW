@@ -605,22 +605,33 @@
           <select id="classSelector" class="form-select">
             <option value="" selected disabled>Choose class and section</option>
             <% 
-              const sortedClassData = [...studentClassdata].sort((a, b) => {
-                const classA = parseInt(a.studentClass);
-                const classB = parseInt(b.studentClass);
-                if (classA !== classB) return classA - classB;
-                return a.section.localeCompare(b.section);
+              const classOrderOf = item => {
+                if (item.classorder === null || item.classorder === undefined || item.classorder === '') {
+                  return Number.MAX_SAFE_INTEGER;
+                }
+                const order = Number(item.classorder);
+                return Number.isFinite(order) ? order : Number.MAX_SAFE_INTEGER;
+              };
+              const sortedClassData = [...(studentClassdata || [])].sort((a, b) => {
+                const orderDifference = classOrderOf(a) - classOrderOf(b);
+                if (orderDifference !== 0) return orderDifference;
+
+                const classDifference = String(a.studentClass || '').localeCompare(
+                  String(b.studentClass || ''),
+                  undefined,
+                  { numeric: true, sensitivity: 'base' }
+                );
+                if (classDifference !== 0) return classDifference;
+                return String(a.section || '').localeCompare(String(b.section || ''), undefined, { sensitivity: 'base' });
               });
-              const classGroups = {};
+              const classGroups = new Map();
               sortedClassData.forEach(item => {
                 const classNum = item.studentClass;
-                if (!classGroups[classNum]) classGroups[classNum] = [];
-                classGroups[classNum].push(item);
+                if (!classGroups.has(classNum)) classGroups.set(classNum, []);
+                classGroups.get(classNum).push(item);
               });
-              const sortedClassNumbers = Object.keys(classGroups).sort((a, b) => parseInt(a) - parseInt(b));
-              sortedClassNumbers.forEach(classNum => {
-                const sections = classGroups[classNum];
             %>
+            <% for (const [classNum, sections] of classGroups) { %>
               <optgroup label="Class <%= classNum %>">
                 <% sections.forEach(studentclass => { %>
                   <option 
@@ -631,7 +642,7 @@
                   </option>
                 <% }); %>
               </optgroup>
-            <% }); %>
+            <% } %>
           </select>
         </div>
 

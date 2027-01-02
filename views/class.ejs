@@ -265,11 +265,32 @@
     </style>
 </head>
 <body>
+  <%
+    const orderedClassList = [...(studentClassdata || [])].sort((a, b) => {
+      const orderOf = item => {
+        if (item.classorder === null || item.classorder === undefined || item.classorder === '') {
+          return Number.MAX_SAFE_INTEGER;
+        }
+        const order = Number(item.classorder);
+        return Number.isFinite(order) ? order : Number.MAX_SAFE_INTEGER;
+      };
+      const orderDifference = orderOf(a) - orderOf(b);
+      if (orderDifference !== 0) return orderDifference;
+
+      const classDifference = String(a.studentClass || '').localeCompare(
+        String(b.studentClass || ''),
+        undefined,
+        { numeric: true, sensitivity: 'base' }
+      );
+      if (classDifference !== 0) return classDifference;
+      return String(a.section || '').localeCompare(String(b.section || ''), undefined, { sensitivity: 'base' });
+    });
+  %>
   <%- include('./partials/nav',{currentPage:'home'}) %>
   
   <%- include('partials/sidenav', { 
       subjects: subjects, 
-      studentClassdata: studentClassdata,
+      studentClassdata: orderedClassList,
       terminals: terminals 
   }) %>
   
@@ -288,7 +309,7 @@
           <select id="classSelector" class="form-select form-select-lg mb-4">
             <option value="" selected disabled>-- Select a class and section --</option>
           
-              <% studentClassdata.forEach(studentclass => { %>
+              <% orderedClassList.forEach(studentclass => { %>
                 <option 
                   value="<%=controller.trim()%>/<%=subject.trim()%>/<%=studentclass.studentClass.trim()%>/<%=studentclass.section.trim()%>"
                   data-class="<%=studentclass.studentClass%>"
@@ -307,7 +328,7 @@
     
     <!-- Original Class Grid (now hidden) -->
     <div class="class-grid" style="display: none;">
-      <% studentClassdata.forEach((studentclass, index) => { %>
+      <% orderedClassList.forEach((studentclass, index) => { %>
         <a href="/<%=controller.trim()%>/<%=subject.trim()%>/<%=studentclass.studentClass.trim()%>/<%=studentclass.section.trim()%>" 
            class="class-card" 
            style="animation: fadeIn 0.5s ease forwards; animation-delay: <%= index * 0.1 %>s; opacity: 0;">
