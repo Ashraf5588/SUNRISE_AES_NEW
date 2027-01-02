@@ -1,6 +1,7 @@
 const assert = require('assert');
 const {
   calculateStudentGpaForMarksheetType,
+  hasExamMarkValue,
   isAbsent
 } = require('../utils/overallGpaGradeReport');
 
@@ -40,6 +41,9 @@ assert.strictEqual(absent.credits, 0);
 assert.strictEqual(isAbsent({ theorymarks: 'AB' }), true);
 assert.strictEqual(isAbsent({ status: 'Absent', theorymarks: 0 }), true);
 assert.strictEqual(isAbsent({ status: 'present', theorymarks: 0 }), false);
+assert.strictEqual(hasExamMarkValue({ theorymarks: 0 }), true);
+assert.strictEqual(hasExamMarkValue({ theorymarks: '', worksheetGrades: [] }), false);
+assert.strictEqual(hasExamMarkValue({ worksheetGrades: ['A'] }), true);
 
 const theoryOnly = calculateStudentGpaForMarksheetType('secondary', [{
   record: { subject: 'Math', theorymarks: 80, totalpracticalmarks: 0 },

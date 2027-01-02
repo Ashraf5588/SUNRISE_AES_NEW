@@ -27,6 +27,7 @@ const { studentrecordschema } = require("../model/adminschema");
 const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema");
 const {
   calculateStudentGpaForMarksheetType,
+  hasExamMarkValue,
   isAbsent: isAbsentGpaRecord
 } = require("../utils/overallGpaGradeReport");
 const { calculatePreprimaryGpa } = require("../utils/preprimaryGpa");
@@ -674,9 +675,12 @@ exports.overallGpaGrade = async (req, res) => {
       .filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
     const academicYear = String(req.query.academicYear || academicYears[0] || '').trim();
+    const academicYearSetup = marksheetSetups.find(setup => String(setup.academicYear || '').trim() === academicYear);
+    const configuredTerminals = [...new Set((academicYearSetup?.terminals || [])
+      .map(item => String(item.name || '').trim())
+      .filter(Boolean))];
     const terminal = String(req.query.terminal || '').trim()
-      || String(marksheetSetups.find(setup => String(setup.academicYear || '').trim() === academicYear)
-        ?.terminals?.[0]?.name || terminals[0] || '').trim();
+      || String(academicYearSetup?.terminals?.[0]?.name || terminals[0] || '').trim();
     const requestedCalculationMode = String(req.query.calculationMode || '').trim().toLowerCase();
     const calculationMode = requestedCalculationMode === 'theory' ? 'theory' : 'theory_practical';
 
@@ -739,15 +743,16 @@ exports.overallGpaGrade = async (req, res) => {
       }).select('reg name roll studentClass section status').lean()
       : [];
 
-    let records = [];
+    const recordsByTerminal = new Map();
     let subjectConfigs = [];
     let optionalAssignments = [];
-    let examAnalysis = [];
+    const examAnalysisByTerminal = new Map();
     if (academicYear && terminal) {
       const ExamMark = await getSlipModel();
+      const terminalNamesToLoad = [...new Set([...configuredTerminals, terminal])];
       const [examRecords, configuredSubjects, assignments, configurationsByScope] = await Promise.all([
-        ExamMark.find({ academicYear, terminal })
-          .select('reg name roll studentClass section subject status theorymarks practicalmarks totalpracticalmarks theoryfullmarks practicalfullmarks worksheetGrades')
+        ExamMark.find({ academicYear, terminal: { $in: terminalNamesToLoad } })
+          .select('reg name roll studentClass section subject terminal status theorymarks practicalmarks totalpracticalmarks theoryfullmarks practicalfullmarks worksheetGrades')
           .lean(),
         newsubject.find({})
           .select('forClass newsubject subjectType theory practical theoryCreditHour practicalCreditHour')
@@ -755,12 +760,18 @@ exports.overallGpaGrade = async (req, res) => {
         OptionalSubStudent.find({ academicYear })
           .select('reg studentClass section optionalSubjects')
           .lean(),
-        examConfigurationController.getExamAnalysisConfigurations(req, [{ academicYear, terminal }])
+        examConfigurationController.getExamAnalysisConfigurations(req, terminalNamesToLoad
+          .map(terminalName => ({ academicYear, terminal: terminalName })))
       ]);
-      records = examRecords;
       subjectConfigs = configuredSubjects;
       optionalAssignments = assignments;
-      examAnalysis = configurationsByScope.get(`${academicYear}\u0000${terminal}`)?.examAnalysis || [];
+      terminalNamesToLoad.forEach(terminalName => {
+        recordsByTerminal.set(terminalName, examRecords.filter(record => String(record.terminal || '') === terminalName));
+        examAnalysisByTerminal.set(
+          terminalName,
+          configurationsByScope.get(`${academicYear}\u0000${terminalName}`)?.examAnalysis || []
+        );
+      });
     }
 
     const subjectConfigMap = new Map();
@@ -774,95 +785,118 @@ exports.overallGpaGrade = async (req, res) => {
         optionalSubjectNames.add(`${classKey}|${subjectKey}`);
       }
     });
-    const examModeBySubject = new Map();
-    examAnalysis.forEach(item => {
-      const classKey = normalize(item.studentClass);
-      const subjectKey = normalizeSubjectName(item.subject);
-      if (classKey && subjectKey) {
-        examModeBySubject.set(
-          `${classKey}|${subjectKey}`,
-          String(item.examMode || '').trim().toUpperCase()
-        );
-      }
-    });
     const optionalAssignmentMap = new Map(optionalAssignments.map(item => [
       `${normalize(item.studentClass)}|${normalize(String(item.section || '').trim() || 'No Section')}|${String(item.reg || '').trim()}`,
       new Set((item.optionalSubjects || []).map(normalizeSubjectName))
     ]));
-    const sectionMap = new Map();
-    classList.forEach(group => group.sections.forEach(section => {
-      sectionMap.set(`${normalize(group.studentClass)}|${normalize(section.section)}`, section);
-    }));
-
-    const studentsBySection = new Map();
-    const evaluatedStudentKeys = new Set();
-    const absentStudentKeys = new Set();
-    records.forEach(record => {
-      const sectionKey = `${normalize(record.studentClass)}|${normalize(String(record.section || '').trim() || 'No Section')}`;
-      const section = sectionMap.get(sectionKey);
-      const studentKey = String(record.reg || `${record.name || ''}|${record.roll || ''}`).trim();
-      const subjectKey = normalizeSubjectName(record.subject);
-      if (!section || !studentKey || !subjectKey) return;
-      if (!studentsBySection.has(sectionKey)) studentsBySection.set(sectionKey, new Map());
-      const students = studentsBySection.get(sectionKey);
-      if (!students.has(studentKey)) {
-        students.set(studentKey, { studentKey, reg: String(record.reg || '').trim(), subjects: new Map() });
-      }
-      const student = students.get(studentKey);
-      if (!student.subjects.has(subjectKey)) student.subjects.set(subjectKey, record);
-    });
-
-    const classStats = new Map();
-    classList.forEach(group => {
-      if (!selectedClassKeys.has(group.classKey)) return;
-      const classKey = group.classKey;
-      const groupStats = { students: 0, passed: 0, gradePoints: 0, credits: 0 };
-      group.sections.forEach(section => {
-        const sectionKey = `${classKey}|${normalize(section.section)}`;
-        const students = studentsBySection.get(sectionKey) || new Map();
-        students.forEach(student => {
-          const assignmentKey = `${classKey}|${normalize(section.section)}|${student.reg}`;
-          const selectedOptional = optionalAssignmentMap.get(assignmentKey);
-          const includedSubjects = [];
-          student.subjects.forEach((record, subjectKey) => {
-            const optionalKey = `${classKey}|${subjectKey}`;
-            if (optionalSubjectNames.has(optionalKey)
-              && (!selectedOptional || !selectedOptional.has(subjectKey))) return;
-            const config = subjectConfigMap.get(optionalKey) || {};
-            const configuredExamMode = examModeBySubject.get(optionalKey)
-              || (Number(config.practical) > 0 ? 'THEORY_PRACTICAL' : 'THEORY_ONLY');
-            const examMode = calculationMode === 'theory' ? 'THEORY_ONLY' : configuredExamMode;
-            includedSubjects.push({ record, config, examMode });
-          });
-          const studentResult = calculateStudentGpaForMarksheetType(group.marksheetType, includedSubjects);
-          if (!studentResult.hasSubjects) return;
-          const evaluatedStudentKey = `${sectionKey}|${student.studentKey}`;
-          evaluatedStudentKeys.add(evaluatedStudentKey);
-          if (includedSubjects.some(subject => isAbsentGpaRecord(subject.record))) {
-            absentStudentKeys.add(evaluatedStudentKey);
-          }
-          section.stats.students += 1;
-          if (studentResult.passed) section.stats.passed += 1;
-          section.stats.gradePoints += studentResult.gradePoints;
-          section.stats.credits += studentResult.credits;
-          groupStats.students += 1;
-          if (studentResult.passed) groupStats.passed += 1;
-          groupStats.gradePoints += studentResult.gradePoints;
-          groupStats.credits += studentResult.credits;
-        });
-      });
-      classStats.set(classKey, groupStats);
-    });
-
-    const allStats = { students: 0, passed: 0, gradePoints: 0, credits: 0 };
-    reportClassList.forEach(group => group.sections.forEach(section => {
-      allStats.students += section.stats.students;
-      allStats.passed += section.stats.passed;
-      allStats.gradePoints += section.stats.gradePoints;
-      allStats.credits += section.stats.credits;
-    }));
+    const reportSectionKeys = new Set(reportClassList.flatMap(group => group.sections.map(section =>
+      `${group.classKey}|${normalize(section.section)}`
+    )));
     const formatPercent = (stats) => stats.students ? (stats.passed / stats.students * 100).toFixed(1) : '';
     const formatGpa = (stats) => stats.credits ? (stats.gradePoints / stats.credits).toFixed(2) : '';
+    const emptyStats = () => ({ students: 0, passed: 0, gradePoints: 0, credits: 0 });
+    const calculateTerminalStats = (terminalRecords, terminalExamAnalysis) => {
+      const examModeBySubject = new Map();
+      terminalExamAnalysis.forEach(item => {
+        const classKey = normalize(item.studentClass);
+        const subjectKey = normalizeSubjectName(item.subject);
+        if (classKey && subjectKey) {
+          examModeBySubject.set(
+            `${classKey}|${subjectKey}`,
+            String(item.examMode || '').trim().toUpperCase()
+          );
+        }
+      });
+
+      const studentsBySection = new Map();
+      terminalRecords.forEach(record => {
+        const sectionKey = `${normalize(record.studentClass)}|${normalize(String(record.section || '').trim() || 'No Section')}`;
+        const studentKey = String(record.reg || `${record.name || ''}|${record.roll || ''}`).trim();
+        const subjectKey = normalizeSubjectName(record.subject);
+        if (!reportSectionKeys.has(sectionKey) || !studentKey || !subjectKey) return;
+        if (!studentsBySection.has(sectionKey)) studentsBySection.set(sectionKey, new Map());
+        const students = studentsBySection.get(sectionKey);
+        if (!students.has(studentKey)) {
+          students.set(studentKey, { studentKey, reg: String(record.reg || '').trim(), subjects: new Map() });
+        }
+        const student = students.get(studentKey);
+        if (!student.subjects.has(subjectKey)) student.subjects.set(subjectKey, record);
+      });
+
+      const sectionStatsByKey = new Map();
+      const evaluatedStudentKeys = new Set();
+      const absentStudentKeys = new Set();
+      const classStats = new Map();
+      const allStats = emptyStats();
+      reportClassList.forEach(group => {
+        const classKey = group.classKey;
+        const groupStats = emptyStats();
+        group.sections.forEach(section => {
+          const sectionKey = `${classKey}|${normalize(section.section)}`;
+          const sectionStats = emptyStats();
+          const students = studentsBySection.get(sectionKey) || new Map();
+          students.forEach(student => {
+            const assignmentKey = `${classKey}|${normalize(section.section)}|${student.reg}`;
+            const selectedOptional = optionalAssignmentMap.get(assignmentKey);
+            const includedSubjects = [];
+            student.subjects.forEach((record, subjectKey) => {
+              const optionalKey = `${classKey}|${subjectKey}`;
+              if (optionalSubjectNames.has(optionalKey)
+                && (!selectedOptional || !selectedOptional.has(subjectKey))) return;
+              const config = subjectConfigMap.get(optionalKey) || {};
+              const configuredExamMode = examModeBySubject.get(optionalKey)
+                || (Number(config.practical) > 0 ? 'THEORY_PRACTICAL' : 'THEORY_ONLY');
+              const examMode = calculationMode === 'theory' ? 'THEORY_ONLY' : configuredExamMode;
+              includedSubjects.push({ record, config, examMode });
+            });
+            const studentResult = calculateStudentGpaForMarksheetType(group.marksheetType, includedSubjects);
+            if (!studentResult.hasSubjects) return;
+            const evaluatedStudentKey = `${sectionKey}|${student.studentKey}`;
+            evaluatedStudentKeys.add(evaluatedStudentKey);
+            if (includedSubjects.some(subject => isAbsentGpaRecord(subject.record))) {
+              absentStudentKeys.add(evaluatedStudentKey);
+            }
+            sectionStats.students += 1;
+            if (studentResult.passed) sectionStats.passed += 1;
+            sectionStats.gradePoints += studentResult.gradePoints;
+            sectionStats.credits += studentResult.credits;
+            groupStats.students += 1;
+            if (studentResult.passed) groupStats.passed += 1;
+            groupStats.gradePoints += studentResult.gradePoints;
+            groupStats.credits += studentResult.credits;
+          });
+          sectionStatsByKey.set(sectionKey, sectionStats);
+          allStats.students += sectionStats.students;
+          allStats.passed += sectionStats.passed;
+          allStats.gradePoints += sectionStats.gradePoints;
+          allStats.credits += sectionStats.credits;
+        });
+        classStats.set(classKey, groupStats);
+      });
+      return { sectionStatsByKey, evaluatedStudentKeys, absentStudentKeys, classStats, allStats };
+    };
+    const selectedTerminalStats = calculateTerminalStats(
+      recordsByTerminal.get(terminal) || [],
+      examAnalysisByTerminal.get(terminal) || []
+    );
+    const { evaluatedStudentKeys, absentStudentKeys, classStats, allStats } = selectedTerminalStats;
+    reportClassList.forEach(group => group.sections.forEach(section => {
+      section.stats = selectedTerminalStats.sectionStatsByKey.get(
+        `${group.classKey}|${normalize(section.section)}`
+      ) || emptyStats();
+    }));
+    const terminalComparisons = configuredTerminals.map(terminalName => {
+      const terminalRecords = recordsByTerminal.get(terminalName) || [];
+      if (!terminalRecords.some(hasExamMarkValue)) return null;
+      const terminalStats = terminalName === terminal
+        ? selectedTerminalStats
+        : calculateTerminalStats(
+          terminalRecords,
+          examAnalysisByTerminal.get(terminalName) || []
+        );
+      const passPercent = formatPercent(terminalStats.allStats);
+      return passPercent ? { terminal: terminalName, passPercent } : null;
+    }).filter(Boolean);
     const activeRoster = rosterRecords.filter(student => normalize(student.status) !== 'inactive');
     const rosterKeys = new Set(activeRoster.map(student => {
       const sectionKey = `${normalize(student.studentClass)}|${normalize(String(student.section || '').trim() || 'No Section')}`;
@@ -904,6 +938,7 @@ exports.overallGpaGrade = async (req, res) => {
         ).length
       },
       passRateGroups,
+      terminalComparisons,
       formatPercent,
       formatGpa
     });

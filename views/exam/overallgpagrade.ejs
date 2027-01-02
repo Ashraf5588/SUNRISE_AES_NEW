@@ -32,7 +32,9 @@
     .summary-card-label { display: block; margin-bottom: 5px; color: #52637a; font-size: 12px; font-weight: 600; }
     .summary-card-value { color: #173b6c; font-size: 21px; font-weight: 700; }
     .table-shell { overflow: visible; background: #fff; border: 1px solid #d6e0ed; border-radius: 8px; }
+    .comparison-shell { margin-bottom: 12px; }
     table { width: 100%; min-width: 760px; border-collapse: collapse; }
+    .comparison-table { min-width: 0; }
     th, td { padding: 11px 13px; border: 1px solid #bdcbe0; text-align: center; }
     th { position: sticky; top: 0; z-index: 2; background: #17365d; color: #fff; box-shadow: 0 1px 0 #bdcbe0; }
     td { background: #eaf1fa; }
@@ -171,6 +173,28 @@
         </div>
       <% }) %>
     </section>
+    <% if (terminalComparisons.length) { %>
+      <div class="table-shell comparison-shell">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Terminal</th>
+              <% terminalComparisons.forEach(item => { %>
+                <th><%= item.terminal %></th>
+              <% }) %>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Overall Pass%</td>
+              <% terminalComparisons.forEach(item => { %>
+                <td><%= item.passPercent %>%</td>
+              <% }) %>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
     <div class="table-shell">
       <% if (reportClassList.length) { %>
         <table>

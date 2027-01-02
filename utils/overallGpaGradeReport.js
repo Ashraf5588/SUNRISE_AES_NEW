@@ -29,6 +29,12 @@ const isAbsent = record => {
     || String(record.status || '').trim().toUpperCase() === 'ABSENT';
 };
 
+const hasExamMarkValue = record =>
+  [record.theorymarks, record.practicalmarks, record.totalpracticalmarks]
+    .some(value => value !== null && value !== undefined && String(value).trim() !== '')
+  || (Array.isArray(record.worksheetGrades)
+    && record.worksheetGrades.some(grade => String(grade || '').trim()));
+
 function calculateStudentGpaForMarksheetType(marksheetType, subjects) {
   let gradePoints = 0;
   let credits = 0;
@@ -89,4 +95,4 @@ function calculateStudentGpaForMarksheetType(marksheetType, subjects) {
   return { hasSubjects: subjects.length > 0, passed, gradePoints, credits };
 }
 
-module.exports = { calculateStudentGpaForMarksheetType, isAbsent };
+module.exports = { calculateStudentGpaForMarksheetType, hasExamMarkValue, isAbsent };
