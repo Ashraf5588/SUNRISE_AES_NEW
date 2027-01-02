@@ -4729,6 +4729,13 @@ exports.reportprint = async (req, res, next) => {
     const uniqueSubjects = Array.from(subjectMap.values());
     
     console.log(`Found ${uniqueSubjects.length} subjects for Class ${studentClass} Terminal ${terminal}`);
+    const terminalDocs = await mongoose.models.terminal.find({}).lean();
+    const comparisonTerminalNames = [...new Set(terminalDocs
+      .map(item => item.terminalName || item.name || item.term || item.terminal)
+      .filter(Boolean))];
+    if (terminal && !comparisonTerminalNames.includes(terminal)) {
+      comparisonTerminalNames.push(terminal);
+    }
 
     for (const subItem of uniqueSubjects) {
          // Use logic from findData
@@ -4873,11 +4880,94 @@ exports.reportprint = async (req, res, next) => {
          // Sort result by wrong count (most wrong first)
          result.sort((a, b) => b.wrong - a.wrong);
 
+         const terminalResults = {};
+         const chapterNames = new Set();
+
+         for (const terminalName of comparisonTerminalNames) {
+           const details = terminalName === terminal
+             ? subjectDetails
+             : await getSubjectData(subjectName, studentClass, terminalName, null);
+           if (!details) {
+             terminalResults[terminalName] = {};
+             continue;
+           }
+
+           const questionToChapter = {};
+           (details.chapter || []).forEach(chapter => {
+             const chapterName = chapter.chapterName || 'Uncategorized';
+             (chapter.questions || []).forEach(question => {
+               questionToChapter[question] = chapterName;
+             });
+           });
+
+           const questionMarks = {};
+           for (const key in details) {
+             if (!/^q\d+[a-z]$/.test(key)) continue;
+             const hasSubparts = details[`${key}_has_subparts`] === 'on' || details[`${key}_has_subparts`] === true;
+             const subpartsCount = parseInt(details[`${key}_subparts_count`] || 0, 10);
+             const marksPerSubpart = parseFloat(details[`${key}_marks_per_subpart`] || 0);
+             const marks = parseFloat(details[key] || 0);
+
+             if (hasSubparts && subpartsCount > 0 && marksPerSubpart > 0) {
+               for (let index = 0; index < subpartsCount; index += 1) {
+                 const subQuestion = `${key}_${roman[index]}`;
+                 questionMarks[subQuestion] = marksPerSubpart;
+                 questionToChapter[subQuestion] = questionToChapter[key] || 'Uncategorized';
+               }
+             } else if (!hasSubparts && marks > 0) {
+               questionMarks[key] = marks;
+             }
+           }
+
+           const model = getSubjectModel(subjectName, studentClass, section, terminalName);
+           const records = await model.find({
+             subject: subjectName,
+             studentClass,
+             section,
+             terminal: terminalName
+           }).lean();
+           const chapterTotals = {};
+
+           Object.entries(questionMarks).forEach(([question, fullMarks]) => {
+             const chapterName = questionToChapter[question] || 'Uncategorized';
+             chapterNames.add(chapterName);
+             if (!chapterTotals[chapterName]) {
+               chapterTotals[chapterName] = { totalObtained: 0, totalPossible: 0 };
+             }
+             records.forEach(record => {
+               chapterTotals[chapterName].totalObtained += Number(record[question]) || 0;
+               chapterTotals[chapterName].totalPossible += fullMarks;
+             });
+           });
+
+           terminalResults[terminalName] = Object.fromEntries(Object.entries(chapterTotals).map(([chapterName, totals]) => [
+             chapterName,
+             totals.totalPossible > 0
+               ? ((totals.totalPossible - totals.totalObtained) / totals.totalPossible) * 100
+               : null
+           ]));
+         }
+
+         const chapters = [...chapterNames].sort((chapterA, chapterB) => {
+           const errorA = terminalResults[terminal]?.[chapterA];
+           const errorB = terminalResults[terminal]?.[chapterB];
+           const hasErrorA = typeof errorA === 'number';
+           const hasErrorB = typeof errorB === 'number';
+           if (hasErrorA !== hasErrorB) return hasErrorA ? -1 : 1;
+           if (hasErrorA && errorA !== errorB) return errorB - errorA;
+           return chapterA.localeCompare(chapterB);
+         });
+
          reportofClass.push(
          {
          subject: subjectName,
          totalStudents: totalStudent,
          results: result,
+         terminalChapterComparison: {
+           terminalNames: comparisonTerminalNames,
+           chapters,
+           terminalResults
+         }
          }
          );
     }
