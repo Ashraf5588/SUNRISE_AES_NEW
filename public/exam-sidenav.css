@@ -16,7 +16,7 @@
   border-radius: 20px;
   background: #fff;
   box-shadow: 0 8px 24px rgba(77, 52, 31, .09);
-  color: #34445d;
+  color: #000000;
   transition: width .22s ease, transform .22s ease;
 }
 
@@ -46,7 +46,7 @@
   min-height: 54px;
   padding: 4px 6px 9px;
   border-bottom: 1px solid #f2e7de;
-  color: #34445d;
+  color: #060606;
   text-decoration: none;
   overflow: hidden;
 }
@@ -74,7 +74,7 @@
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
-  color: #34445d;
+  color: #000000;
   font: inherit;
   font-size: 12px;
   font-weight: 500;
