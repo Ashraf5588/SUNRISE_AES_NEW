@@ -117,13 +117,6 @@
       min-height: 245mm;
     }
 
-    .subject-blank-page {
-      page-break-after: always;
-      break-after: page;
-      min-height: 245mm;
-      background: transparent;
-    }
-
     .subject-print-pages {
       width: 100%;
     }
@@ -161,14 +154,18 @@ table thead
       }
 
       .subject-section {
-        display: block !important;
+        display: block;
         page-break-after: auto;
         break-after: auto;
         margin: 0;
       }
 
-      .subject-print-page,
-      .subject-blank-page {
+      .subject-section:not(.subject-print-start) {
+        page-break-before: right;
+        break-before: right;
+      }
+
+      .subject-print-page {
         page-break-after: always;
         break-after: page;
         min-height: 245mm;
@@ -269,6 +266,7 @@ table thead
 
     function restoreOriginalSubjectLayout() {
       document.querySelectorAll('.subject-section').forEach(function(section) {
+        section.classList.remove('subject-print-start');
         if (!section.dataset.originalHtml) return;
         section.innerHTML = section.dataset.originalHtml;
         section.dataset.printPrepared = 'false';
@@ -280,6 +278,10 @@ table thead
         const styleDisplay = section.style.display || getComputedStyle(section).display;
         return styleDisplay !== 'none';
       });
+
+      if (visibleSections.length) {
+        visibleSections[0].classList.add('subject-print-start');
+      }
 
       visibleSections.forEach(function(section) {
         if (!section.dataset.originalHtml) {
@@ -324,13 +326,6 @@ table thead
           chapterBlocks.forEach(block => {
             finalPage?.appendChild(block.cloneNode(true));
           });
-        }
-
-        const pageCount = subjectPages.length;
-        if (pageCount % 2 === 1) {
-          const blank = document.createElement('div');
-          blank.className = 'subject-blank-page';
-          subjectPages.push(blank);
         }
 
         subjectPages.forEach(page => pageHost.appendChild(page));
