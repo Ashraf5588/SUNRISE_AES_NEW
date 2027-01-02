@@ -125,7 +125,6 @@ table thead
       .print-all-btn,
       .print-sort-controls,
       .subject-filter-controls,
-      .question-analysis-block,
       .no-print,
       .btn,
       .dt-buttons,
@@ -249,15 +248,47 @@ table thead
       }
     }
 
+    function expandSubjectTablesForPrint() {
+      const tableStates = window._dtTables.map(function(table) {
+        return {
+          table: table,
+          pageLength: table.page.len(),
+          page: table.page()
+        };
+      });
+
+      try {
+        tableStates.forEach(state => state.table.page.len(-1).draw());
+      } catch (error) {
+        restoreSubjectTablesAfterPrint(tableStates);
+        throw error;
+      }
+
+      return tableStates;
+    }
+
+    function restoreSubjectTablesAfterPrint(tableStates) {
+      tableStates.forEach(state => {
+        state.table.page.len(state.pageLength).draw(false);
+        state.table.page(state.page).draw(false);
+      });
+    }
+
     function printAllReports() {
       setFirstVisibleSubjectForPrint();
       document.body.style.webkitPrintColorAdjust = 'exact';
+      let tableStates = [];
       try {
+        tableStates = expandSubjectTablesForPrint();
         window.print();
       } finally {
-        document.querySelectorAll('.subject-section').forEach(section => {
-          section.classList.remove('subject-print-start');
-        });
+        try {
+          restoreSubjectTablesAfterPrint(tableStates);
+        } finally {
+          document.querySelectorAll('.subject-section').forEach(section => {
+            section.classList.remove('subject-print-start');
+          });
+        }
       }
     }
 
@@ -272,14 +303,20 @@ table thead
         }
       });
 
+      let tableStates = [];
       try {
         setFirstVisibleSubjectForPrint();
+        tableStates = expandSubjectTablesForPrint();
         window.print();
       } finally {
-        sections.forEach((section, idx) => {
-          section.style.display = originalDisplay[idx];
-          section.classList.remove('subject-print-start');
-        });
+        try {
+          restoreSubjectTablesAfterPrint(tableStates);
+        } finally {
+          sections.forEach((section, idx) => {
+            section.style.display = originalDisplay[idx];
+            section.classList.remove('subject-print-start');
+          });
+        }
       }
     }
 
@@ -413,13 +450,13 @@ table thead
                 { data: "chapterName", title: "Chapter" },
                 { data: "correct", title: "Correct" },
                 { data: "wrong", title: "Wrong" },
-                { data: null, title: "Current", defaultContent: "" },
+                { data: null, title: "Now", defaultContent: "" },
                 { data: "fifty", title: "50% Correct" },
-                { data: null, title: "Current", defaultContent: "" },
+                { data: null, title: "Now", defaultContent: "" },
                 { data: "correctabove50", title: "Above 50%" },
-                { data: null, title: "Current", defaultContent: "" },
+                { data: null, title: "Now", defaultContent: "" },
                 { data: "correctbelow50", title: "Below 50%" },
-                { data: null, title: "Current", defaultContent: "" },
+                { data: null, title: "Now", defaultContent: "" },
                 { 
                     data: "averagePercentage", 
                     title: "Average %",
