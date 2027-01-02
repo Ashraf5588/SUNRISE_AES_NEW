@@ -27,6 +27,10 @@
     .class-option { display: inline-flex; grid-template-columns: none; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
     .class-option input { margin: 0; accent-color: #176b5b; }
     .note { margin: 0 0 12px; color: #52635f; font-size: 13px; }
+    .summary-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .summary-card { min-width: 0; padding: 12px; border: 1px solid #dce5e2; border-radius: 7px; background: #fff; }
+    .summary-card-label { display: block; margin-bottom: 5px; color: #52635f; font-size: 12px; font-weight: 600; }
+    .summary-card-value { color: #176b5b; font-size: 21px; font-weight: 700; }
     .table-shell { overflow: visible; background: #fff; border: 1px solid #dce5e2; border-radius: 8px; }
     table { width: 100%; min-width: 760px; border-collapse: collapse; }
     th, td { padding: 11px 13px; border: 1px solid #c9d2cf; text-align: center; }
@@ -50,17 +54,28 @@
       .class-picker-header { align-items: flex-start; flex-direction: column; }
       .class-picker-actions { width: 100%; }
       .class-picker-actions button { width: auto; }
+      .summary-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 760px) {
       .table-shell { max-height: calc(100vh - 190px); overflow: auto; }
     }
     @media print {
-      body { padding: 0; background: #fff; }
-      .filters, .links, .exam-sidenav, .exam-sidenav-toggle { display: none !important; }
-      main { max-width: none; }
+      @page { size: A4 portrait; margin: 7mm; }
+      body { padding: 0; background: #fff; color: #000; }
+      .filters, .links, .note, .exam-sidenav, .exam-sidenav-toggle { display: none !important; }
+      main { width: 100%; max-width: none; margin: 0; }
+      .page-header { margin-bottom: 6px; }
+      h1 { font-size: 14pt; }
+      .summary-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 7px; }
+      .summary-card { padding: 5px; border-radius: 3px; }
+      .summary-card-label { margin-bottom: 2px; font-size: 7pt; }
+      .summary-card-value { font-size: 11pt; }
       .table-shell { overflow: visible; border: 0; }
-      table { min-width: 0; font-size: 11pt; }
-      th, td { padding: 7px; }
+      table { min-width: 0; font-size: 7.5pt; }
+      th, td { padding: 3px 4px; }
+      th { position: static; box-shadow: none; }
+      .class-cell { min-width: 0; }
+      tr { break-inside: avoid; }
     }
   </style>
 </head>
@@ -134,6 +149,26 @@
       <% } %>
       Each class still uses its marksheet type for GPA calculation.
     </p>
+    <section class="summary-cards" aria-label="Student and pass rate summary">
+      <div class="summary-card">
+        <span class="summary-card-label">Total Students</span>
+        <span class="summary-card-value"><%= overall.totalStudents %></span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-card-label">Absent Students</span>
+        <span class="summary-card-value"><%= overall.absentStudents %></span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-card-label">Overall Pass%</span>
+        <span class="summary-card-value"><%= overall.passPercent ? `${overall.passPercent}%` : '—' %></span>
+      </div>
+      <% passRateGroups.forEach(group => { %>
+        <div class="summary-card">
+          <span class="summary-card-label"><%= group.label %></span>
+          <span class="summary-card-value"><%= group.passPercent ? `${group.passPercent}%` : '—' %></span>
+        </div>
+      <% }) %>
+    </section>
     <div class="table-shell">
       <% if (reportClassList.length) { %>
         <table>

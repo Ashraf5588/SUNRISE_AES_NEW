@@ -89,4 +89,4 @@ function calculateStudentGpaForMarksheetType(marksheetType, subjects) {
   return { hasSubjects: subjects.length > 0, passed, gradePoints, credits };
 }
 
-module.exports = { calculateStudentGpaForMarksheetType };
+module.exports = { calculateStudentGpaForMarksheetType, isAbsent };

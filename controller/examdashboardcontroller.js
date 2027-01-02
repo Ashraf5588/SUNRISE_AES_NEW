@@ -25,7 +25,10 @@ const {
 const { studentSchema } = require("../model/schema");
 const { studentrecordschema } = require("../model/adminschema");
 const { optionalSubStudentSchema } = require("../model/optionalsubstudentschema");
-const { calculateStudentGpaForMarksheetType } = require("../utils/overallGpaGradeReport");
+const {
+  calculateStudentGpaForMarksheetType,
+  isAbsent: isAbsentGpaRecord
+} = require("../utils/overallGpaGradeReport");
 const { calculatePreprimaryGpa } = require("../utils/preprimaryGpa");
 const { calculatePrimaryGpa } = require("../utils/primaryGpa");
 const {
@@ -727,6 +730,14 @@ exports.overallGpaGrade = async (req, res) => {
       ? new Set(selectedClassValues.map(normalize))
       : new Set(classList.map(group => group.classKey));
     const reportClassList = classList.filter(group => selectedClassKeys.has(group.classKey));
+    const rosterRecords = reportClassList.length
+      ? await studentRecord.find({
+        $or: reportClassList.flatMap(group => group.sections.map(section => ({
+          studentClass: group.studentClass,
+          section: section.section === 'No Section' ? { $in: ['', 'No Section', null] } : section.section
+        })))
+      }).select('reg name roll studentClass section status').lean()
+      : [];
 
     let records = [];
     let subjectConfigs = [];
@@ -784,6 +795,8 @@ exports.overallGpaGrade = async (req, res) => {
     }));
 
     const studentsBySection = new Map();
+    const evaluatedStudentKeys = new Set();
+    const absentStudentKeys = new Set();
     records.forEach(record => {
       const sectionKey = `${normalize(record.studentClass)}|${normalize(String(record.section || '').trim() || 'No Section')}`;
       const section = sectionMap.get(sectionKey);
@@ -792,7 +805,9 @@ exports.overallGpaGrade = async (req, res) => {
       if (!section || !studentKey || !subjectKey) return;
       if (!studentsBySection.has(sectionKey)) studentsBySection.set(sectionKey, new Map());
       const students = studentsBySection.get(sectionKey);
-      if (!students.has(studentKey)) students.set(studentKey, { reg: String(record.reg || '').trim(), subjects: new Map() });
+      if (!students.has(studentKey)) {
+        students.set(studentKey, { studentKey, reg: String(record.reg || '').trim(), subjects: new Map() });
+      }
       const student = students.get(studentKey);
       if (!student.subjects.has(subjectKey)) student.subjects.set(subjectKey, record);
     });
@@ -821,6 +836,11 @@ exports.overallGpaGrade = async (req, res) => {
           });
           const studentResult = calculateStudentGpaForMarksheetType(group.marksheetType, includedSubjects);
           if (!studentResult.hasSubjects) return;
+          const evaluatedStudentKey = `${sectionKey}|${student.studentKey}`;
+          evaluatedStudentKeys.add(evaluatedStudentKey);
+          if (includedSubjects.some(subject => isAbsentGpaRecord(subject.record))) {
+            absentStudentKeys.add(evaluatedStudentKey);
+          }
           section.stats.students += 1;
           if (studentResult.passed) section.stats.passed += 1;
           section.stats.gradePoints += studentResult.gradePoints;
@@ -843,6 +863,28 @@ exports.overallGpaGrade = async (req, res) => {
     }));
     const formatPercent = (stats) => stats.students ? (stats.passed / stats.students * 100).toFixed(1) : '';
     const formatGpa = (stats) => stats.credits ? (stats.gradePoints / stats.credits).toFixed(2) : '';
+    const activeRoster = rosterRecords.filter(student => normalize(student.status) !== 'inactive');
+    const rosterKeys = new Set(activeRoster.map(student => {
+      const sectionKey = `${normalize(student.studentClass)}|${normalize(String(student.section || '').trim() || 'No Section')}`;
+      const studentKey = String(student.reg || `${student.name || ''}|${student.roll || ''}`).trim();
+      return `${sectionKey}|${studentKey}`;
+    }));
+    const passRateGroups = [
+      { label: 'ECD (Nursery, LKG, UKG)', classNames: new Set(['nursery', 'nur', 'lkg', 'ukg']) },
+      { label: 'One-Three Pass%', classNames: new Set(['1', 'one', 'i', '2', 'two', 'ii', '3', 'three', 'iii']) },
+      { label: 'Four-Seven Pass%', classNames: new Set(['4', 'four', 'iv', '5', 'five', 'v', '6', 'six', 'vi', '7', 'seven', 'vii']) },
+      { label: 'Eight-Ten Pass%', classNames: new Set(['8', 'eight', 'viii', '9', 'nine', 'ix', '10', 'ten', 'x']) }
+    ].map(group => {
+      const stats = { students: 0, passed: 0 };
+      reportClassList.forEach(classGroup => {
+        if (!group.classNames.has(normalize(classGroup.studentClass))) return;
+        const classResult = classStats.get(classGroup.classKey);
+        if (!classResult) return;
+        stats.students += classResult.students;
+        stats.passed += classResult.passed;
+      });
+      return { label: group.label, passPercent: formatPercent(stats) };
+    });
     res.render('./exam/overallgpagrade', {
       classList,
       reportClassList,
@@ -855,8 +897,13 @@ exports.overallGpaGrade = async (req, res) => {
       terminal,
       overall: {
         passPercent: formatPercent(allStats),
-        gpa: formatGpa(allStats)
+        gpa: formatGpa(allStats),
+        totalStudents: rosterKeys.size,
+        absentStudents: [...rosterKeys].filter(key =>
+          !evaluatedStudentKeys.has(key) || absentStudentKeys.has(key)
+        ).length
       },
+      passRateGroups,
       formatPercent,
       formatGpa
     });
